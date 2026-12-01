@@ -584,8 +584,12 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
         }
         jsonString.append("\n")
         if let outData = jsonString.data(using: .utf8) {
-            FileHandle.standardOutput.write(outData)
-            fflush(stdout)
+            do {
+                try FileHandle.standardOutput.write(contentsOf: outData)
+                fflush(stdout)
+            } catch {
+                exit(0)
+            }
         }
     }
 
@@ -594,8 +598,10 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
         guard !trimmed.isEmpty else { return }
 
         if trimmed == "refresh" {
-            lastArtworkSignature = 0
-            collectAndEmit(deduplicateArtwork: false)
+            queue.async { [weak self] in
+                self?.lastArtworkSignature = 0
+                self?.collectAndEmit(deduplicateArtwork: false)
+            }
             return
         }
 
@@ -604,18 +610,24 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
         var commandWord = trimmed.lowercased()
         var seekParam: Double? = nil
 
-        if parts.count >= 4 && parts[0].lowercased() == "play", let parsedPID = Int32(parts[1]) {
+        let firstWord = parts.first?.lowercased() ?? ""
+        let isSeekLikeCommand = (firstWord == "seek" || firstWord == "forward" || firstWord == "skip_forward" || firstWord == "backward" || firstWord == "skip_backward")
+
+        if parts.count >= 4 && firstWord == "play", let parsedPID = Int32(parts[1]) {
             targetPID = parsedPID
             commandWord = parts[3].lowercased()
-        } else if parts.count >= 3 && parts[0].lowercased() == "seek", let parsedPID = Int32(parts[1]), let sec = Double(parts[2]) {
+        } else if parts.count >= 3 && firstWord == "seek", let parsedPID = Int32(parts[1]), let sec = Double(parts[2]) {
             targetPID = parsedPID
             commandWord = "seek"
             seekParam = sec
+        } else if parts.count == 2 && isSeekLikeCommand, let sec = Double(parts[1]) {
+            commandWord = firstWord
+            seekParam = sec
         } else if parts.count == 2, let parsedPID = Int32(parts[1]) {
             targetPID = parsedPID
-            commandWord = parts[0].lowercased()
+            commandWord = firstWord
         } else if parts.count == 2, let sec = Double(parts[1]) {
-            commandWord = parts[0].lowercased()
+            commandWord = firstWord
             seekParam = sec
         }
 

@@ -20,16 +20,23 @@ public final class ScratchpadStorage: @unchecked Sendable {
     }
 
     public func load() -> ScratchpadData {
-        guard let data = userDefaults.data(forKey: storageKey),
-              let decoded = try? JSONDecoder().decode(ScratchpadData.self, from: data) else {
+        guard let data = userDefaults.data(forKey: storageKey) else {
             return ScratchpadData()
         }
-        return decoded
+        do {
+            return try JSONDecoder().decode(ScratchpadData.self, from: data)
+        } catch {
+            AppLogger.settings.warning("Failed to decode scratchpad data: \(error.localizedDescription)")
+            return ScratchpadData()
+        }
     }
 
     public func save(_ data: ScratchpadData) {
-        if let encoded = try? JSONEncoder().encode(data) {
+        do {
+            let encoded = try JSONEncoder().encode(data)
             userDefaults.set(encoded, forKey: storageKey)
+        } catch {
+            AppLogger.settings.warning("Failed to encode scratchpad data: \(error.localizedDescription)")
         }
     }
 

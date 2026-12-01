@@ -79,6 +79,7 @@ public final class SystemPermissionService: ObservableObject {
     }
 
     public func checkNotificationPermission() {
+        guard Bundle.main.bundleURL.pathExtension == "app" else { return }
         UNUserNotificationCenter.current().getNotificationSettings { [weak self] settings in
             let isGranted = (settings.authorizationStatus == .authorized)
             Task { @MainActor [weak self] in
@@ -88,6 +89,7 @@ public final class SystemPermissionService: ObservableObject {
     }
 
     public func requestNotificationPermission() {
+        guard Bundle.main.bundleURL.pathExtension == "app" else { return }
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { [weak self] granted, error in
             Task { @MainActor [weak self] in
                 self?.isNotificationGranted = granted

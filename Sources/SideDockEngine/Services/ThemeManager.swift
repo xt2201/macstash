@@ -286,13 +286,11 @@ import Observation
         let errorPipe = Pipe()
         process.standardError = errorPipe
         try process.run()
+        let errorData = errorPipe.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
 
         guard process.terminationStatus == 0 else {
-            let stderr = String(
-                data: errorPipe.fileHandleForReading.readDataToEndOfFile(),
-                encoding: .utf8
-            ) ?? ""
+            let stderr = String(data: errorData, encoding: .utf8) ?? ""
             throw ThemeImportError.extractionFailed(status: process.terminationStatus, stderr: stderr)
         }
     }
@@ -524,13 +522,11 @@ import Observation
         let errorPipe = Pipe()
         process.standardError = errorPipe
         try process.run()
+        let errorData = errorPipe.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
 
         guard process.terminationStatus == 0 else {
-            let stderr = String(
-                data: errorPipe.fileHandleForReading.readDataToEndOfFile(),
-                encoding: .utf8
-            ) ?? ""
+            let stderr = String(data: errorData, encoding: .utf8) ?? ""
             throw ThemeExportError.archiveFailed(status: process.terminationStatus, stderr: stderr)
         }
     }

@@ -66,9 +66,8 @@ private struct ExpandedSpotlightSearchView: View {
                     .onSubmit {
                         if let first = matchingApps.first {
                             NSWorkspace.shared.open(first)
-                        } else if let encoded = query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
-                                  let url = URL(string: "spotlight://\(encoded)") {
-                            NSWorkspace.shared.open(url)
+                        } else if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            NSWorkspace.shared.showSearchResults(forQueryString: query)
                         }
                     }
             }

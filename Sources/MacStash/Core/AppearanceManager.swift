@@ -15,7 +15,7 @@ public final class AppearanceManager: ObservableObject {
     }
 
     public func checkCurrentAppearance() {
-        let isDark = NSApp?.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        let isDark = UserDefaults.standard.string(forKey: "AppleInterfaceStyle") == "Dark"
         DispatchQueue.main.async {
             self.isDarkMode = isDark
         }

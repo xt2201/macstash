@@ -217,16 +217,18 @@ public final class ScreenOverlayInstance {
         let rightAllowed = (placement == .both || placement == .right) && appState.activeProfile.rightEdgeAction != .none
         let rightOuter = !appState.settings.onlyOuterCorners || CornerGeometry.isOuterRightEdge(screen: screen.frame, in: allFrames)
         if rightAllowed && rightOuter {
-            let edgeFrame = sliderRect(for: .right, in: screen.frame)
-            let panel = makeEdgePanel(contentRect: edgeFrame)
-            let sliderView = EdgeSliderView(appState: appState, edge: .right, displayID: displayID, interactionState: rightInteractionState)
-            let hostingView = EdgeSliderHostingView(rootView: sliderView, appState: appState, displayID: displayID, interactionState: rightInteractionState)
+            if rightSliderPanel == nil {
+                let edgeFrame = sliderRect(for: .right, in: screen.frame)
+                let panel = makeEdgePanel(contentRect: edgeFrame)
+                let sliderView = EdgeSliderView(appState: appState, edge: .right, displayID: displayID, interactionState: rightInteractionState)
+                let hostingView = EdgeSliderHostingView(rootView: sliderView, appState: appState, displayID: displayID, interactionState: rightInteractionState)
 
-            panel.contentView = hostingView
-            panel.orderFrontRegardless()
+                panel.contentView = hostingView
+                panel.orderFrontRegardless()
 
-            self.rightSliderPanel = panel
-            self.rightSliderHostingView = hostingView
+                self.rightSliderPanel = panel
+                self.rightSliderHostingView = hostingView
+            }
         } else {
             rightSliderPanel?.orderOut(nil)
         }
@@ -235,16 +237,18 @@ public final class ScreenOverlayInstance {
         let leftAllowed = (placement == .both || placement == .left) && appState.activeProfile.leftEdgeAction != .none
         let leftOuter = !appState.settings.onlyOuterCorners || CornerGeometry.isOuterLeftEdge(screen: screen.frame, in: allFrames)
         if leftAllowed && leftOuter {
-            let edgeFrame = sliderRect(for: .left, in: screen.frame)
-            let panel = makeEdgePanel(contentRect: edgeFrame)
-            let sliderView = EdgeSliderView(appState: appState, edge: .left, displayID: displayID, interactionState: leftInteractionState)
-            let hostingView = EdgeSliderHostingView(rootView: sliderView, appState: appState, displayID: displayID, interactionState: leftInteractionState)
+            if leftSliderPanel == nil {
+                let edgeFrame = sliderRect(for: .left, in: screen.frame)
+                let panel = makeEdgePanel(contentRect: edgeFrame)
+                let sliderView = EdgeSliderView(appState: appState, edge: .left, displayID: displayID, interactionState: leftInteractionState)
+                let hostingView = EdgeSliderHostingView(rootView: sliderView, appState: appState, displayID: displayID, interactionState: leftInteractionState)
 
-            panel.contentView = hostingView
-            panel.orderFrontRegardless()
+                panel.contentView = hostingView
+                panel.orderFrontRegardless()
 
-            self.leftSliderPanel = panel
-            self.leftSliderHostingView = hostingView
+                self.leftSliderPanel = panel
+                self.leftSliderHostingView = hostingView
+            }
         } else {
             leftSliderPanel?.orderOut(nil)
         }

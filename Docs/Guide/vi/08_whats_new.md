@@ -1,5 +1,15 @@
 # Lịch Sử Phiên Bản & Tính Năng Mới
 
+## Phiên bản 2.18.1 (2026-12-01)
+
+### Khôi Phục Dock macOS Gốc Tin Cậy & Cài Đặt Hợp Nhất
+
+- **Khôi Phục Dock macOS Gốc Như Cũ**: Khi tắt Second Dock hoặc thoát MacStash, hệ thống tự động khôi phục nguyên trạng cấu hình Dock macOS ban đầu (tự ẩn, độ trễ, hiệu ứng nảy và hoạt ảnh mở app), kể cả khi phiên trước bị tắt đột ngột.
+- **Hợp Nhất Cài Đặt Second Dock**: Đồng bộ toàn bộ giao diện cài đặt **Settings > Second Dock** trực tiếp vào `SideDockEngine` để mọi thay đổi có hiệu lực tức thì.
+- **Ổn Định Hệ Thống, Bảo Mật & Giao Diện**: Bổ sung xác thực chữ ký Apple Code Signature cùng kiểm tra SHA-256 và Zip-Slip cho tiện ích ngoài, sửa lỗi nhận diện toàn màn hình, tối ưu `NowPlaying`, chống cướp focus ở popover và hoàn thiện nhãn VoiceOver cùng bản dịch EN/VI.
+
+---
+
 ## Phiên bản 2.18.0 (2026-11-12)
 
 ### Tích Hợp Toàn Diện `SideDockEngine` & 18 Tiện Ích Hợp Nhất

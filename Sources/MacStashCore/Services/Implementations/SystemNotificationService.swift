@@ -5,6 +5,7 @@ public final class SystemNotificationService: NotificationServiceProtocol {
     public init() {}
 
     public func requestAuthorization() async -> Bool {
+        guard Bundle.main.bundleURL.pathExtension == "app" else { return false }
         do {
             let center = UNUserNotificationCenter.current()
             let granted = try await center.requestAuthorization(options: [.alert, .sound])
@@ -16,6 +17,7 @@ public final class SystemNotificationService: NotificationServiceProtocol {
     }
 
     public func deliverNotification(title: String, body: String, sound: Bool) async {
+        guard Bundle.main.bundleURL.pathExtension == "app" else { return }
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body

@@ -64,10 +64,7 @@ public struct SearchWidgetView: View {
             return
         }
 
-        if let encoded = trimmed.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
-           let spotlightURL = URL(string: "spotlight://\(encoded)") {
-            NSWorkspace.shared.open(spotlightURL)
-        }
+        NSWorkspace.shared.showSearchResults(forQueryString: trimmed)
         queryText = ""
     }
 

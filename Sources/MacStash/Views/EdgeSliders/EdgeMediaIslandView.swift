@@ -221,7 +221,7 @@ public struct EdgeMediaIslandView: View {
         }) {
             Image(systemName: appState.audio.isMuted ? "speaker.slash.fill" : (audio.volume > 0.5 ? "speaker.wave.2.fill" : (audio.volume > 0.01 ? "speaker.wave.1.fill" : "speaker.fill")))
                 .font(.system(size: 11, weight: .bold))
-                .foregroundColor(isHighlighted ? .white : nowPlaying.artworkTint)
+                .foregroundColor(isHighlighted ? .primary : nowPlaying.artworkTint)
                 .scaleEffect(isHighlighted ? 1.08 : 1.0)
                 .animation(.easeInOut(duration: 0.14), value: isHighlighted)
                 .frame(width: 28, height: 26)

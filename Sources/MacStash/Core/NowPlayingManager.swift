@@ -44,6 +44,8 @@ public final class NowPlayingManager: ObservableObject {
     private var stdoutBuffer = Data()
     private var restartWorkItem: DispatchWorkItem?
     private var isShuttingDown = false
+    private var consecutiveRestartFailures = 0
+    private static let maxConsecutiveRestarts = 5
 
     // Beat / rhythm envelope generator state
     private var rhythmTimer: Timer?
@@ -174,27 +176,35 @@ public final class NowPlayingManager: ObservableObject {
 
         outPipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
             let data = handle.availableData
-            guard !data.isEmpty else { return }
-            Task { @MainActor [weak self] in
+            guard !data.isEmpty else {
+                handle.readabilityHandler = nil
+                return
+            }
+            DispatchQueue.main.async { [weak self] in
                 self?.consumeStdoutChunk(data)
             }
         }
 
         proc.terminationHandler = { [weak self] _ in
-            Task { @MainActor [weak self] in
+            DispatchQueue.main.async { [weak self] in
                 guard let self = self else { return }
                 self.stdoutPipe?.fileHandleForReading.readabilityHandler = nil
                 self.helperProcess = nil
                 self.stdinPipe = nil
                 self.stdoutPipe = nil
                 guard !self.isShuttingDown else { return }
+                self.consecutiveRestartFailures += 1
+                guard self.consecutiveRestartFailures <= Self.maxConsecutiveRestarts else {
+                    AppLogger.audio.warning("NowPlaying Perl bridge exceeded max restarts; falling back to in-process MediaRemote")
+                    self.refreshNowPlayingFallback()
+                    return
+                }
+                let backoff = min(30.0, 1.5 * pow(2.0, Double(self.consecutiveRestartFailures - 1)))
                 let item = DispatchWorkItem { [weak self] in
-                    Task { @MainActor [weak self] in
-                        self?.startHelperProcessIfPossible()
-                    }
+                    self?.startHelperProcessIfPossible()
                 }
                 self.restartWorkItem = item
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: item)
+                DispatchQueue.main.asyncAfter(deadline: .now() + backoff, execute: item)
             }
         }
 
@@ -210,6 +220,23 @@ public final class NowPlayingManager: ObservableObject {
         }
     }
 
+    public func shutdown() {
+        isShuttingDown = true
+        restartWorkItem?.cancel()
+        restartWorkItem = nil
+        rhythmTimer?.invalidate()
+        rhythmTimer = nil
+        playbackProgressTimer?.invalidate()
+        playbackProgressTimer = nil
+        stdoutPipe?.fileHandleForReading.readabilityHandler = nil
+        if let proc = helperProcess, proc.isRunning {
+            proc.terminate()
+        }
+        helperProcess = nil
+        stdinPipe = nil
+        stdoutPipe = nil
+    }
+
     private func consumeStdoutChunk(_ chunk: Data) {
         stdoutBuffer.append(chunk)
         while let newlineRange = stdoutBuffer.range(of: Data([0x0A])) {
@@ -222,9 +249,17 @@ public final class NowPlayingManager: ObservableObject {
     }
 
     private func parseHelperJSONLine(_ lineData: Data) {
-        guard let dict = try? JSONSerialization.jsonObject(with: lineData, options: []) as? [String: Any] else {
+        let dict: [String: Any]
+        do {
+            guard let parsed = try JSONSerialization.jsonObject(with: lineData, options: []) as? [String: Any] else {
+                return
+            }
+            dict = parsed
+        } catch {
+            AppLogger.audio.debug("Failed to parse NowPlaying helper JSON line: \(error.localizedDescription, privacy: .public)")
             return
         }
+        consecutiveRestartFailures = 0
 
         let newTitle = (dict["kMRMediaRemoteNowPlayingInfoTitle"] as? String) ?? ""
         let newArtist = (dict["kMRMediaRemoteNowPlayingInfoArtist"] as? String) ?? ""
@@ -600,19 +635,29 @@ public final class NowPlayingManager: ObservableObject {
         startHelperProcessIfPossible()
     }
 
+    private static func runningScriptablePlayer(for bundleID: String) -> (bundleID: String, appName: String)? {
+        let normalized = bundleID.lowercased()
+        let match: (bundleID: String, appName: String)?
+        switch normalized {
+        case "com.spotify.client":
+            match = ("com.spotify.client", "Spotify")
+        case "com.apple.music":
+            match = ("com.apple.music", "Music")
+        default:
+            match = nil
+        }
+        guard let target = match,
+              !NSRunningApplication.runningApplications(withBundleIdentifier: target.bundleID).isEmpty else {
+            return nil
+        }
+        return target
+    }
+
     public func pollLivePlaybackPosition() {
         let nowUptime = ProcessInfo.processInfo.systemUptime
         guard isPlaying, !isInteractiveScrubbing, nowUptime >= ignoreElapsedUpdatesUntil else { return }
-        let bundle = appBundleID.lowercased()
-        let appName: String?
-        if bundle.contains("spotify") {
-            appName = "Spotify"
-        } else if bundle.contains("music") {
-            appName = "Music"
-        } else {
-            appName = nil
-        }
-        guard let targetApp = appName else { return }
+        guard let target = Self.runningScriptablePlayer(for: appBundleID) else { return }
+        let targetApp = target.appName
 
         DispatchQueue.global(qos: .utility).async { [weak self] in
             let script = "tell application \"\(targetApp)\" to get player position"
@@ -817,8 +862,7 @@ public final class NowPlayingManager: ObservableObject {
             : "seek \(String(format: "%.2f", clamped))"
         let sentToHelper = sendHelperCommand(seekCmd)
 
-        let lowerBundle = appBundleID.lowercased()
-        let isScriptableDesktopPlayer = lowerBundle.contains("spotify") || lowerBundle.contains("music")
+        let isScriptableDesktopPlayer = Self.runningScriptablePlayer(for: appBundleID) != nil
 
         if !sentToHelper, let setElapsed = setElapsedTimeFunc {
             setElapsed(clamped)
@@ -848,17 +892,9 @@ public final class NowPlayingManager: ObservableObject {
     }
 
     private func seekViaAppleScript(targetSeconds: Double) {
-        let bundle = appBundleID.lowercased()
+        guard let target = Self.runningScriptablePlayer(for: appBundleID) else { return }
+        let targetApp = target.appName
         DispatchQueue.global(qos: .userInitiated).async {
-            let appName: String?
-            if bundle.contains("spotify") {
-                appName = "Spotify"
-            } else if bundle.contains("music") {
-                appName = "Music"
-            } else {
-                appName = nil
-            }
-            guard let targetApp = appName else { return }
             let script = "tell application \"\(targetApp)\" to set player position to \(targetSeconds)"
             if let appleScript = NSAppleScript(source: script) {
                 var err: NSDictionary?

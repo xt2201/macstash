@@ -850,7 +850,7 @@ final class MainWindow: NSPanel {
             position: position
         )
         let alongAxisContentPadding = position.isVertical ? verticalContentPadding : horizontalContentPadding
-        let layoutBounds = position.isVertical ? visibleBounds : screenBounds
+        let layoutBounds = visibleBounds
         let unreservedAvailableAxisLength = max(
             0,
             axisLength(of: layoutBounds.size, position: position) - alongAxisContentPadding

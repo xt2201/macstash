@@ -64,6 +64,7 @@ public struct StashShelfView: View {
                                 .foregroundColor(.secondary)
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel(appState.localized("common.clearSearch"))
                     }
                 }
                 .padding(.horizontal, 10)
@@ -81,6 +82,20 @@ public struct StashShelfView: View {
             // 4. Body List / Drop Zone
             if shelf.items.isEmpty {
                 emptyDropZone
+            } else if filteredItems.isEmpty {
+                VStack(spacing: 8) {
+                    Spacer()
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 22, weight: .medium))
+                        .foregroundColor(.secondary.opacity(0.6))
+                    Text(appState.localized("shelf.noSearchResults"))
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundColor(.secondary)
+                        .multilineTextAlignment(.center)
+                    Spacer()
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.horizontal, 16)
             } else {
                 itemsListView
             }

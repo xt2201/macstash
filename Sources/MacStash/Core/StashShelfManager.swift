@@ -108,7 +108,7 @@ public final class StashShelfManager: ObservableObject {
     }
 
     public func copyAllFilesToClipboard() {
-        let existingFileURLs = items.compactMap { $0.sourceURL }.filter { FileManager.default.fileExists(atPath: $0.path) }
+        let existingFileURLs = items.filter(\.isExistingFile).compactMap(\.sourceURL)
         guard !existingFileURLs.isEmpty else {
             let texts = items.compactMap { $0.stringContent ?? $0.title }
             if !texts.isEmpty {
@@ -179,7 +179,9 @@ public final class StashShelfManager: ObservableObject {
     }
 
     public func revealInFinder(id: UUID) {
-        guard let url = items.first(where: { $0.id == id })?.sourceURL else { return }
+        guard let item = items.first(where: { $0.id == id }),
+              let url = item.sourceURL,
+              item.isExistingFile else { return }
         NSWorkspace.shared.activateFileViewerSelecting([url])
     }
 

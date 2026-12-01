@@ -52,6 +52,7 @@ public struct MenuBarPomodoroCard: View {
                     .tint(modeColor)
                     .controlSize(.small)
                     .help(appState.isPomodoroRunning ? appState.localized("menubar.pause") : appState.localized("menubar.start"))
+                    .accessibilityLabel(appState.isPomodoroRunning ? appState.localized("menubar.pause") : appState.localized("menubar.start"))
 
                     Button(action: { appState.skipPomodoroMode() }) {
                         Image(systemName: "forward.fill")
@@ -61,6 +62,7 @@ public struct MenuBarPomodoroCard: View {
                     .buttonStyle(.bordered)
                     .controlSize(.small)
                     .help(appState.localized("menubar.skip"))
+                    .accessibilityLabel(appState.localized("menubar.skip"))
 
                     Button(action: { appState.resetPomodoro() }) {
                         Image(systemName: "arrow.counterclockwise")
@@ -70,6 +72,7 @@ public struct MenuBarPomodoroCard: View {
                     .buttonStyle(.bordered)
                     .controlSize(.small)
                     .help(appState.localized("menubar.reset"))
+                    .accessibilityLabel(appState.localized("menubar.reset"))
                 }
             }
 

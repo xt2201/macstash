@@ -4,6 +4,7 @@
 //
 
 import SwiftUI
+import MacStashCore
 
 private enum SettingsPane: String, CaseIterable, Identifiable {
     case profiles
@@ -378,6 +379,89 @@ private struct SettingsDetailView: View {
             BehaviorSettingsView(subsection: .systemDock)
         case .permissions:
             PermissionsSettingsView()
+        }
+    }
+}
+
+struct EmbeddedSideDockSettingsView: View {
+    @State private var selectedSectionID: String = settingsSections.first?.id ?? "profiles"
+    @State private var selection: SettingsPane = .profiles
+    @Bindable private var navigator = SettingsNavigator.shared
+
+    private var activeSection: SettingsSection {
+        settingsSections.first(where: { $0.id == selectedSectionID }) ?? settingsSections[0]
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 8) {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(settingsSections) { section in
+                            let isSelected = section.id == selectedSectionID
+                            Button {
+                                selectedSectionID = section.id
+                                if !section.panes.contains(selection), let firstPane = section.panes.first {
+                                    selection = firstPane
+                                }
+                            } label: {
+                                Text(LocalizationService.shared.localized(section.title ?? "Profiles"))
+                                    .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 6)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                            .fill(isSelected ? Color.accentColor.opacity(0.18) : Color.primary.opacity(0.06))
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+
+                if activeSection.panes.count > 1 {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(activeSection.panes) { pane in
+                                let isSelected = pane == selection
+                                Button {
+                                    selection = pane
+                                } label: {
+                                    Label(LocalizationService.shared.localized(pane.title), systemImage: pane.symbolName)
+                                        .font(.system(size: 11.5, weight: isSelected ? .semibold : .regular))
+                                        .padding(.horizontal, 9)
+                                        .padding(.vertical, 5)
+                                        .background(
+                                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                                .fill(isSelected ? pane.tileColor.opacity(0.18) : Color.primary.opacity(0.04))
+                                        )
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                }
+            }
+
+            SettingsDetailView(pane: selection)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+        }
+        .onAppear {
+            if let pending = navigator.pendingPaneID, let pane = SettingsPane(rawValue: pending) {
+                selection = pane
+                if let sec = settingsSections.first(where: { $0.panes.contains(pane) }) {
+                    selectedSectionID = sec.id
+                }
+                navigator.pendingPaneID = nil
+            }
+        }
+        .onChange(of: navigator.pendingPaneID) { _, newValue in
+            guard let newValue, let pane = SettingsPane(rawValue: newValue) else { return }
+            selection = pane
+            if let sec = settingsSections.first(where: { $0.panes.contains(pane) }) {
+                selectedSectionID = sec.id
+            }
+            navigator.pendingPaneID = nil
         }
     }
 }

@@ -5,6 +5,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [2.18.1] - 2026-12-01
+
+### Fixed
+- **Native macOS Dock Restoration (`SystemDockVisibilityService`)**: Fixed an issue where disabling Second Dock or quitting MacStash could leave the native macOS Dock permanently hidden. Added snapshot sanitization against sentinel `autohide-delay` values, plist state fallback recovery, explicit `cfprefsd` synchronization (`CFPreferencesSynchronize`), and `killall Dock` fallback.
+- **Unified Second Dock Settings & Dead Code Cleanup**: Embedded `SideDockEngine`'s `EmbeddedSideDockSettingsView` directly into **Settings > Second Dock**, removing split-brain `DockConfigStore` UI (`SideDockUI`) and 19 unused legacy files in `SideDockSystem`.
+- **Lifecycle, Concurrency & Media Stability**: Fixed infinite `requestedSettingsTab` RunLoop cycle in `AppDelegate`, added `applicationWillTerminate(_:)` to restore display gamma LUTs, flush persistence, and terminate `NowPlayingManager`, fixed `currentSystemPresentationOptions` fullscreen suppression, `StashItem.isExistingFile` web URL false positives, `NowPlayingManager` EOF CPU busy-loop, and exact bundle ID matching for Music/Spotify.
+- **Windowing, Accessibility & Localization**: Fixed floating edge slider panel leaks, `CornerQuadrantCard` single-edge toggle dead branches, `MacStashInteractivePanel.canBecomeMain`, `MainWindow` horizontal Dock bounds over `visibleFrame`, `WidgetSettingsPanelController` focus stealing, `WidgetExpansionWindowController` reuse/dismissal, `ClipboardWidget` concealed-type filtering, `SearchWidget` search fallback, and EN/VI localization parity.
+
+### Security
+- **Signed External Widget Verification**: Replaced `xattr -cr` quarantine stripping in `ExternalWidgetLoader` with Apple code signature validation (`SecStaticCodeCheckValidityWithErrors`), and enforced HTTPS, mandatory SHA-256 verification, and Zip-Slip path checks in `MarketplaceClient`.
+
+---
+
 ## [2.18.0] - 2026-11-12
 
 ### Added

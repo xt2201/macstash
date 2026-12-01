@@ -148,8 +148,8 @@ public struct OnboardingView: View {
                     .padding(.horizontal, 16)
             }
 
-            // Inline Language Picker
-            HStack(spacing: 10) {
+            // Vertical Language Picker to prevent Vietnamese segment truncation
+            VStack(alignment: .center, spacing: 6) {
                 Text(appState.localized("onboarding.language"))
                     .font(.system(size: 12, weight: .medium))
                     .foregroundColor(.secondary)
@@ -161,7 +161,7 @@ public struct OnboardingView: View {
                 }
                 .labelsHidden()
                 .pickerStyle(.segmented)
-                .frame(width: 260)
+                .frame(width: 340)
             }
             .padding(.top, 4)
         }
@@ -266,25 +266,25 @@ public struct OnboardingView: View {
                     icon: "sun.max.fill",
                     tint: .orange,
                     title: appState.localized("palette.brightness"),
-                    subtitle: "DDC/CI + Native"
+                    subtitle: appState.localized("onboarding.tech.brightness")
                 )
                 featureCard(
                     icon: "speaker.wave.3.fill",
                     tint: .cyan,
                     title: appState.localized("palette.volume"),
-                    subtitle: "CoreAudio + Now Playing"
+                    subtitle: appState.localized("onboarding.tech.audio")
                 )
                 featureCard(
                     icon: "timer",
                     tint: .red,
                     title: appState.localized("tab.pomodoro"),
-                    subtitle: "Monotonic + Alerts"
+                    subtitle: appState.localized("onboarding.tech.pomodoro")
                 )
                 featureCard(
                     icon: "dock.rectangle",
                     tint: .teal,
                     title: appState.localized("tab.sideDock"),
-                    subtitle: "16 Live Widgets"
+                    subtitle: appState.localized("onboarding.tech.sideDock")
                 )
             }
             .frame(maxWidth: 440)

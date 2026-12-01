@@ -1,6 +1,5 @@
 import SwiftUI
 import AppKit
-import SideDockUI
 import SideDockSystem
 import SideDockEngine
 import MacStashCore
@@ -189,7 +188,7 @@ public struct SettingsView: View {
                     } else {
                         let filtered = matchingTabs
                         if filtered.isEmpty {
-                            Text(appState.localized("folder.empty"))
+                            Text(appState.localized("settings.search.empty"))
                                 .font(.system(size: 11))
                                 .foregroundColor(.secondary)
                                 .padding(.horizontal, 12)
@@ -363,21 +362,7 @@ public struct SettingsView: View {
             VStack(alignment: .leading, spacing: 18) {
                 SideDockSuperchargerCard(sideDock: sideDock, appState: appState)
 
-                DockSettingsTabView(
-                    config: Binding(
-                        get: { sideDock.config },
-                        set: { newConfig in
-                            sideDock.config = newConfig
-                            sideDock.configStore.saveConfig(newConfig)
-                        }
-                    ),
-                    onSave: { _ in
-                        sideDock.configStore.saveConfig(sideDock.config)
-                    },
-                    onResetLayout: {
-                        sideDock.resetLayoutToDefaults()
-                    }
-                )
+                SideDockEngineCoordinator.shared.makeEmbeddedSettingsView()
             }
         case .appearance:
             AppearanceTab(appState: appState)
@@ -420,7 +405,7 @@ private struct SideDockSuperchargerCard: View {
                     .font(.caption)
                     .foregroundColor(.secondary)
 
-                HStack(spacing: 12) {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                     Button(action: {
                         sideDock.toggleDock()
                     }) {
@@ -428,6 +413,7 @@ private struct SideDockSuperchargerCard: View {
                             appState.localized("dock.supercharger.toggle"),
                             systemImage: sideDock.config.isDockVisible ? "eye.slash.fill" : "eye.fill"
                         )
+                        .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(sideDock.config.isDockVisible ? .gray : .teal)
@@ -439,6 +425,7 @@ private struct SideDockSuperchargerCard: View {
                             appState.localized("dock.supercharger.editMode"),
                             systemImage: "slider.horizontal.2.square"
                         )
+                        .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered)
 
@@ -449,6 +436,7 @@ private struct SideDockSuperchargerCard: View {
                             appState.localized("dock.supercharger.launchpad"),
                             systemImage: "square.grid.3x3.fill"
                         )
+                        .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered)
 
@@ -459,6 +447,7 @@ private struct SideDockSuperchargerCard: View {
                             appState.localized("dock.supercharger.windowSwitcher"),
                             systemImage: "macwindow.on.rectangle"
                         )
+                        .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered)
                 }

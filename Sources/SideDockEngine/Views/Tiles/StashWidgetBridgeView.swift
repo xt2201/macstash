@@ -48,9 +48,27 @@ struct StashWidgetTileContentView: View {
         return encoded.data(using: .utf8)
     }
 
+    private static func stableUUID(for seed: String) -> UUID {
+        var bytes = [UInt8](repeating: 0, count: 16)
+        let utf8 = Array(seed.utf8)
+        for (i, b) in utf8.enumerated() {
+            bytes[i % 16] ^= b &+ UInt8(truncatingIfNeeded: i &* 31)
+        }
+        bytes[6] = (bytes[6] & 0x0F) | 0x40
+        bytes[8] = (bytes[8] & 0x3F) | 0x80
+        return UUID(uuid: (
+            bytes[0], bytes[1], bytes[2], bytes[3],
+            bytes[4], bytes[5], bytes[6], bytes[7],
+            bytes[8], bytes[9], bytes[10], bytes[11],
+            bytes[12], bytes[13], bytes[14], bytes[15]
+        ))
+    }
+
     private var item: WidgetItem {
         let kindID = widget.kind.stashWidgetKindID ?? widget.kind.rawValue
+        let seed = "\(kindID):\(widget.title):\(isExpanded ? "expanded" : "tile")"
         return WidgetItem(
+            id: Self.stableUUID(for: seed),
             widgetKind: kindID,
             size: widgetSize,
             customTitle: widget.title,

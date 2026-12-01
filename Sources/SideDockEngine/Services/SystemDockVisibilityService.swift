@@ -74,7 +74,12 @@ final class SystemDockVisibilityService {
     }
 
     func hide() {
-        let snapshot = defaults.dictionary(forKey: Self.snapshotKey) ?? captureSnapshot()
+        let rawSnapshot = defaults.dictionary(forKey: Self.snapshotKey)
+            ?? readVisibilityState()?.snapshot
+            ?? captureSnapshot()
+        let snapshot = Self.sanitizedSnapshot(rawSnapshot)
+        defaults.set(snapshot, forKey: Self.snapshotKey)
+        defaults.synchronize()
         writeActiveState(snapshot: snapshot)
         startWatchdogIfNeeded()
         applyHiddenValues()
@@ -88,20 +93,56 @@ final class SystemDockVisibilityService {
     }
 
     func restore() {
-        restore(using: defaults.dictionary(forKey: Self.snapshotKey))
+        let snapshot = defaults.dictionary(forKey: Self.snapshotKey) ?? readVisibilityState()?.snapshot
+        restore(using: snapshot)
     }
 
     private func restore(using snapshot: [String: Any]?) {
-        guard let snapshot else {
+        if let snapshot {
+            let clean = Self.sanitizedSnapshot(snapshot)
+            applySnapshot(clean)
+            defaults.removeObject(forKey: Self.snapshotKey)
+            defaults.synchronize()
+            restartDock()
             clearActiveState()
             return
         }
 
-        applySnapshot(snapshot)
-        defaults.removeObject(forKey: Self.snapshotKey)
-        defaults.synchronize()
-        restartDock()
         clearActiveState()
+
+        // Fallback: even if snapshot was lost, if com.apple.dock still holds
+        // MacStash's sentinel autohide-delay (>= 100s), restore macOS defaults.
+        if let delay = CFPreferencesCopyAppValue("autohide-delay" as CFString, Self.dockDomain) as? NSNumber,
+           delay.doubleValue >= 100.0 {
+            applySnapshot(Self.defaultRestoreSnapshot())
+            restartDock()
+        }
+    }
+
+    /// Ensures a captured snapshot never preserves MacStash's own hidden sentinel
+    /// values (autohide-delay >= 100s) as the "original" user state.
+    static func sanitizedSnapshot(_ snapshot: [String: Any]) -> [String: Any] {
+        let delay = (snapshot["autohide-delay"] as? NSNumber)?.doubleValue ?? 0
+        guard delay >= 100.0 else {
+            return snapshot
+        }
+        var clean = snapshot
+        clean["autohide"] = false
+        clean["autohide-delay"] = snapshotNullMarker
+        clean["autohide-time-modifier"] = snapshotNullMarker
+        clean["no-bouncing"] = snapshotNullMarker
+        clean["launchanim"] = snapshotNullMarker
+        return clean
+    }
+
+    private static func defaultRestoreSnapshot() -> [String: Any] {
+        [
+            "autohide": false,
+            "autohide-delay": snapshotNullMarker,
+            "autohide-time-modifier": snapshotNullMarker,
+            "no-bouncing": snapshotNullMarker,
+            "launchanim": snapshotNullMarker
+        ]
     }
 
     @discardableResult
@@ -138,12 +179,25 @@ final class SystemDockVisibilityService {
             }
         }
         CFPreferencesAppSynchronize(Self.dockDomain)
+        CFPreferencesSynchronize(Self.dockDomain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
     }
 
     private func restartDock() {
-        NSRunningApplication
-            .runningApplications(withBundleIdentifier: "com.apple.dock")
-            .forEach { $0.forceTerminate() }
+        let docks = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock")
+        if docks.isEmpty {
+            let proc = Process()
+            proc.executableURL = URL(fileURLWithPath: "/usr/bin/killall")
+            proc.arguments = ["Dock"]
+            proc.standardOutput = FileHandle.nullDevice
+            proc.standardError = FileHandle.nullDevice
+            do {
+                try proc.run()
+            } catch {
+                sideDockEngineLogger.debug("Failed to restart Dock via killall: \(error.localizedDescription)")
+            }
+        } else {
+            docks.forEach { $0.forceTerminate() }
+        }
     }
 
     private var stateFileURL: URL? {

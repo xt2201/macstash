@@ -20,9 +20,18 @@ final class SystemStatusService: ObservableObject {
     private var previousNetworkCounters: NetworkCounters?
     private var cancellables = Set<AnyCancellable>()
 
-    private init() {
+    private init() {}
+
+    func start() {
+        guard cancellables.isEmpty else { return }
         subscribeToRefreshTimer()
         subscribeToWakeNotifications()
+        refresh(force: true)
+    }
+
+    func stop() {
+        cancellables.removeAll()
+        isLoading = false
     }
 
     func ensureFreshStatus() {
@@ -61,48 +70,53 @@ final class SystemStatusService: ObservableObject {
     }
 
     private func loadSnapshot() {
+        guard !isLoading else { return }
         isLoading = true
         let now = Date()
+        let prevCPU = previousCPUSample
+        let prevNet = previousNetworkCounters
 
-        let cpuSample = Self.loadCPUSample()
-        let memorySample = Self.loadMemorySample()
-        let networkCounters = Self.loadNetworkCounters(at: now)
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let cpuSample = Self.loadCPUSample()
+            let memorySample = Self.loadMemorySample()
+            let networkCounters = Self.loadNetworkCounters(at: now)
 
-        let cpuUsagePercent = if let cpuSample, let previousCPUSample {
-            Self.cpuUsagePercent(from: previousCPUSample, to: cpuSample)
-        } else {
-            0.0
+            let cpuUsagePercent = if let cpuSample, let prevCPU {
+                Self.cpuUsagePercent(from: prevCPU, to: cpuSample)
+            } else {
+                0.0
+            }
+
+            let networkThroughput = if let networkCounters, let prevNet {
+                Self.networkThroughput(from: prevNet, to: networkCounters)
+            } else {
+                NetworkThroughput.zero
+            }
+
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                if let cpuSample {
+                    self.previousCPUSample = cpuSample
+                }
+                if let networkCounters {
+                    self.previousNetworkCounters = networkCounters
+                }
+                if let memorySample {
+                    self.snapshot = SystemStatusSnapshot(
+                        cpuUsagePercent: cpuUsagePercent,
+                        memoryUsagePercent: memorySample.usagePercent,
+                        usedMemoryBytes: memorySample.usedBytes,
+                        totalMemoryBytes: memorySample.totalBytes,
+                        receivedBytesPerSecond: networkThroughput.receivedBytesPerSecond,
+                        sentBytesPerSecond: networkThroughput.sentBytesPerSecond
+                    )
+                } else {
+                    self.snapshot = nil
+                }
+                self.lastRefreshDate = now
+                self.isLoading = false
+            }
         }
-
-        let networkThroughput = if let networkCounters, let previousNetworkCounters {
-            Self.networkThroughput(from: previousNetworkCounters, to: networkCounters)
-        } else {
-            NetworkThroughput.zero
-        }
-
-        if let cpuSample {
-            previousCPUSample = cpuSample
-        }
-
-        if let networkCounters {
-            previousNetworkCounters = networkCounters
-        }
-
-        if let memorySample {
-            snapshot = SystemStatusSnapshot(
-                cpuUsagePercent: cpuUsagePercent,
-                memoryUsagePercent: memorySample.usagePercent,
-                usedMemoryBytes: memorySample.usedBytes,
-                totalMemoryBytes: memorySample.totalBytes,
-                receivedBytesPerSecond: networkThroughput.receivedBytesPerSecond,
-                sentBytesPerSecond: networkThroughput.sentBytesPerSecond
-            )
-        } else {
-            snapshot = nil
-        }
-
-        lastRefreshDate = now
-        isLoading = false
     }
 
     private static func loadCPUSample() -> CPUSample? {

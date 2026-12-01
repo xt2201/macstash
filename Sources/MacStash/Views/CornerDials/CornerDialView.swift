@@ -137,7 +137,7 @@ public struct CornerDialView: View {
                     }
                 }
                 .frame(width: dialSize, height: dialSize)
-                .scaleEffect(isExpanded ? 1.0 : 0.05, anchor: unitPoint(for: corner))
+                .scaleEffect(shouldReduceMotion ? 1.0 : (isExpanded ? 1.0 : 0.05), anchor: unitPoint(for: corner))
                 .opacity(isExpanded ? 1.0 : 0.0)
                 .animation(
                     shouldReduceMotion

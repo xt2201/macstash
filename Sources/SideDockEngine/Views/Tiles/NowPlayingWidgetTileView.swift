@@ -599,8 +599,14 @@ private struct KaraokeLyricsView: View {
                     Color.clear.frame(height: layout.controlButtonSize)
 
                     ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
-                        Text(line.text.isEmpty ? "♪" : line.text)
-                            .font(.system(
+                        Group {
+                            if line.text.isEmpty {
+                                Image(systemName: "music.note")
+                            } else {
+                                Text(line.text)
+                            }
+                        }
+                        .font(.system(
                                 size: layout.titleFontSize * 1.2,
                                 weight: .semibold,
                                 design: .rounded

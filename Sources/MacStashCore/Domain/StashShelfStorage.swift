@@ -26,6 +26,15 @@ public final class StashShelfStorage: @unchecked Sendable {
             let items = try JSONDecoder().decode([StashItem].self, from: data)
             return items
         } catch {
+            AppLogger.settings.warning("Failed to load stash items, quarantining corrupted file: \(error.localizedDescription)")
+            let timestamp = Int(Date().timeIntervalSince1970)
+            let corruptedURL = fileURL.deletingLastPathComponent()
+                .appendingPathComponent("stash_items.corrupted.\(timestamp).json")
+            do {
+                try fileManager.moveItem(at: fileURL, to: corruptedURL)
+            } catch {
+                AppLogger.settings.debug("Could not quarantine stash_items.json: \(error.localizedDescription)")
+            }
             return []
         }
     }
@@ -39,11 +48,16 @@ public final class StashShelfStorage: @unchecked Sendable {
             let data = try JSONEncoder().encode(items)
             try data.write(to: fileURL, options: .atomic)
         } catch {
-            // Silently ignore or log error
+            AppLogger.settings.warning("Failed to save stash items: \(error.localizedDescription)")
         }
     }
 
     public func clear() {
-        try? fileManager.removeItem(at: fileURL)
+        guard fileManager.fileExists(atPath: fileURL.path) else { return }
+        do {
+            try fileManager.removeItem(at: fileURL)
+        } catch {
+            AppLogger.settings.warning("Failed to clear stash items file: \(error.localizedDescription)")
+        }
     }
 }

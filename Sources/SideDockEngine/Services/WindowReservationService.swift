@@ -44,11 +44,8 @@ final class WindowReservationService {
     private init() {}
 
     func start() {
-        // `permissions.$accessibility` is still ObservableObject-based,
-        // so re-derive both inputs every time either side fires. The
-        // Observation read of `preferences.maximizedWindowBehavior`
-        // re-runs the closure on its own changes; the Combine .sink
-        // handles the permission side.
+        stop()
+
         observeChanges { [weak self] in
             let mode = SideDockPreferences.shared.maximizedWindowBehavior
             let status = PermissionsService.shared.accessibility
@@ -63,6 +60,21 @@ final class WindowReservationService {
                 self?.updateActivation(mode: mode, status: status)
             }
             .store(in: &cancellables)
+
+        NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                self.pendingTargets.removeAll()
+                self.stuckFrames.removeAll()
+                self.scan(windows: self.registry.windows)
+            }
+            .store(in: &cancellables)
+    }
+
+    func stop() {
+        cancellables.removeAll()
+        detach()
     }
 
     private func updateActivation(mode: MaximizedWindowBehavior, status: PermissionStatus) {
@@ -108,6 +120,7 @@ final class WindowReservationService {
         let liveIDs = Set(windows.map(\.id))
         pendingTargets = pendingTargets.filter { liveIDs.contains($0.key) }
         stuckFrames = stuckFrames.filter { liveIDs.contains($0.key) }
+        windowCooldowns = windowCooldowns.filter { liveIDs.contains($0.key) && $0.value > now }
 
         for window in windows where window.processIdentifier != ownPID {
             if let until = windowCooldowns[window.id], now < until { continue }

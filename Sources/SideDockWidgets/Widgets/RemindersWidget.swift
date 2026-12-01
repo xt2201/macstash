@@ -1,5 +1,6 @@
 import SwiftUI
 import EventKit
+import MacStashCore
 import SideDockCore
 
 public struct RemindersConfig: Codable, Equatable, Sendable {
@@ -153,8 +154,12 @@ public struct RemindersWidgetView: View {
     private func toggleComplete(_ item: ReminderItemUI) {
         guard let ekReminder = eventStore.calendarItem(withIdentifier: item.id) as? EKReminder else { return }
         ekReminder.isCompleted = true
-        try? eventStore.save(ekReminder, commit: true)
-        self.topReminder = nil
+        do {
+            try eventStore.save(ekReminder, commit: true)
+            self.topReminder = nil
+        } catch {
+            AppLogger.lifecycle.warning("Failed to complete reminder: \(error.localizedDescription)")
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
             fetchReminders()
         }

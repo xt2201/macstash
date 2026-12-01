@@ -157,15 +157,16 @@ public final class PassThroughHostingView<Content: View>: NSHostingView<Content>
     }
 
     private func localCornerVertex(in rect: NSRect, corner: CornerPosition) -> NSPoint {
+        let minYIsTop = isFlipped
         switch corner {
         case .topLeft:
-            return NSPoint(x: rect.minX, y: rect.minY)
+            return NSPoint(x: rect.minX, y: minYIsTop ? rect.minY : rect.maxY)
         case .topRight:
-            return NSPoint(x: rect.maxX, y: rect.minY)
+            return NSPoint(x: rect.maxX, y: minYIsTop ? rect.minY : rect.maxY)
         case .bottomLeft:
-            return NSPoint(x: rect.minX, y: rect.maxY)
+            return NSPoint(x: rect.minX, y: minYIsTop ? rect.maxY : rect.minY)
         case .bottomRight:
-            return NSPoint(x: rect.maxX, y: rect.maxY)
+            return NSPoint(x: rect.maxX, y: minYIsTop ? rect.maxY : rect.minY)
         }
     }
 }

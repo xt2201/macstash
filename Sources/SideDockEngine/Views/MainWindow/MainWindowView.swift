@@ -242,7 +242,22 @@ struct MainWindowView: View {
             return nil
         }
 
-        return NSImage(contentsOf: backgroundImageURL)
+        return BackgroundImageCache.image(for: backgroundImageURL)
+    }
+}
+
+private enum BackgroundImageCache {
+    private static var cachedURL: URL?
+    private static var cachedImage: NSImage?
+
+    static func image(for url: URL) -> NSImage? {
+        if cachedURL == url {
+            return cachedImage
+        }
+        let loaded = NSImage(contentsOf: url)
+        cachedURL = url
+        cachedImage = loaded
+        return loaded
     }
 }
 

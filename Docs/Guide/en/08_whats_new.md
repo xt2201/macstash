@@ -1,5 +1,15 @@
 # Release Notes & Changelog
 
+## Version 2.18.1 (2026-12-01)
+
+### Reliability, Native Dock Restoration & Unified Settings
+
+- **Reliable Native macOS Dock Restoration**: Turning off Second Dock or quitting MacStash now deterministically restores your original macOS Dock preferences (`autohide`, delay, bouncing, and launch animation), even if a previous session exited unexpectedly.
+- **Unified Second Dock Settings**: Consolidated all Second Dock configuration directly onto `SideDockEngine` inside **Settings > Second Dock** so every toggle and layout change takes effect immediately.
+- **Core, Security & UI Polish**: Added Apple code signature verification (`SecStaticCodeCheckValidityWithErrors`) and mandatory SHA-256 + Zip-Slip checks for external widgets, fixed fullscreen suppression and `NowPlaying` CPU/AppleScript edge cases, prevented focus-stealing popovers, and expanded accessibility labels and EN/VI localization.
+
+---
+
 ## Version 2.18.0 (2026-11-12)
 
 ### Complete `SideDockEngine` Architecture & 18 Unified Widgets

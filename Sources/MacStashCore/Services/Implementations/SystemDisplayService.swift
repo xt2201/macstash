@@ -17,7 +17,7 @@ public final class SystemDisplayService: DisplayServiceProtocol {
         }
 
         var list: [DisplayInfo] = []
-        for id in displayIDs {
+        for id in displayIDs.prefix(Int(count)) where id != 0 {
             let uuid = getDisplayUUID(id: id)
             let isBuiltIn = CGDisplayIsBuiltin(id) != 0
             let name = getDisplayName(id: id, isBuiltIn: isBuiltIn)

@@ -53,10 +53,15 @@ public final class LocalizationService: @unchecked Sendable {
     public func setLanguage(_ language: AppLanguage) {
         lock.lock()
         _currentLanguage = language
-        _effectiveLanguage = AppLanguage.resolveEffectiveLanguage(from: language.rawValue)
+        let resolved = AppLanguage.resolveEffectiveLanguage(from: language.rawValue)
+        _effectiveLanguage = resolved
         lock.unlock()
 
-        UserDefaults.standard.set([_effectiveLanguage], forKey: "AppleLanguages")
+        if language == .system {
+            UserDefaults.standard.removeObject(forKey: "AppleLanguages")
+        } else {
+            UserDefaults.standard.set([resolved], forKey: "AppleLanguages")
+        }
     }
 
     public func localized(_ key: String, language: String? = nil) -> String {
@@ -207,6 +212,7 @@ public final class LocalizationService: @unchecked Sendable {
             // Displays Tab
             "displays.connectedDisplays": "Connected Displays",
             "displays.scanning": "Scanning for connected displays...",
+            "displays.noneFound": "No connected displays detected.",
             "displays.precision": "Brightness Adjustment Precision",
             "displays.stepSize": "Adjustment Step Size:",
             "displays.stepUltraFine": "1% (Ultra Fine)",
@@ -309,6 +315,7 @@ public final class LocalizationService: @unchecked Sendable {
             "about.checkForUpdates": "Check for Updates...",
             "about.checking": "Checking...",
             "about.importError": "Import Error",
+            "about.exportError": "Export Error",
             "appearance.hapticOff": "Off",
             "appearance.studioTitle": "Interactive Liquid Glass Studio",
             "corners.cursorPaletteToggle": "Cursor Radial Palette",
@@ -480,6 +487,13 @@ public final class LocalizationService: @unchecked Sendable {
             "shelf.dropEmptyTitle": "Drop Files, Images, or Links Here",
             "shelf.dropEmptyHint": "Wiggle cursor while dragging to summon, or paste from clipboard.\nPress Esc to dismiss.",
             "shelf.searchPlaceholder": "Filter stashed items...",
+            "shelf.noSearchResults": "No matching stashed items.",
+            "common.clearSearch": "Clear search",
+            "settings.search.empty": "No matching settings tabs.",
+            "onboarding.tech.brightness": "DDC/CI + Native",
+            "onboarding.tech.audio": "CoreAudio + Now Playing",
+            "onboarding.tech.pomodoro": "Monotonic + Alerts",
+            "onboarding.tech.sideDock": "16 Live Widgets",
             "shelf.pasteClipboard": "Paste from Clipboard",
             "shelf.copyAll": "Copy All to Clipboard",
             "shelf.clearAll": "Clear Shelf",
@@ -817,6 +831,7 @@ public final class LocalizationService: @unchecked Sendable {
             // Displays Tab
             "displays.connectedDisplays": "Màn hình đang kết nối",
             "displays.scanning": "Đang dò tìm màn hình kết nối...",
+            "displays.noneFound": "Không phát hiện màn hình kết nối.",
             "displays.precision": "Độ chính xác điều chỉnh độ sáng",
             "displays.stepSize": "Bước nhảy điều chỉnh:",
             "displays.stepUltraFine": "1% (Siêu mịn)",
@@ -919,6 +934,7 @@ public final class LocalizationService: @unchecked Sendable {
             "about.checkForUpdates": "Kiểm tra bản cập nhật...",
             "about.checking": "Đang kiểm tra...",
             "about.importError": "Lỗi nhập dữ liệu",
+            "about.exportError": "Lỗi xuất dữ liệu",
             "appearance.hapticOff": "Tắt",
             "appearance.studioTitle": "Thử nghiệm Liquid Glass tương tác",
             "corners.cursorPaletteToggle": "Vòng xoay tại con trỏ chuột",
@@ -1090,6 +1106,13 @@ public final class LocalizationService: @unchecked Sendable {
             "shelf.dropEmptyTitle": "Thả tệp, hình ảnh hoặc liên kết vào đây",
             "shelf.dropEmptyHint": "Lắc nhẹ chuột khi đang kéo tệp để mở nhanh, hoặc dán từ clipboard.\nNhấn Esc để đóng.",
             "shelf.searchPlaceholder": "Lọc mục đã lưu...",
+            "shelf.noSearchResults": "Không có mục lưu trữ nào khớp.",
+            "common.clearSearch": "Xóa tìm kiếm",
+            "settings.search.empty": "Không có mục cài đặt phù hợp.",
+            "onboarding.tech.brightness": "DDC/CI + Native",
+            "onboarding.tech.audio": "CoreAudio + Now Playing",
+            "onboarding.tech.pomodoro": "Đơn điệu + Thông báo",
+            "onboarding.tech.sideDock": "16 Tiện ích trực tiếp",
             "shelf.pasteClipboard": "Dán từ Clipboard",
             "shelf.copyAll": "Sao chép tất cả vào Clipboard",
             "shelf.clearAll": "Xóa tất cả",

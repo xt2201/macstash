@@ -826,7 +826,7 @@ private final class MediaRemoteHelperProcess {
         process.executableURL = URL(fileURLWithPath: launch.executablePath)
         process.arguments = launch.arguments
         process.standardOutput = outputPipe
-        process.standardError = Pipe()
+        process.standardError = FileHandle.nullDevice
         process.terminationHandler = { [weak self] _ in
             Self.logger.debug("Helper terminated")
             DispatchQueue.main.async {

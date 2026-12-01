@@ -4,7 +4,6 @@ import CoreGraphics
 import MacStashCore
 import SideDockCore
 import SideDockWidgets
-import SideDockUI
 import SideDockSystem
 
 @MainActor

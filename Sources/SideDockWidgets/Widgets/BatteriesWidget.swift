@@ -172,12 +172,13 @@ public struct BatteriesWidgetView: View {
         Group {
             if devices.isEmpty {
                 HStack(spacing: 4) {
-                    Image(systemName: "battery.100")
-                        .foregroundColor(.green)
+                    Image(systemName: "bolt.slash")
+                        .foregroundColor(.secondary)
                     if size != .small {
-                        Text("100%")
+                        Text("--%")
                             .font(.system(size: 11, weight: .semibold, design: .monospaced))
                             .monospacedDigit()
+                            .foregroundColor(.secondary)
                     }
                 }
             } else if size == .small, let first = devices.first {

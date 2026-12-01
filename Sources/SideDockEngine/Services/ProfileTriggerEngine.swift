@@ -29,10 +29,12 @@ final class ProfileTriggerEngine {
     private init() {}
 
     func start() {
+        stop()
         currentFrontmostBundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         currentSpaceApps = ProfileTriggerEngine.appsOnActiveSpace()
         observeFrontmostApp()
         observeActiveSpace()
+        observeScreenChanges()
         scheduleMinuteTick()
         evaluate()
     }
@@ -96,6 +98,17 @@ final class ProfileTriggerEngine {
             .store(in: &cancellables)
     }
 
+    private func observeScreenChanges() {
+        NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                self.currentSpaceApps = ProfileTriggerEngine.appsOnActiveSpace()
+                self.evaluate()
+            }
+            .store(in: &cancellables)
+    }
+
     private func scheduleMinuteTick() {
         // Fire at the next minute boundary, then every minute. Time-of-day
         // triggers only need minute precision; that avoids re-evaluating
@@ -108,21 +121,25 @@ final class ProfileTriggerEngine {
             matchingPolicy: .nextTime
         ) ?? now.addingTimeInterval(60)
         let firstFire = nextMinute.timeIntervalSinceNow
-        let timer = Timer.scheduledTimer(withTimeInterval: max(firstFire, 1), repeats: false) { [weak self] _ in
+        let timer = Timer(timeInterval: max(firstFire, 1), repeats: false) { [weak self] _ in
             Task { @MainActor [weak self] in
                 self?.tickMinute()
             }
         }
+        RunLoop.main.add(timer, forMode: .common)
+        minuteTimer?.invalidate()
         minuteTimer = timer
     }
 
     private func tickMinute() {
         evaluate()
-        let timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
+        let timer = Timer(timeInterval: 60, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
                 self?.evaluate()
             }
         }
+        RunLoop.main.add(timer, forMode: .common)
+        minuteTimer?.invalidate()
         minuteTimer = timer
     }
 

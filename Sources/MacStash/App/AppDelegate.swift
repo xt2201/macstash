@@ -2,11 +2,12 @@ import AppKit
 import SwiftUI
 import Combine
 import MacStashCore
+import SideDockEngine
 
 @MainActor
 public final class AppDelegate: NSObject, NSApplicationDelegate {
-    private var statusItem: NSStatusItem!
-    private var popover: NSPopover!
+    private var statusItem: NSStatusItem?
+    private var popover: NSPopover?
     private var anchorWindow: NSWindow?
     private var settingsWindow: NSWindow?
     private var helpWindow: NSWindow?
@@ -61,8 +62,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             .compactMap { $0 }
             .receive(on: RunLoop.main)
             .sink { [weak self] tabID in
-                self?.openSettings(tabID: tabID)
-                self?.appState.requestedSettingsTab = nil
+                self?.openSettings(tabID: tabID, updateRequestedTab: false)
             }
             .store(in: &cancellables)
 
@@ -78,6 +78,15 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     public func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         openSettings()
         return true
+    }
+
+    public func applicationWillTerminate(_ notification: Notification) {
+        appState.brightnessService.restoreAllSoftwareDimming()
+        SideDockEngineCoordinator.shared.shutdown()
+        appState.saveSettings()
+        appState.scratchpad.flush()
+        appState.keepAwake.deactivate()
+        NowPlayingManager.shared.shutdown()
     }
 
     private func setupMainMenu() {
@@ -133,17 +142,18 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func setupStatusItem() {
-        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        let newStatusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        statusItem = newStatusItem
 
-        if let button = statusItem.button {
+        if let button = newStatusItem.button {
             button.image = loadStatusImage(active: false)
             button.action = #selector(togglePopover(_:))
             button.target = self
         }
 
-        popover = NSPopover()
-        popover.behavior = .transient
-        popover.delegate = self
+        let newPopover = NSPopover()
+        newPopover.behavior = .transient
+        newPopover.delegate = self
 
         let menuBarView = MenuBarExtraView(
             appState: appState,
@@ -151,12 +161,13 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.openSettings()
             },
             onOpenGuide: { [weak self] in
-                self?.popover.performClose(nil)
+                self?.popover?.performClose(nil)
                 self?.cleanupAnchorWindow()
                 self?.openHelp()
             }
         )
-        popover.contentViewController = NSHostingController(rootView: menuBarView)
+        newPopover.contentViewController = NSHostingController(rootView: menuBarView)
+        popover = newPopover
         updatePopoverContentSize()
 
         setupStatusItemSubscribers()
@@ -263,7 +274,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func updatePopoverContentSize(on screen: NSScreen? = nil) {
-        guard let contentVC = popover.contentViewController else { return }
+        guard let popover, let contentVC = popover.contentViewController else { return }
         contentVC.view.layoutSubtreeIfNeeded()
         let fitting = contentVC.view.fittingSize
         let currentScreen = screen ?? statusItem?.button?.window?.screen ?? NSScreen.main
@@ -277,7 +288,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func togglePopover(_ sender: AnyObject? = nil) {
-        guard let button = statusItem.button else { return }
+        guard let button = statusItem?.button, let popover else { return }
 
         let mouseLoc = NSEvent.mouseLocation
         let clickedScreen = NSScreen.screens.first { NSMouseInRect(mouseLoc, $0.frame, false) }
@@ -345,11 +356,11 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 
         self.anchorWindow = anchor
         updatePopoverContentSize(on: screen)
-        popover.show(relativeTo: anchorView.bounds, of: anchorView, preferredEdge: .minY)
-        popover.contentViewController?.view.window?.makeKey()
+        popover?.show(relativeTo: anchorView.bounds, of: anchorView, preferredEdge: .minY)
+        popover?.contentViewController?.view.window?.makeKey()
 
         // Post-display safety check: ensure popover window is strictly bounded within target screen
-        if let popoverWindow = popover.contentViewController?.view.window {
+        if let popoverWindow = popover?.contentViewController?.view.window {
             let visFrame = screen.visibleFrame
             var currentFrame = popoverWindow.frame
             if !screen.frame.intersects(currentFrame) || popoverWindow.screen != screen {
@@ -380,14 +391,14 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc public func openSettings() {
-        openSettings(tabID: nil)
+        openSettings(tabID: nil, updateRequestedTab: false)
     }
 
-    public func openSettings(tabID: String? = nil) {
-        popover.performClose(nil)
+    public func openSettings(tabID: String? = nil, updateRequestedTab: Bool = true) {
+        popover?.performClose(nil)
         cleanupAnchorWindow()
 
-        if let tabID = tabID {
+        if updateRequestedTab, let tabID = tabID {
             appState.requestedSettingsTab = tabID
         }
 

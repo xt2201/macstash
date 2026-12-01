@@ -24,19 +24,25 @@ final class WidgetExpansionWindowController: NSWindowController, ObservableObjec
     private var pendingDismissTask: Task<Void, Never>?
     private var dismissAnimationTask: Task<Void, Never>?
 
+    private var hostingView: NSHostingView<AnyView>?
+    private var localKeyMonitor: Any?
+    private var globalClickMonitor: Any?
+
     private init() {
-        let window = NSWindow(
+        let panel = NSPanel(
             contentRect: .zero,
-            styleMask: [.borderless],
+            styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
         )
-        window.isReleasedWhenClosed = false
-        window.level = .mainMenu
-        window.backgroundColor = .clear
-        window.isOpaque = false
-        window.hasShadow = false
-        super.init(window: window)
+        panel.isReleasedWhenClosed = false
+        panel.level = .mainMenu
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        panel.backgroundColor = .clear
+        panel.isOpaque = false
+        panel.hasShadow = false
+        panel.hidesOnDeactivate = false
+        super.init(window: panel)
     }
 
     @available(*, unavailable)
@@ -111,10 +117,18 @@ final class WidgetExpansionWindowController: NSWindowController, ObservableObjec
         let finalFrame = CGRect(origin: finalOrigin, size: windowSize)
         let initialFrame = CGRect(origin: initialOrigin, size: windowSize)
 
-        window.contentView = NSHostingView(rootView: rootView)
+        let anyRootView = AnyView(rootView)
+        if let existing = hostingView {
+            existing.rootView = anyRootView
+        } else {
+            let created = NSHostingView(rootView: anyRootView)
+            hostingView = created
+            window.contentView = created
+        }
         window.setFrame(initialFrame, display: false)
         window.alphaValue = 0
         window.orderFront(nil)
+        installDismissMonitors()
 
         NSAnimationContext.runAnimationGroup { context in
             context.duration = Self.animationDuration
@@ -126,6 +140,7 @@ final class WidgetExpansionWindowController: NSWindowController, ObservableObjec
 
     func dismiss(sourceTileID: String) {
         guard currentTileID == sourceTileID else { return }
+        removeDismissMonitors()
         pendingDismissTask?.cancel()
         pendingDismissTask = nil
         isPreviewHovered = false
@@ -176,12 +191,41 @@ final class WidgetExpansionWindowController: NSWindowController, ObservableObjec
     private func setPreviewHovered(_ isHovered: Bool, sourceTileID: String) {
         guard currentTileID == sourceTileID else { return }
         isPreviewHovered = isHovered
-
         if isHovered {
             pendingDismissTask?.cancel()
             pendingDismissTask = nil
         } else {
             requestDismiss(sourceTileID: sourceTileID)
+        }
+    }
+
+    private func installDismissMonitors() {
+        removeDismissMonitors()
+        localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            if event.keyCode == 53, let tileID = self?.currentTileID {
+                self?.dismiss(sourceTileID: tileID)
+                return nil
+            }
+            return event
+        }
+        globalClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self, let window = self.window, let tileID = self.currentTileID else { return }
+                if !window.frame.contains(NSEvent.mouseLocation) {
+                    self.dismiss(sourceTileID: tileID)
+                }
+            }
+        }
+    }
+
+    private func removeDismissMonitors() {
+        if let localKeyMonitor {
+            NSEvent.removeMonitor(localKeyMonitor)
+            self.localKeyMonitor = nil
+        }
+        if let globalClickMonitor {
+            NSEvent.removeMonitor(globalClickMonitor)
+            self.globalClickMonitor = nil
         }
     }
 

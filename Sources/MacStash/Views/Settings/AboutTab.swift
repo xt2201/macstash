@@ -230,7 +230,7 @@ public struct AboutTab: View {
                 AppLogger.settings.info("Exported settings JSON to \(url.path, privacy: .public)")
             } catch {
                 statusBannerIsError = true
-                statusBannerText = "\(appState.localized("about.importError")): \(error.localizedDescription)"
+                statusBannerText = "\(appState.localized("about.exportError")): \(error.localizedDescription)"
                 AppLogger.settings.error("Failed to export settings JSON: \(error.localizedDescription)")
             }
         }
@@ -251,7 +251,7 @@ public struct AboutTab: View {
                 AppLogger.settings.info("Imported settings JSON from \(url.path, privacy: .public)")
             } catch {
                 statusBannerIsError = true
-                statusBannerText = "\(appState.localized("about.importError")): \(error.localizedDescription)"
+                statusBannerText = "\(appState.localized("about.exportError")): \(error.localizedDescription)"
                 AppLogger.settings.error("Failed to import settings JSON: \(error.localizedDescription)")
             }
         }

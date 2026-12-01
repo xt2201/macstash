@@ -19,6 +19,7 @@
 import AppKit
 import Foundation
 import ObjectiveC.runtime
+import Security
 import os.log
 
 @MainActor
@@ -34,6 +35,7 @@ final class ExternalWidgetLoader {
     enum LoadFailure: String {
         case bundleNotOpenable
         case missingExecutable
+        case invalidCodeSignature
         case loadCallFailed
         case missingPrincipalClass
         case notConformingToProtocol
@@ -42,6 +44,7 @@ final class ExternalWidgetLoader {
             switch self {
             case .bundleNotOpenable: "Bundle could not be opened."
             case .missingExecutable: "Bundle has no compiled binary in Contents/MacOS/."
+            case .invalidCodeSignature: "Bundle failed Apple code signature verification."
             case .loadCallFailed: "Bundle.load() failed. Check code signing."
             case .missingPrincipalClass: "Info.plist is missing NSPrincipalClass."
             case .notConformingToProtocol: "Principal class does not conform to MacStashWidgetPlugin."
@@ -95,6 +98,14 @@ final class ExternalWidgetLoader {
     /// caller is responsible for prompting the user to restart MacStash;
     /// Bundle.load() can only run once per launch.
     func installBundle(from sourceURL: URL) throws -> URL {
+        guard Self.verifyCodeSignature(at: sourceURL) else {
+            throw NSError(
+                domain: "com.macstash.externalwidget",
+                code: -1,
+                userInfo: [NSLocalizedDescriptionKey: LoadFailure.invalidCodeSignature.localizedReason]
+            )
+        }
+
         let directory = widgetsDirectory
         ensureDirectoryExists(directory)
 
@@ -103,19 +114,20 @@ final class ExternalWidgetLoader {
             try FileManager.default.removeItem(at: destination)
         }
         try FileManager.default.copyItem(at: sourceURL, to: destination)
-        // Defensive: clear quarantine xattrs that may have followed the
-        // bundle through Finder drag-from-Safari or other download paths.
-        Self.clearExtendedAttributes(at: destination)
-        log.info("Installed widget bundle to \(destination.path, privacy: .public)")
+        log.info("Installed signed widget bundle to \(destination.path, privacy: .public)")
         return destination
     }
 
-    private static func clearExtendedAttributes(at url: URL) {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/xattr")
-        process.arguments = ["-cr", url.path]
-        try? process.run()
-        process.waitUntilExit()
+    private static func verifyCodeSignature(at bundleURL: URL) -> Bool {
+        var staticCode: SecStaticCode?
+        let createStatus = SecStaticCodeCreateWithPath(bundleURL as CFURL, [], &staticCode)
+        guard createStatus == errSecSuccess, let code = staticCode else {
+            return false
+        }
+        let flags = SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSStrictValidate)
+        var error: Unmanaged<CFError>?
+        let status = SecStaticCodeCheckValidityWithErrors(code, flags, nil, &error)
+        return status == errSecSuccess
     }
 
     /// Removes a `*.stashwidget` bundle from disk. The in-memory plugin
@@ -178,6 +190,12 @@ final class ExternalWidgetLoader {
             return
         }
 
+        guard Self.verifyCodeSignature(at: url) else {
+            log.error("Rejected unsigned or invalidly signed bundle at \(url.lastPathComponent, privacy: .public)")
+            loadFailures[standardized] = .invalidCodeSignature
+            return
+        }
+
         guard bundle.load() else {
             log.error("Bundle.load() failed for \(url.lastPathComponent, privacy: .public). Check codesigning and library validation.")
             loadFailures[standardized] = .loadCallFailed
@@ -214,6 +232,7 @@ final class ExternalWidgetLoader {
     private static func adoptedProtocolNames(of cls: AnyClass) -> [String] {
         var count: UInt32 = 0
         guard let list = class_copyProtocolList(cls, &count) else { return [] }
+        defer { free(UnsafeMutableRawPointer(list)) }
         return (0..<Int(count)).map { String(cString: protocol_getName(list[$0])) }
     }
 }

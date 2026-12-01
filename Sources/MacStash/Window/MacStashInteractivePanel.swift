@@ -15,7 +15,7 @@ public final class MacStashInteractivePanel: NSPanel {
     }
 
     public override var canBecomeMain: Bool {
-        return allowsKeyWindow
+        return false
     }
 
     public override func performKeyEquivalent(with event: NSEvent) -> Bool {

@@ -2,8 +2,6 @@ import AppKit
 import SwiftUI
 import os.log
 import SideDockCore
-import SideDockWidgets
-import SideDockUI
 import SideDockEngine
 
 @MainActor
@@ -19,8 +17,6 @@ public final class SideDockManager: ObservableObject {
     }
 
     @Published public var config: SideDockFileConfig
-    @Published public var runningApps: [RunningAppInfo] = []
-    @Published public var runtimeState: DockRuntimeState = DockRuntimeState()
     @Published public var isRevealed: Bool = true
 
     public init(configStore: DockConfigStore = DockConfigStore()) {

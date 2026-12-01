@@ -64,6 +64,9 @@ public final class SideDockEngineCoordinator: ObservableObject {
         }
 
         setVisible(initiallyVisible)
+        if !initiallyVisible {
+            SystemDockVisibilityService.shared.restore()
+        }
     }
 
     public func setVisible(_ visible: Bool) {
@@ -85,15 +88,31 @@ public final class SideDockEngineCoordinator: ObservableObject {
             WindowReservationService.shared.start()
             DockBadgeService.shared.start()
             ProfileTriggerEngine.shared.start()
+            SystemStatusService.shared.start()
+            BatteriesService.shared.start()
             SideDockPreferences.shared.applySystemDockVisibilityPreference()
         } else {
             mainWindow?.orderOut(nil)
+            WindowReservationService.shared.stop()
             DockBadgeService.shared.stop()
+            ProfileTriggerEngine.shared.stop()
+            SystemStatusService.shared.stop()
+            BatteriesService.shared.stop()
+            SystemDockVisibilityService.shared.restore()
         }
     }
 
     public func toggleVisible() {
         setVisible(!isDockVisible)
+    }
+
+    public func shutdown() {
+        WindowReservationService.shared.stop()
+        DockBadgeService.shared.stop()
+        ProfileTriggerEngine.shared.stop()
+        SystemStatusService.shared.stop()
+        BatteriesService.shared.stop()
+        SystemDockVisibilityService.shared.restore()
     }
 
     public func toggleLaunchpad() {
@@ -139,7 +158,7 @@ public final class SideDockEngineCoordinator: ObservableObject {
     }
 
     public func makeEmbeddedSettingsView() -> AnyView {
-        AnyView(SettingsRootView())
+        AnyView(EmbeddedSideDockSettingsView())
     }
 
     public func openDedicatedSettingsWindow() {

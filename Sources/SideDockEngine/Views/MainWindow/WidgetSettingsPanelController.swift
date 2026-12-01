@@ -56,6 +56,7 @@ final class WidgetSettingsPanelController: NSObject {
         )
         panel.isReleasedWhenClosed = false
         panel.level = .mainMenu
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.backgroundColor = .clear
         panel.isOpaque = false
         panel.hasShadow = true
@@ -70,7 +71,6 @@ final class WidgetSettingsPanelController: NSObject {
         self.currentTileID = tileID
         beginDockVisibilityHoldIfNeeded()
 
-        NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
 
         installEventMonitors()

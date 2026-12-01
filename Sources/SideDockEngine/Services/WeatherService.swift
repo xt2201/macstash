@@ -23,7 +23,7 @@ final class WeatherService: NSObject, ObservableObject {
     private var lastWeatherUnits: WeatherUnits?
     private var pendingRefreshTask: Task<Void, Never>?
     private var isAwaitingLocation = false
-    private var authorizationRequestContinuation: CheckedContinuation<Bool, Never>?
+    private var authorizationRequestContinuations: [CheckedContinuation<Bool, Never>] = []
 
     private override init() {
         authorizationStatus = locationManager.authorizationStatus
@@ -88,8 +88,11 @@ final class WeatherService: NSObject, ObservableObject {
             return false
         case .notDetermined:
             return await withCheckedContinuation { continuation in
-                authorizationRequestContinuation = continuation
-                locationManager.requestWhenInUseAuthorization()
+                let shouldRequest = authorizationRequestContinuations.isEmpty
+                authorizationRequestContinuations.append(continuation)
+                if shouldRequest {
+                    locationManager.requestWhenInUseAuthorization()
+                }
             }
         @unknown default:
             return false
@@ -361,10 +364,14 @@ extension WeatherService: CLLocationManagerDelegate {
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         authorizationStatus = manager.authorizationStatus
 
-        if let authorizationRequestContinuation,
+        if !authorizationRequestContinuations.isEmpty,
            manager.authorizationStatus != .notDetermined {
-            self.authorizationRequestContinuation = nil
-            authorizationRequestContinuation.resume(returning: Self.isAuthorizedStatus(manager.authorizationStatus))
+            let pending = authorizationRequestContinuations
+            authorizationRequestContinuations.removeAll()
+            let authorized = Self.isAuthorizedStatus(manager.authorizationStatus)
+            for continuation in pending {
+                continuation.resume(returning: authorized)
+            }
         }
 
         guard isAwaitingLocation else {

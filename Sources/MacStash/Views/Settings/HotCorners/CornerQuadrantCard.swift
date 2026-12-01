@@ -242,6 +242,8 @@ public struct CornerQuadrantCard: View {
             set: { enabled in
                 if enabled {
                     switch (edge, appState.edgeSliderPlacement) {
+                    case (.left, .none): appState.edgeSliderPlacement = .left
+                    case (.right, .none): appState.edgeSliderPlacement = .right
                     case (.left, .right): appState.edgeSliderPlacement = .both
                     case (.right, .left): appState.edgeSliderPlacement = .both
                     default: break
@@ -250,6 +252,8 @@ public struct CornerQuadrantCard: View {
                     switch (edge, appState.edgeSliderPlacement) {
                     case (.left, .both): appState.edgeSliderPlacement = .right
                     case (.right, .both): appState.edgeSliderPlacement = .left
+                    case (.left, .left): appState.edgeSliderPlacement = .none
+                    case (.right, .right): appState.edgeSliderPlacement = .none
                     default: break
                     }
                 }

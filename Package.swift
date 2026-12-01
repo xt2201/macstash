@@ -34,10 +34,6 @@ let package = Package(
             targets: ["SideDockWidgets"]
         ),
         .library(
-            name: "SideDockUI",
-            targets: ["SideDockUI"]
-        ),
-        .library(
             name: "SideDockEngine",
             targets: ["SideDockEngine"]
         ),
@@ -91,19 +87,6 @@ let package = Package(
             ]
         ),
         .target(
-            name: "SideDockUI",
-            dependencies: [
-                "MacStashCore",
-                "SideDockCore",
-                "SideDockWidgets",
-                "MacStashDesignSystem"
-            ],
-            path: "Sources/SideDockUI",
-            swiftSettings: [
-                .enableExperimentalFeature("StrictConcurrency")
-            ]
-        ),
-        .target(
             name: "SideDockEngine",
             dependencies: [
                 "MacStashCore",
@@ -123,7 +106,6 @@ let package = Package(
                 "MacStashDesignSystem",
                 "SideDockCore",
                 "SideDockWidgets",
-                "SideDockUI",
                 "SideDockEngine"
             ],
             path: "Sources/SideDockSystem",
@@ -137,7 +119,6 @@ let package = Package(
                 "MacStashCore",
                 "SideDockCore",
                 "SideDockWidgets",
-                "SideDockUI",
                 "SideDockEngine",
                 "SideDockSystem",
                 "MacStashDesignSystem",
@@ -157,7 +138,6 @@ let package = Package(
                 "MacStashCore",
                 "SideDockCore",
                 "SideDockWidgets",
-                "SideDockUI",
                 "SideDockSystem",
                 "MacStashDesignSystem"
             ],

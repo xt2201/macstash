@@ -580,6 +580,7 @@ public struct EdgeSliderView: View {
                     .foregroundStyle(LinearGradient(colors: action.accentColors, startPoint: .top, endPoint: .bottom))
                 Text(appState.scratchpad.text.isEmpty ? appState.localized("dial.notes") : "\(appState.scratchpad.wordCount)w")
                     .font(.system(size: 11, weight: .bold, design: .rounded))
+                    .monospacedDigit()
                     .foregroundColor(.primary)
                 Text(appState.localized("corners.action.openScratchpad"))
                     .font(.system(size: 8.5, weight: .medium))
@@ -588,9 +589,10 @@ public struct EdgeSliderView: View {
                     .lineLimit(2)
             }
             .frame(width: 48, height: 144)
-            .background(RoundedRectangle(cornerRadius: 12).fill(Color.primary.opacity(0.06)))
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.primary.opacity(0.06)))
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(appState.localized("corners.action.openScratchpad"))
     }
 
     @ViewBuilder
@@ -604,6 +606,7 @@ public struct EdgeSliderView: View {
                     .foregroundStyle(LinearGradient(colors: action.accentColors, startPoint: .top, endPoint: .bottom))
                 Text("\(appState.stashShelf.items.count)")
                     .font(.system(size: 14, weight: .heavy, design: .rounded))
+                    .monospacedDigit()
                     .foregroundColor(.primary)
                 Text(appState.localized("corners.action.openShelf"))
                     .font(.system(size: 8.5, weight: .medium))
@@ -612,9 +615,10 @@ public struct EdgeSliderView: View {
                     .lineLimit(2)
             }
             .frame(width: 48, height: 144)
-            .background(RoundedRectangle(cornerRadius: 12).fill(Color.primary.opacity(0.06)))
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.primary.opacity(0.06)))
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(appState.localized("corners.action.openShelf"))
     }
 
     // MARK: - Readout & Metadata Helpers
@@ -633,6 +637,7 @@ public struct EdgeSliderView: View {
         } else if targetAction == .keepAwake {
             Text(appState.keepAwake.formattedRemaining)
                 .font(.system(size: 10, weight: .bold, design: .rounded))
+                .monospacedDigit()
                 .foregroundColor(appState.keepAwake.isActive ? .orange : .secondary)
         } else if targetAction == .stashShelf {
             Text("\(appState.stashShelf.items.count)")

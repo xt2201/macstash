@@ -35,9 +35,10 @@ public struct DisplaysTab: View {
 
                 if displays.isEmpty {
                     HStack(spacing: 8) {
-                        ProgressView()
-                            .controlSize(.small)
-                        Text(appState.localized("displays.scanning"))
+                        Image(systemName: "display.trianglebadge.exclamationmark")
+                            .font(.system(size: 13))
+                            .foregroundColor(.secondary)
+                        Text(appState.localized("displays.noneFound"))
                             .font(.system(size: 12))
                             .foregroundColor(.secondary)
                     }

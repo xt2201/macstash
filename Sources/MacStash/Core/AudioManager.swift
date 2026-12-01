@@ -35,16 +35,6 @@ public final class AudioManager: ObservableObject {
         setupListeners()
         setupDefaultDeviceListener()
         updateVolumeFromHardware(force: true)
-        setupPeriodicSync()
-    }
-
-    private func setupPeriodicSync() {
-        syncTimer?.invalidate()
-        syncTimer = Timer.scheduledTimer(withTimeInterval: 2.5, repeats: true) { [weak self] _ in
-            Task { @MainActor [weak self] in
-                self?.updateVolumeFromHardware(force: false)
-            }
-        }
     }
 
 
@@ -404,6 +394,18 @@ public final class AudioManager: ObservableObject {
             AudioObjectAddPropertyListenerBlock(
                 AudioObjectID(kAudioObjectSystemObject),
                 &defaultDeviceAddr,
+                DispatchQueue.main,
+                block
+            )
+
+            var devicesAddr = AudioObjectPropertyAddress(
+                mSelector: kAudioHardwarePropertyDevices,
+                mScope: kAudioObjectPropertyScopeGlobal,
+                mElement: kAudioObjectPropertyElementMain
+            )
+            AudioObjectAddPropertyListenerBlock(
+                AudioObjectID(kAudioObjectSystemObject),
+                &devicesAddr,
                 DispatchQueue.main,
                 block
             )

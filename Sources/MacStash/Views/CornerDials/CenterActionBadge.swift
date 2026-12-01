@@ -114,8 +114,12 @@ public struct CenterActionBadge: View {
         .contentShape(Circle())
         .background(
             ZStack {
-                Circle().fill(.ultraThinMaterial)
-                Circle().fill(isDark ? Color.black.opacity(0.36) : Color.white.opacity(0.64))
+                if NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency {
+                    Circle().fill(isDark ? Color(white: 0.16) : Color(white: 0.92))
+                } else {
+                    Circle().fill(.ultraThinMaterial)
+                    Circle().fill(isDark ? Color.black.opacity(0.36) : Color.white.opacity(0.64))
+                }
                 if tint != .clear {
                     Circle()
                         .fill(

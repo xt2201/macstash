@@ -19,9 +19,18 @@ final class BatteriesService: ObservableObject {
     private var lastRefreshDate: Date?
     private var cancellables = Set<AnyCancellable>()
 
-    private init() {
+    private init() {}
+
+    func start() {
+        guard cancellables.isEmpty else { return }
         subscribeToRefreshTimer()
         subscribeToWakeNotifications()
+        refresh(force: true)
+    }
+
+    func stop() {
+        cancellables.removeAll()
+        isLoading = false
     }
 
     func ensureFreshBatteries() {
@@ -64,26 +73,34 @@ final class BatteriesService: ObservableObject {
     }
 
     private func loadSnapshot() {
+        guard !isLoading else { return }
         isLoading = true
 
-        let productNamesByLocationID = Self.hidProductNamesByLocationID()
-        let devices = [Self.loadInternalBatterySnapshot()].compactMap { $0 }
-            + Self.loadAccessoryBatterySnapshots(productNamesByLocationID: productNamesByLocationID)
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let productNamesByLocationID = Self.hidProductNamesByLocationID()
+            let devices = [Self.loadInternalBatterySnapshot()].compactMap { $0 }
+                + Self.loadAccessoryBatterySnapshots(productNamesByLocationID: productNamesByLocationID)
 
-        let sortedDevices = devices.sorted { lhs, rhs in
-            if lhs.kind != rhs.kind {
-                return lhs.kind.sortRank < rhs.kind.sortRank
+            let sortedDevices = devices.sorted { lhs, rhs in
+                if lhs.kind != rhs.kind {
+                    return lhs.kind.sortRank < rhs.kind.sortRank
+                }
+
+                if lhs.minimumPercentage != rhs.minimumPercentage {
+                    return (lhs.minimumPercentage ?? 101) < (rhs.minimumPercentage ?? 101)
+                }
+
+                return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
             }
+            let result = sortedDevices.isEmpty ? nil : BatteriesSnapshot(devices: sortedDevices)
 
-            if lhs.minimumPercentage != rhs.minimumPercentage {
-                return (lhs.minimumPercentage ?? 101) < (rhs.minimumPercentage ?? 101)
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.snapshot = result
+                self.lastRefreshDate = Date()
+                self.isLoading = false
             }
-
-            return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
         }
-        snapshot = sortedDevices.isEmpty ? nil : BatteriesSnapshot(devices: sortedDevices)
-        lastRefreshDate = Date()
-        isLoading = false
     }
 
     private static func loadInternalBatterySnapshot() -> BatteryDeviceSnapshot? {

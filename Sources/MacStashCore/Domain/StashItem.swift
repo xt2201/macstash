@@ -53,7 +53,7 @@ public struct StashItem: Identifiable, Codable, Equatable, Sendable {
     }
 
     public var isExistingFile: Bool {
-        guard let url = sourceURL else { return false }
+        guard let url = sourceURL, url.isFileURL else { return false }
         return FileManager.default.fileExists(atPath: url.path)
     }
 }

@@ -43,6 +43,7 @@ public struct MenuBarHeaderAndContextCard: View {
                 }
                 .buttonStyle(.plain)
                 .help(appState.localized("menubar.userGuide"))
+                .accessibilityLabel(appState.localized("menubar.userGuide"))
 
                 Button(action: onOpenSettings) {
                     Image(systemName: "gearshape")
@@ -53,11 +54,13 @@ public struct MenuBarHeaderAndContextCard: View {
                 }
                 .buttonStyle(.plain)
                 .help(appState.localized("menubar.quickSettings"))
+                .accessibilityLabel(appState.localized("menubar.quickSettings"))
 
                 Toggle("", isOn: $appState.isEnabled)
                     .toggleStyle(.switch)
                     .controlSize(.mini)
                     .labelsHidden()
+                    .accessibilityLabel(appState.localized("settings.enableHotCorners"))
             }
 
             // Active Context App Card

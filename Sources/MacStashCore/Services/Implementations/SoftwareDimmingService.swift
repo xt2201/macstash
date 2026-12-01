@@ -2,6 +2,7 @@ import Foundation
 import CoreGraphics
 
 public final class SoftwareDimmingService: BrightnessControlProtocol, @unchecked Sendable {
+    private let lock = NSLock()
     private var dimmedDisplays = Set<CGDirectDisplayID>()
     private var levels: [CGDirectDisplayID: Float] = [:]
 
@@ -12,12 +13,16 @@ public final class SoftwareDimmingService: BrightnessControlProtocol, @unchecked
     }
 
     public func getBrightness(for display: DisplayInfo) async -> Float {
-        levels[display.id] ?? Defaults.Brightness.defaultLevel
+        lock.withLock {
+            levels[display.id] ?? Defaults.Brightness.defaultLevel
+        }
     }
 
     public func setBrightness(_ level: Float, for display: DisplayInfo) async -> Bool {
         let clamped = BrightnessPolicy.clamp(level)
-        levels[display.id] = clamped
+        lock.withLock {
+            levels[display.id] = clamped
+        }
 
         let tableSize: UInt32 = 256
         var redTable = [CGGammaValue](repeating: 0, count: Int(tableSize))
@@ -43,7 +48,9 @@ public final class SoftwareDimmingService: BrightnessControlProtocol, @unchecked
         )
 
         if result == .success {
-            dimmedDisplays.insert(display.id)
+            lock.withLock {
+                _ = dimmedDisplays.insert(display.id)
+            }
             return true
         }
 
@@ -52,14 +59,20 @@ public final class SoftwareDimmingService: BrightnessControlProtocol, @unchecked
     }
 
     public func restore(display: DisplayInfo) {
+        lock.lock()
+        let wasDimmed = dimmedDisplays.remove(display.id) != nil
+        lock.unlock()
+        guard wasDimmed else { return }
         CGDisplayRestoreColorSyncSettings()
-        dimmedDisplays.remove(display.id)
     }
 
     public func restoreAllDisplays() {
-        guard !dimmedDisplays.isEmpty else { return }
-        CGDisplayRestoreColorSyncSettings()
+        lock.lock()
+        let hasDimmed = !dimmedDisplays.isEmpty
         dimmedDisplays.removeAll()
+        lock.unlock()
+        guard hasDimmed else { return }
+        CGDisplayRestoreColorSyncSettings()
         AppLogger.brightness.info("Restored all displays color sync and gamma settings")
     }
 }

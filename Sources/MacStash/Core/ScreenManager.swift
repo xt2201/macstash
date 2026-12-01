@@ -207,6 +207,7 @@ public final class ScreenManager: ObservableObject {
         AppLogger.hotcorner.debug("Resetting all overlay instances with reason: \(reason.rawValue)")
         dismissActiveDial()
         dismissRightSlider()
+        dismissEdgeSlider(edge: .left)
         for instance in instances.values {
             instance.resetAllCorners(reason: reason)
         }
@@ -293,7 +294,7 @@ public final class ScreenManager: ObservableObject {
         }
 
         // 2. Fullscreen Suppression
-        if appState.settings.suppressInFullscreen && NSApplication.shared.presentationOptions.contains(.fullScreen) {
+        if appState.settings.suppressInFullscreen && NSApplication.shared.currentSystemPresentationOptions.contains(.fullScreen) {
             cancelPendingDwell()
             if appState.activeCorner != nil { dismissActiveDial() }
             return
@@ -1024,7 +1025,9 @@ public final class ScreenManager: ObservableObject {
         hideWorkItem = nil
         cancelPendingDwell()
         appState.activeCorner = nil
-        appState.activeDisplayID = 0
+        if !appState.isLeftSliderActive && !appState.isRightSliderActive {
+            appState.activeDisplayID = 0
+        }
         for instance in instances.values {
             for c in CornerPosition.allCases {
                 instance.setMouseInteractive(false, for: c)
@@ -1115,21 +1118,17 @@ public final class ScreenManager: ObservableObject {
             HapticManager.shared.performBoundaryClick()
         }
 
-        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-        if flags == [.control] || flags == [.control, .option] {
-            let digitCodes: [UInt16: Int] = [
-                18: 0,
-                19: 1,
-                20: 2,
-                21: 3,
-                23: 4,
-                22: 5,
-                26: 6,
-                28: 7
-            ]
-            if let profileIdx = digitCodes[event.keyCode] {
-                appState.sideDock.selectProfile(at: profileIdx)
-                HapticManager.shared.performBoundaryClick()
+        if appState.sideDock.config.isDockVisible {
+            let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
+            if flags == [.control, .option] {
+                let digitCodes: [UInt16: Int] = [
+                    18: 0, 19: 1, 20: 2, 21: 3,
+                    23: 4, 22: 5, 26: 6, 28: 7
+                ]
+                if let profileIdx = digitCodes[event.keyCode] {
+                    appState.sideDock.selectProfile(at: profileIdx)
+                    HapticManager.shared.performBoundaryClick(intensity: appState.effectiveHapticIntensity)
+                }
             }
         }
     }
@@ -1160,7 +1159,7 @@ public final class ScreenManager: ObservableObject {
             }
         }
 
-        let eventFlags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        let eventFlags = event.modifierFlags.intersection([.command, .option, .control, .shift])
         guard eventFlags == expectedFlags else { return false }
 
         guard let key = expectedKey else { return false }
@@ -1226,7 +1225,8 @@ public final class ScreenManager: ObservableObject {
             }) ?? NSScreen.main ?? NSScreen.screens.first
             guard let screen = targetScreen else { return }
             guard let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID else { return }
-            activateDial(corner: .topRight, displayID: id)
+            let enabledCorner = CornerPosition.allCases.first(where: { appState.action(for: $0) != .none }) ?? .topRight
+            activateDial(corner: enabledCorner, displayID: id)
         }
     }
 
@@ -1259,8 +1259,10 @@ public final class ScreenManager: ObservableObject {
                 backing: .buffered,
                 defer: false
             )
-            panel.allowsKeyWindow = true
-            panel.contentView = InteractiveHostingView(rootView: CursorPaletteView(appState: appState))
+            panel.allowsKeyWindow = false
+            let hosting = InteractiveHostingView(rootView: CursorPaletteView(appState: appState))
+            hosting.circularHitTestRadius = 128
+            panel.contentView = hosting
             cursorPalettePanel = panel
             paletteObserver = appState.$isCursorPalettePresented
                 .receive(on: DispatchQueue.main)

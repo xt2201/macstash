@@ -93,7 +93,7 @@ public struct LiquidGlassModifier: ViewModifier {
                     .strokeBorder(
                         LinearGradient(
                             stops: [
-                                .init(color: (isDark ? Color.white : Color.white).opacity(isHighlighted ? 0.78 * specularIntensity : (isDark ? 0.48 : 0.72) * specularIntensity), location: 0.0),
+                                .init(color: Color.white.opacity(isHighlighted ? 0.78 * specularIntensity : (isDark ? 0.48 : 0.72) * specularIntensity), location: 0.0),
                                 .init(color: (isDark ? Color.white : Color.primary).opacity(isDark ? 0.18 * specularIntensity : 0.12 * specularIntensity), location: 0.4),
                                 .init(color: Color.primary.opacity(isDark ? 0.05 : 0.08), location: 0.75),
                                 .init(color: (tint == .clear ? Color.primary : tint).opacity(isHighlighted ? 0.48 : 0.22), location: 1.0)

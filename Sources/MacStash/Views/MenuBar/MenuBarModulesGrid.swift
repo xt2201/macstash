@@ -148,6 +148,7 @@ private struct KeepAwakeTile: View {
 
                 Text(keepAwake.isActive ? keepAwake.formattedRemaining : localized("menubar.keepAwake"))
                     .font(.system(size: 10.5, weight: .semibold))
+                    .monospacedDigit()
                     .foregroundColor(keepAwake.isActive ? .primary : .secondary)
                     .lineLimit(1)
 

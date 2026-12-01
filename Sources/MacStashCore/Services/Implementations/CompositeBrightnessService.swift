@@ -8,6 +8,7 @@ public final class CompositeBrightnessService: ObservableObject, @unchecked Send
     public let softwareService: SoftwareDimmingService
     public let displayService: DisplayServiceProtocol
 
+    private let profileLock = NSLock()
     @Published public private(set) var profiles: [String: DisplayBrightnessProfile] = [:]
 
     public init(
@@ -86,7 +87,10 @@ public final class CompositeBrightnessService: ObservableObject, @unchecked Send
 
     public func setBrightness(_ level: Float, for display: DisplayInfo) async -> Bool {
         let clamped = BrightnessPolicy.clamp(level)
-        var profile = profiles[display.uuid] ?? DisplayBrightnessProfile(
+        profileLock.lock()
+        let existing = profiles[display.uuid]
+        profileLock.unlock()
+        var profile = existing ?? DisplayBrightnessProfile(
             displayUUID: display.uuid,
             displayName: display.name,
             isBuiltIn: display.isBuiltIn
@@ -111,6 +115,7 @@ public final class CompositeBrightnessService: ObservableObject, @unchecked Send
             case .ddc:
                 let ddcSuccess = await ddcService.setBrightness(clamped, for: display)
                 if ddcSuccess {
+                    softwareService.restore(display: display)
                     success = true
                 } else {
                     profile.actualMethod = .software
@@ -123,7 +128,9 @@ public final class CompositeBrightnessService: ObservableObject, @unchecked Send
 
         let updatedProfile = profile
         DispatchQueue.main.async {
+            self.profileLock.lock()
             self.profiles[display.uuid] = updatedProfile
+            self.profileLock.unlock()
         }
 
         return success

@@ -19,8 +19,8 @@ public struct MenuBarFooterBar: View {
     }
 
     public var body: some View {
-        VStack(spacing: 2) {
-            MenuBarActionRow(
+        HStack(spacing: 8) {
+            MenuBarActionPill(
                 icon: "arrow.triangle.2.circlepath",
                 title: appState.localized("menubar.checkForUpdates"),
                 shortcut: nil,
@@ -29,25 +29,9 @@ public struct MenuBarFooterBar: View {
                 appState.updater.checkForUpdates(silent: false)
             }
 
-            MenuBarActionRow(
-                icon: "book",
-                title: appState.localized("menubar.userGuide"),
-                shortcut: "⌘?",
-                tint: .primary,
-                action: onOpenGuide
-            )
+            Spacer(minLength: 4)
 
-            MenuBarActionRow(
-                icon: "gearshape",
-                title: appState.localized("menubar.quickSettings"),
-                shortcut: "⌘,",
-                tint: .primary,
-                action: onOpenSettings
-            )
-
-            Divider().opacity(0.5).padding(.vertical, 2)
-
-            MenuBarActionRow(
+            MenuBarActionPill(
                 icon: "power",
                 title: appState.localized("menubar.quit"),
                 shortcut: "⌘Q",
@@ -59,7 +43,7 @@ public struct MenuBarFooterBar: View {
     }
 }
 
-private struct MenuBarActionRow: View {
+private struct MenuBarActionPill: View {
     let icon: String
     let title: String
     let shortcut: String?
@@ -70,29 +54,27 @@ private struct MenuBarActionRow: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 Image(systemName: icon)
-                    .font(.system(size: 11.5, weight: .medium))
+                    .font(.system(size: 11, weight: .medium))
                     .foregroundColor(tint)
-                    .frame(width: 16)
 
                 Text(title)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: 11.5, weight: .medium))
                     .foregroundColor(tint)
-
-                Spacer()
+                    .lineLimit(1)
 
                 if let shortcut {
                     Text(shortcut)
-                        .font(.system(size: 10.5, weight: .medium, design: .rounded))
+                        .font(.system(size: 10, weight: .medium, design: .rounded))
                         .foregroundColor(.secondary)
                 }
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5.5)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 6)
             .background(
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(isHovered ? Color.primary.opacity(0.08) : Color.clear)
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(isHovered ? Color.primary.opacity(0.08) : Color.primary.opacity(0.04))
             )
             .contentShape(Rectangle())
         }

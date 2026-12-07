@@ -91,6 +91,8 @@ public struct MenuBarModulesGrid: View {
                     .font(.system(size: 10.5, weight: .semibold))
                     .foregroundColor(isActive ? .primary : .secondary)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.84)
+                    .allowsTightening(true)
 
                 Spacer(minLength: 2)
 
@@ -98,15 +100,15 @@ public struct MenuBarModulesGrid: View {
                     .fill(isActive ? tint : Color.secondary.opacity(0.3))
                     .frame(width: 6, height: 6)
             }
-            .padding(.horizontal, 9)
+            .padding(.horizontal, 8)
             .padding(.vertical, 7)
             .frame(maxWidth: .infinity)
             .background(
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(isActive ? tint.opacity(0.14) : Color.primary.opacity(0.045))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .strokeBorder(isActive ? tint.opacity(0.35) : Color.clear, lineWidth: 0.8)
             )
         }

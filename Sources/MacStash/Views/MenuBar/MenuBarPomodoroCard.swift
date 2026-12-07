@@ -45,32 +45,47 @@ public struct MenuBarPomodoroCard: View {
                 HStack(spacing: 5) {
                     Button(action: { appState.togglePomodoro() }) {
                         Image(systemName: appState.isPomodoroRunning ? "pause.fill" : "play.fill")
-                            .font(.system(size: 10, weight: .bold))
-                            .frame(width: 22, height: 20)
+                            .font(.system(size: 10.5, weight: .bold))
+                            .foregroundColor(.primary)
+                            .frame(width: 30, height: 24)
+                            .background(
+                                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                    .fill(modeColor.opacity(0.22))
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                    .strokeBorder(modeColor.opacity(0.45), lineWidth: 0.8)
+                            )
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(modeColor)
-                    .controlSize(.small)
+                    .buttonStyle(.plain)
                     .help(appState.isPomodoroRunning ? appState.localized("menubar.pause") : appState.localized("menubar.start"))
                     .accessibilityLabel(appState.isPomodoroRunning ? appState.localized("menubar.pause") : appState.localized("menubar.start"))
 
                     Button(action: { appState.skipPomodoroMode() }) {
                         Image(systemName: "forward.fill")
                             .font(.system(size: 9.5, weight: .bold))
-                            .frame(width: 20, height: 20)
+                            .foregroundColor(.secondary)
+                            .frame(width: 26, height: 24)
+                            .background(
+                                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                    .fill(Color.primary.opacity(0.06))
+                            )
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .buttonStyle(.plain)
                     .help(appState.localized("menubar.skip"))
                     .accessibilityLabel(appState.localized("menubar.skip"))
 
                     Button(action: { appState.resetPomodoro() }) {
                         Image(systemName: "arrow.counterclockwise")
                             .font(.system(size: 9.5, weight: .bold))
-                            .frame(width: 20, height: 20)
+                            .foregroundColor(.secondary)
+                            .frame(width: 26, height: 24)
+                            .background(
+                                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                    .fill(Color.primary.opacity(0.06))
+                            )
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .buttonStyle(.plain)
                     .help(appState.localized("menubar.reset"))
                     .accessibilityLabel(appState.localized("menubar.reset"))
                 }
@@ -103,11 +118,11 @@ public struct MenuBarPomodoroCard: View {
         }
         .padding(10)
         .background(
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
+            RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous)
                 .fill(modeColor.opacity(0.08))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
+            RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous)
                 .strokeBorder(modeColor.opacity(0.20), lineWidth: 0.8)
         )
     }

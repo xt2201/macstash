@@ -51,7 +51,7 @@ public struct MenuBarExtraView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 12)
-        .frame(width: 316)
+        .frame(width: 328)
         .macStashTheme(appState.resolvedColorScheme)
         .onAppear {
             appState.keyboard.updateBrightnessFromHardware()

@@ -1,5 +1,14 @@
 # Lịch Sử Phiên Bản & Tính Năng Mới
 
+## Phiên bản 2.21.2 (2026-12-07)
+
+### Tinh Chỉnh Menu Bar Control Center & Thanh Trượt Phần Cứng
+
+- **Chống Cắt Chữ & Bố Cục Gọn Gàng**: Nới chiều rộng popover lên `328pt`, rút gọn nhãn `"Thanh cạnh"` / `"La bàn"` chống cắt chữ, gom Footer thành 1 hàng ngang, Việt hóa badge hồ sơ mặc định và tách bạch sóng nhạc khỏi tên nghệ sĩ.
+- **Thanh Trượt `TactileHardwareSlider` & Pomodoro Kính Mờ**: Thay thanh trượt xanh mặc định bằng thanh trượt capsule theo màu chức năng (Âm lượng / Độ sáng / Đèn phím) và đồng bộ nút Pomodoro theo phong cách Liquid Glass.
+
+---
+
 ## Phiên bản 2.21.1 (2026-12-07)
 
 ### Tối Ưu Độ Ổn Định, Chống Tự Thu Gọn Menu & Sửa Bố Cục

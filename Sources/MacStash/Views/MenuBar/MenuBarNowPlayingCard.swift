@@ -29,6 +29,10 @@ public struct MenuBarNowPlayingCard: View {
                                 .aspectRatio(contentMode: .fill)
                                 .frame(width: 34, height: 34)
                                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.6)
+                                )
                         } else {
                             RoundedRectangle(cornerRadius: 8, style: .continuous)
                                 .fill(nowPlaying.artworkTint.opacity(0.16))
@@ -38,23 +42,28 @@ public struct MenuBarNowPlayingCard: View {
                                         .font(.system(size: 13, weight: .semibold))
                                         .foregroundColor(nowPlaying.artworkTint)
                                 )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        .strokeBorder(nowPlaying.artworkTint.opacity(0.28), lineWidth: 0.6)
+                                )
                         }
                     }
                     .buttonStyle(.plain)
                     .help(appState.localized("corners.media.openApp"))
 
-                    VStack(alignment: .leading, spacing: 1.5) {
+                    VStack(alignment: .leading, spacing: 2) {
                         Text(nowPlaying.title.isEmpty ? appState.localized("menubar.nowPlaying") : nowPlaying.title)
                             .font(.system(size: 11.5, weight: .semibold))
                             .lineLimit(1)
 
-                        HStack(spacing: 5) {
+                        HStack(spacing: 6) {
                             Text(nowPlaying.artist.isEmpty ? "MacStash" : nowPlaying.artist)
-                                .font(.system(size: 9.5, weight: .medium))
+                                .font(.system(size: 10, weight: .medium))
                                 .foregroundColor(.secondary)
                                 .lineLimit(1)
 
                             if appState.settings.edgeBarVisualizerEnabled {
+                                Spacer(minLength: 4)
                                 DancingVisualizerView(
                                     isPlaying: nowPlaying.isPlaying,
                                     volumeFraction: audio.volume,
@@ -62,12 +71,12 @@ public struct MenuBarNowPlayingCard: View {
                                     primaryTint: nowPlaying.artworkTint,
                                     secondaryTint: nowPlaying.artworkSecondaryTint
                                 )
-                                .frame(width: 16, height: 11)
+                                .frame(width: 18, height: 11)
                             }
                         }
                     }
 
-                    Spacer(minLength: 4)
+                    Spacer(minLength: 6)
 
                     HStack(spacing: 4) {
                         Button(action: { nowPlaying.previousTrack() }) {
@@ -86,7 +95,10 @@ public struct MenuBarNowPlayingCard: View {
                                 .foregroundColor(.primary)
                                 .frame(width: 26, height: 26)
                                 .background(
-                                    Circle().fill(nowPlaying.artworkTint.opacity(0.22))
+                                    Circle().fill(nowPlaying.artworkTint.opacity(0.26))
+                                )
+                                .overlay(
+                                    Circle().strokeBorder(nowPlaying.artworkTint.opacity(0.48), lineWidth: 0.8)
                                 )
                         }
                         .buttonStyle(.plain)
@@ -129,11 +141,11 @@ public struct MenuBarNowPlayingCard: View {
             }
             .padding(10)
             .background(
-                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous)
                     .fill(nowPlaying.artworkTint.opacity(0.08))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous)
                     .strokeBorder(nowPlaying.artworkTint.opacity(0.22), lineWidth: 0.8)
             )
         }

@@ -1,5 +1,14 @@
 # Release Notes & Changelog
 
+## Version 2.21.2 (2026-12-07)
+
+### Menu Bar Control Center Polish & Tactile Hardware Sliders
+
+- **Zero Truncation & Clean Hierarchy**: Widened Menu Bar popover to `328pt`, condensed footer actions into a single horizontal strip, localized the default profile badge, and added clean spacing between artist names and the audio visualizer.
+- **Color-Coded `TactileHardwareSlider` & Glass Pomodoro**: Replaced generic blue sliders with color-coded capsule sliders (Blue for Volume, Amber for Brightness, Teal for Keyboard) and restyled Pomodoro controls to match Liquid Glass.
+
+---
+
 ## Version 2.21.1 (2026-12-07)
 
 ### Stability, Menu Isolation & Layout Fixes

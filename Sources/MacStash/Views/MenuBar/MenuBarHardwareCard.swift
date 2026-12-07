@@ -37,25 +37,28 @@ public struct MenuBarHardwareCard: View {
                             }
                         }
                     } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: "hifispeaker.fill")
-                                .font(.system(size: 9))
-                                .foregroundColor(.secondary)
+                        HStack(spacing: 6) {
+                            Image(systemName: appState.audio.deviceName.localizedCaseInsensitiveContains("airpods") ? "airpodspro" : "hifispeaker.fill")
+                                .font(.system(size: 9.5, weight: .semibold))
+                                .foregroundColor(.blue)
                             Text(appState.audio.deviceName)
-                                .font(.system(size: 10))
+                                .font(.system(size: 10.5, weight: .medium))
                                 .foregroundColor(.secondary)
                                 .lineLimit(1)
                             Spacer()
                             Image(systemName: "chevron.up.chevron.down")
-                                .font(.system(size: 8))
+                                .font(.system(size: 8.5))
                                 .foregroundColor(.secondary)
                         }
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 3)
-                        .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.045)))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .frame(maxWidth: .infinity)
+                        .background(
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .fill(Color.primary.opacity(0.055))
+                        )
                     }
                     .menuStyle(.borderlessButton)
-                    .padding(.leading, 22)
                 }
             }
 
@@ -76,12 +79,13 @@ public struct MenuBarHardwareCard: View {
                     .buttonStyle(.plain)
                     .help(appState.localized("displays.presets"))
 
-                    Slider(
+                    TactileHardwareSlider(
                         value: Binding(
                             get: { appState.getValue(for: .brightness) },
                             set: { appState.setValue(for: .brightness, value: $0) }
                         ),
-                        in: 0...1
+                        gradientColors: DSColor.brightnessGradient,
+                        accessibilityLabel: appState.localized("palette.brightness")
                     )
 
                     Text("\(Int(round(appState.getValue(for: .brightness) * 100)))%")
@@ -112,12 +116,13 @@ public struct MenuBarHardwareCard: View {
                                         .foregroundColor(.secondary)
                                         .lineLimit(1)
 
-                                    Slider(
+                                    TactileHardwareSlider(
                                         value: Binding(
                                             get: { appState.getValue(for: .brightness, displayID: disp.id) },
                                             set: { appState.setValue(for: .brightness, value: $0, displayID: disp.id) }
                                         ),
-                                        in: 0...1
+                                        gradientColors: DSColor.brightnessGradient,
+                                        accessibilityLabel: disp.name
                                     )
                                 }
 
@@ -140,7 +145,7 @@ public struct MenuBarHardwareCard: View {
         }
         .padding(10)
         .background(
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
+            RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous)
                 .fill(Color.primary.opacity(0.045))
         )
     }
@@ -163,12 +168,14 @@ private struct VolumeSliderRow: View {
             .buttonStyle(.plain)
             .help(audio.isMuted ? localizedUnmute : localizedMute)
 
-            Slider(
+            TactileHardwareSlider(
                 value: Binding(
-                    get: { audio.volume },
-                    set: { audio.setVolume($0) }
+                    get: { Double(audio.volume) },
+                    set: { audio.setVolume(Float($0)) }
                 ),
-                in: 0...1
+                gradientColors: audio.isMuted ? DSColor.defaultMutedGradient : DSColor.volumeGradient,
+                isDimmed: audio.isMuted,
+                accessibilityLabel: "Volume"
             )
 
             Text(audio.isMuted ? "0%" : "\(Int(round(audio.volume * 100)))%")
@@ -193,12 +200,13 @@ private struct KeyboardBrightnessSliderRow: View {
             }
             .buttonStyle(.plain)
 
-            Slider(
+            TactileHardwareSlider(
                 value: Binding(
-                    get: { keyboard.brightness },
-                    set: { keyboard.setBrightness($0) }
+                    get: { Double(keyboard.brightness) },
+                    set: { keyboard.setBrightness(Float($0)) }
                 ),
-                in: 0...1
+                gradientColors: DSColor.keyboardGradient,
+                accessibilityLabel: "Keyboard Brightness"
             )
 
             Text("\(Int(round(keyboard.brightness * 100)))%")

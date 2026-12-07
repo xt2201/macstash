@@ -5,6 +5,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [2.21.2] - 2026-12-07
+
+### Changed
+- **Menu Bar Control Center Polish**: Widened popover to `328pt`, refined Vietnamese tile labels (`"Thanh cạnh"`, `"La bàn"`) with `.minimumScaleFactor(0.84)` to eliminate text truncation, localized default profile badge (`"Mặc định (Toàn cục)"`), separated `DancingVisualizerView` from artist text in `MenuBarNowPlayingCard`, replaced neon Pomodoro controls with translucent Liquid Glass pills, unified card corner radii (`DSRadius.md`), and condensed `MenuBarFooterBar` into a single horizontal action strip.
+- **Color-Coded `TactileHardwareSlider`**: Added `TactileHardwareSlider` in `MacStashDesignSystem` for Volume (Blue/Red), Brightness (Amber), and Keyboard Backlight (Teal) with instant click-to-jump and 120Hz dragging, and aligned the Audio Output selector pill in `MenuBarHardwareCard`.
+
+---
+
 ## [2.21.1] - 2026-12-07
 
 ### Fixed

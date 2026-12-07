@@ -87,7 +87,7 @@ public struct MenuBarHeaderAndContextCard: View {
 
                 Spacer()
 
-                Text(appState.activeProfile.name)
+                Text(appState.activeProfile.bundleIdentifier == nil ? appState.localized("corners.default") : appState.activeProfile.name)
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundColor(.accentColor)
                     .padding(.horizontal, 8)
@@ -97,7 +97,7 @@ public struct MenuBarHeaderAndContextCard: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
             .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous)
                     .fill(Color.primary.opacity(0.045))
             )
         }

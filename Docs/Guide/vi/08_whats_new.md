@@ -1,5 +1,15 @@
 # Lịch Sử Phiên Bản & Tính Năng Mới
 
+## Phiên bản 2.21.1 (2026-12-07)
+
+### Tối Ưu Độ Ổn Định, Chống Tự Thu Gọn Menu & Sửa Bố Cục
+
+- **Hoàn Thiện Radial Launcher & La Bàn**: Giữ đúng mục đang chọn khi đổi chế độ lúc đang lọc, đồng bộ góc xoay wedge khi số lượng kết quả đổi, làm mượt chuyển động góc 90 độ trên la bàn và chống cắt chữ ở tâm.
+- **Dynamic Island & Menu Bar Đồng Bộ**: Chống tự thu gọn Dynamic Island khi đang mở menu chọn thiết bị âm thanh, đồng bộ tiến trình phát nhạc ngay khi mở Menu Bar và hỗ trợ bấm preset độ sáng cho cả đa màn hình.
+- **Bố Cục Second Dock Trong Cài Đặt**: Loại bỏ khung lồng kép quanh các `Form` trong **Cài đặt > Thanh Dock** và mở rộng `SettingsSearchIndex`.
+
+---
+
 ## Phiên bản 2.21.0 (2026-12-07)
 
 ### Nâng Cấp Floating HUDs, Menu Bar Command Center & Tìm Kiếm Sâu

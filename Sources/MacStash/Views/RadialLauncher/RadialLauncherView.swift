@@ -176,6 +176,9 @@ public struct RadialLauncherView: View {
         .onChange(of: launcher.selectedIndex) { _, newSel in
             updateWedgeRotation(selectedIndex: newSel, count: items.count, reduceMotion: shouldReduceMotion)
         }
+        .onChange(of: items.count) { _, newCount in
+            updateWedgeRotation(selectedIndex: launcher.selectedIndex, count: newCount, reduceMotion: shouldReduceMotion)
+        }
     }
 
     private func updateWedgeRotation(selectedIndex: Int?, count: Int, reduceMotion: Bool) {

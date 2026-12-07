@@ -130,7 +130,17 @@ public struct EdgeSliderView: View {
                 EdgeMediaIslandView(
                     appState: appState,
                     edge: edge,
-                    isVolumeHovered: volumeButtonHoveredBinding
+                    isVolumeHovered: volumeButtonHoveredBinding,
+                    onAudioMenuOpenChanged: { isOpen in
+                        interactionState.isAudioOutputMenuOpen = isOpen
+                        if isOpen {
+                            cancelCollapse()
+                            ScreenManager.shared.cancelEdgeHideTimer(edge: edge)
+                        } else if !interactionState.isIslandHovered && !isDragging && isExpanded {
+                            scheduleCollapse()
+                            ScreenManager.shared.scheduleEdgeHideTimer(edge: edge)
+                        }
+                    }
                 )
                 .zIndex(1)
                 .onHover { hovering in
@@ -138,7 +148,7 @@ public struct EdgeSliderView: View {
                     if hovering {
                         cancelCollapse()
                         ScreenManager.shared.cancelEdgeHideTimer(edge: edge)
-                    } else if !isDragging && isExpanded {
+                    } else if !isDragging && isExpanded && !interactionState.isAudioOutputMenuOpen {
                         scheduleCollapse()
                         scheduleVolumeClose()
                         ScreenManager.shared.scheduleEdgeHideTimer(edge: edge)
@@ -511,7 +521,7 @@ public struct EdgeSliderView: View {
         let item = DispatchWorkItem {
             Task { @MainActor in
                 let activeScrub = nowPlaying.isInteractiveScrubbing
-                if !isDragging && !interactionState.isVolumeColumnHovered && !interactionState.isVolumeButtonHovered && !interactionState.isIslandHovered && !activeScrub {
+                if !isDragging && !interactionState.isVolumeColumnHovered && !interactionState.isVolumeButtonHovered && !interactionState.isIslandHovered && !interactionState.isAudioOutputMenuOpen && !activeScrub {
                     returnToBaselineVolumeMode()
                 }
             }

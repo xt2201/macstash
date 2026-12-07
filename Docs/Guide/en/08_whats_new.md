@@ -1,5 +1,15 @@
 # Release Notes & Changelog
 
+## Version 2.21.1 (2026-12-07)
+
+### Stability, Menu Isolation & Layout Fixes
+
+- **Radial Launcher & Compass Polish**: Preserved filtered selection across mode switches, synced wedge rotation when filter counts change, smoothed 90-degree compass wedge rotation, and prevented center hub text truncation.
+- **Dynamic Island Audio Menu & Menu Bar Sync**: Prevented Dynamic Island hover-collapse while selecting an audio output device, synced Menu Bar Now Playing progress on open, and unified brightness preset clicks across multi-monitor setups.
+- **Embedded SideDock Settings Layout**: Removed nested card borders around grouped `Form` panes in **Settings > Second Dock** and expanded `SettingsSearchIndex`.
+
+---
+
 ## Version 2.21.0 (2026-12-07)
 
 ### Pro HUDs, Menu Bar Command Center & Deep-Search Settings

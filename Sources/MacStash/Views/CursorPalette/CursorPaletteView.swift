@@ -74,7 +74,7 @@ public struct CursorPaletteView: View {
             // Magnetic Polar Sector Wedge illuminating the active quadrant
             if let sector = hoveredSector {
                 CompassWedgeShape(
-                    centerAngle: sectorCenterAngle(for: sector),
+                    centerAngle: .zero,
                     innerRadius: 34,
                     outerRadius: paletteRadius - 6
                 )
@@ -87,6 +87,7 @@ public struct CursorPaletteView: View {
                     )
                 )
                 .frame(width: paletteRadius * 2, height: paletteRadius * 2)
+                .rotationEffect(sectorCenterAngle(for: sector))
                 .allowsHitTesting(false)
                 .transition(.opacity)
                 .animation(
@@ -163,6 +164,8 @@ public struct CursorPaletteView: View {
                             .monospacedDigit()
                             .foregroundColor(.primary)
                             .lineLimit(1)
+                            .minimumScaleFactor(0.65)
+                            .padding(.horizontal, 4)
                     } else {
                         Image(systemName: "xmark")
                             .font(.system(size: 13, weight: .bold))

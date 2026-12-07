@@ -124,6 +124,9 @@ public struct MenuBarNowPlayingCard: View {
                 }
                 .frame(height: 3)
             }
+            .onAppear {
+                nowPlaying.pollLivePlaybackPosition()
+            }
             .padding(10)
             .background(
                 RoundedRectangle(cornerRadius: 11, style: .continuous)

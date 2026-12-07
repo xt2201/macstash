@@ -472,11 +472,24 @@ struct EmbeddedSideDockSettingsView: View {
                 }
             }
 
-            SettingsCard(
-                title: LocalizationService.shared.localized(selection.titleKey),
-                systemImage: selection.symbolName,
-                accentColor: selection.tileColor
-            ) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 8) {
+                    Image(systemName: selection.symbolName)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundColor(.white)
+                        .frame(width: 22, height: 22)
+                        .background(
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .fill(selection.tileColor.gradient)
+                        )
+
+                    Text(LocalizationService.shared.localized(selection.titleKey))
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundColor(.primary)
+
+                    Spacer()
+                }
+
                 SettingsDetailView(pane: selection)
                     .frame(maxWidth: .infinity, alignment: .topLeading)
             }

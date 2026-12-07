@@ -94,9 +94,17 @@ public struct MenuBarHardwareCard: View {
                     VStack(spacing: 7) {
                         ForEach(displays, id: \.uuid) { disp in
                             HStack(spacing: 8) {
-                                Image(systemName: disp.isBuiltIn ? "laptopcomputer" : "display")
-                                    .foregroundColor(.orange)
-                                    .frame(width: 16)
+                                Button(action: {
+                                    let current = appState.getValue(for: .brightness, displayID: disp.id)
+                                    let next: Double = current < 0.45 ? 0.65 : (current < 0.85 ? 1.0 : 0.25)
+                                    appState.setValue(for: .brightness, value: next, displayID: disp.id)
+                                }) {
+                                    Image(systemName: disp.isBuiltIn ? "laptopcomputer" : "display")
+                                        .foregroundColor(.orange)
+                                        .frame(width: 16)
+                                }
+                                .buttonStyle(.plain)
+                                .help(appState.localized("displays.presets"))
 
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(disp.name)

@@ -135,7 +135,15 @@ public enum SettingsSearchIndex {
             titleKey: "displays.connectedDisplays",
             iconName: "display.2",
             tintColor: .orange,
-            keywords: ["brightness", "ddc", "monitor", "clamp", "độ sáng", "màn hình"]
+            keywords: ["brightness", "ddc", "monitor", "độ sáng", "màn hình"]
+        ),
+        SettingsSearchEntry(
+            id: "displays.precision",
+            tab: .displays,
+            titleKey: "displays.precision",
+            iconName: "slider.horizontal.3",
+            tintColor: .blue,
+            keywords: ["step", "clamp", "min", "max", "giới hạn", "bước chỉnh"]
         ),
 
         // Pomodoro
@@ -155,7 +163,15 @@ public enum SettingsSearchIndex {
             titleKey: "shortcuts.globalHotkeys",
             iconName: "keyboard.fill",
             tintColor: .indigo,
-            keywords: ["hotkey", "shortcut", "conflict", "phím tắt", "xung đột"]
+            keywords: ["hotkey", "shortcut", "phím tắt"]
+        ),
+        SettingsSearchEntry(
+            id: "shortcuts.conflicts",
+            tab: .shortcuts,
+            titleKey: "shortcuts.conflictAnalysis",
+            iconName: "checkmark.shield.fill",
+            tintColor: .green,
+            keywords: ["conflict", "collision", "xung đột", "trùng phím"]
         ),
 
         // About

@@ -5,6 +5,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [2.21.1] - 2026-12-07
+
+### Fixed
+- **Radial Launcher Filter & Selection Stability**: Preserved filtered selection across `Tab` mode switches, clamped `selectedIndex` on item removal, refreshed running app snapshots after async `NSRunningApplication.terminate()`, and synced wedge rotation on `activeItems.count` changes.
+- **Dynamic Island Audio Output Menu Isolation**: Replaced SwiftUI `Menu` with deterministic `AudioOutputPopupButton` (`NSMenu.popUp`) guarded by `EdgeSliderInteractionState.isAudioOutputMenuOpen` so choosing an output device never triggers hover-collapse.
+- **Cursor Compass Animation & Readout Fit**: Animated `CompassWedgeShape` smoothly via `.rotationEffect` and prevented `"Indefinite"` / `"Vô thời hạn"` truncation in the center hub.
+- **Menu Bar & SideDock Settings Polish**: Synced `MenuBarNowPlayingCard` live playback position on appear, added brightness preset cycling to multi-monitor icons in `MenuBarHardwareCard`, removed double-nested card chrome around `Form` views in `EmbeddedSideDockSettingsView`, and expanded `SettingsSearchIndex`.
+
+---
+
 ## [2.21.0] - 2026-12-07
 
 ### Added

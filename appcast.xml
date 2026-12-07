@@ -6,6 +6,27 @@
         <description>Most recent changes with links to updates.</description>
         <language>en</language>
         <item>
+            <title>Version 2.21.1</title>
+            <pubDate>Mon, 07 Dec 2026 16:17:23 +0700</pubDate>
+            <sparkle:version>2211</sparkle:version>
+            <sparkle:shortVersionString>2.21.1</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <description><![CDATA[
+<h2>What's New in Stash 2.21.1</h2>
+<ul>
+    <li>Industry standard 1-click in-place background auto-updates via Sparkle 2.</li>
+    <li>Ed25519 cryptographic update signing and verification.</li>
+    <li>Screen corner responsiveness and dynamic display tracking improvements.</li>
+    <li>Menu bar icon and native macOS visual polish.</li>
+</ul>
+            ]]></description>
+            <enclosure
+                url="https://github.com/xt2201/macstash/releases/download/v2.21.1/Stash-2.21.1.zip"
+                sparkle:edSignature="zVDicupCBd8pYjrX5Q1OzU2hskugPky/tphc2TmL932Agaf54yE4ruwlNOd2+bvGyN9CO0i9QSzLYrSx71gpCA=="
+                length="17501983"
+                type="application/octet-stream" />
+        </item>
+        <item>
             <title>Version 2.21.0</title>
             <pubDate>Mon, 07 Dec 2026 16:05:30 +0700</pubDate>
             <sparkle:version>2210</sparkle:version>

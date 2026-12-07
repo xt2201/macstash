@@ -338,16 +338,15 @@ public struct SettingsView: View {
                 .allowsHitTesting(false)
 
             ForEach(Array(SettingsTab.allCases.prefix(9).enumerated()), id: \.element.id) { index, tab in
-                if let key = KeyEquivalent(Character("\(index + 1)")) as KeyEquivalent? {
-                    Button("") {
-                        withAnimation(.easeInOut(duration: 0.14)) {
-                            selectedTab = tab
-                        }
+                let key = KeyEquivalent(Character("\(index + 1)"))
+                Button("") {
+                    withAnimation(.easeInOut(duration: 0.14)) {
+                        selectedTab = tab
                     }
-                    .keyboardShortcut(key, modifiers: .command)
-                    .opacity(0)
-                    .allowsHitTesting(false)
                 }
+                .keyboardShortcut(key, modifiers: .command)
+                .opacity(0)
+                .allowsHitTesting(false)
             }
         }
         .frame(width: 0, height: 0)

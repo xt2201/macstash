@@ -13,6 +13,7 @@ public struct EdgeMediaIslandView: View {
     public let edge: EdgePosition
 
     @Binding var isVolumeHovered: Bool
+    public var onAudioMenuOpenChanged: (Bool) -> Void
 
     @State private var isPrevHovered: Bool = false
     @State private var isRewindHovered: Bool = false
@@ -27,11 +28,13 @@ public struct EdgeMediaIslandView: View {
     public init(
         appState: AppState,
         edge: EdgePosition = .right,
-        isVolumeHovered: Binding<Bool>
+        isVolumeHovered: Binding<Bool>,
+        onAudioMenuOpenChanged: @escaping (Bool) -> Void = { _ in }
     ) {
         self.appState = appState
         self.edge = edge
         self._isVolumeHovered = isVolumeHovered
+        self.onAudioMenuOpenChanged = onAudioMenuOpenChanged
     }
 
     private var activeProgress: Double {
@@ -209,6 +212,7 @@ public struct EdgeMediaIslandView: View {
                 Image(nsImage: artwork)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
+                    .frame(width: 312, height: 98)
                     .scaleEffect(1.35)
                     .blur(radius: 26)
                     .opacity(0.24)
@@ -230,29 +234,15 @@ public struct EdgeMediaIslandView: View {
     @ViewBuilder
     private var audioOutputQuickButton: some View {
         if !audio.outputDevices.isEmpty {
-            Menu {
-                ForEach(audio.outputDevices) { dev in
-                    Button(action: {
-                        audio.selectOutputDevice(id: dev.id)
-                    }) {
-                        HStack {
-                            Text(dev.name)
-                            if dev.isDefault {
-                                Image(systemName: "checkmark")
-                            }
-                        }
-                    }
-                }
-            } label: {
-                Image(systemName: audio.deviceName.localizedCaseInsensitiveContains("airpods") ? "airpodspro" : "hifispeaker.fill")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundColor(.secondary)
-                    .frame(width: 24, height: 24)
-                    .circularLiquidGlass(tint: .clear, specularIntensity: 0.75, causticOpacity: 0.14)
-            }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
+            AudioOutputPopupButton(
+                devices: audio.outputDevices,
+                activeDeviceName: audio.deviceName,
+                helpText: appState.localized("edge.audioOutput"),
+                onSelectDevice: { id in audio.selectOutputDevice(id: id) },
+                onMenuOpenChanged: onAudioMenuOpenChanged
+            )
+            .frame(width: 24, height: 24)
+            .circularLiquidGlass(tint: .clear, specularIntensity: 0.75, causticOpacity: 0.14)
             .help(appState.localized("edge.audioOutput"))
             .accessibilityLabel(appState.localized("edge.audioOutput"))
         }
@@ -410,5 +400,96 @@ public struct EdgeMediaIslandView: View {
         }
         .frame(height: 16)
         .help(appState.localized("corners.media.scrubber"))
+    }
+}
+
+private struct AudioOutputPopupButton: View {
+    let devices: [AudioDeviceItem]
+    let activeDeviceName: String
+    let helpText: String
+    let onSelectDevice: (UInt32) -> Void
+    let onMenuOpenChanged: (Bool) -> Void
+
+    @State private var isHovered: Bool = false
+
+    var body: some View {
+        AudioOutputMenuAnchor(
+            devices: devices,
+            activeDeviceName: activeDeviceName,
+            onSelectDevice: onSelectDevice,
+            onMenuOpenChanged: onMenuOpenChanged
+        )
+        .overlay(
+            Image(systemName: activeDeviceName.localizedCaseInsensitiveContains("airpods") ? "airpodspro" : "hifispeaker.fill")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundColor(isHovered ? .primary : .secondary)
+                .allowsHitTesting(false)
+        )
+        .onHover { isHovered = $0 }
+        .help(helpText)
+    }
+}
+
+private struct AudioOutputMenuAnchor: NSViewRepresentable {
+    let devices: [AudioDeviceItem]
+    let activeDeviceName: String
+    let onSelectDevice: (UInt32) -> Void
+    let onMenuOpenChanged: (Bool) -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onSelectDevice: onSelectDevice, onMenuOpenChanged: onMenuOpenChanged)
+    }
+
+    func makeNSView(context: Context) -> NSButton {
+        let button = NSButton(frame: .zero)
+        button.title = ""
+        button.isBordered = false
+        button.bezelStyle = .regularSquare
+        button.target = context.coordinator
+        button.action = #selector(Coordinator.openMenu(_:))
+        return button
+    }
+
+    func updateNSView(_ nsView: NSButton, context: Context) {
+        context.coordinator.devices = devices
+        context.coordinator.onSelectDevice = onSelectDevice
+        context.coordinator.onMenuOpenChanged = onMenuOpenChanged
+    }
+
+    @MainActor
+    final class Coordinator: NSObject {
+        var devices: [AudioDeviceItem] = []
+        var onSelectDevice: (UInt32) -> Void
+        var onMenuOpenChanged: (Bool) -> Void
+
+        init(
+            onSelectDevice: @escaping (UInt32) -> Void,
+            onMenuOpenChanged: @escaping (Bool) -> Void
+        ) {
+            self.onSelectDevice = onSelectDevice
+            self.onMenuOpenChanged = onMenuOpenChanged
+        }
+
+        @objc func openMenu(_ sender: NSButton) {
+            let menu = NSMenu()
+            for dev in devices {
+                let item = NSMenuItem(
+                    title: dev.name,
+                    action: #selector(selectDevice(_:)),
+                    keyEquivalent: ""
+                )
+                item.target = self
+                item.tag = Int(dev.id)
+                item.state = dev.isDefault ? .on : .off
+                menu.addItem(item)
+            }
+            onMenuOpenChanged(true)
+            menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.height + 4), in: sender)
+            onMenuOpenChanged(false)
+        }
+
+        @objc private func selectDevice(_ sender: NSMenuItem) {
+            onSelectDevice(UInt32(sender.tag))
+        }
     }
 }

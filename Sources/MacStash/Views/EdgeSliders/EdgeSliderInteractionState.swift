@@ -9,6 +9,7 @@ public final class EdgeSliderInteractionState: ObservableObject {
     @Published public var isVolumeColumnHovered: Bool = false
     @Published public var isIslandHovered: Bool = false
     @Published public var isSliderDragging: Bool = false
+    @Published public var isAudioOutputMenuOpen: Bool = false
 
     public var isVolumeColumnVisible: Bool = false
     public var mediaExpandedAtUptime: TimeInterval = 0
@@ -22,6 +23,7 @@ public final class EdgeSliderInteractionState: ObservableObject {
         isVolumeColumnHovered = false
         isIslandHovered = false
         isSliderDragging = false
+        isAudioOutputMenuOpen = false
         isVolumeColumnVisible = false
         mediaExpandedAtUptime = 0
         hasLeftVolumeSpotAfterExpand = false

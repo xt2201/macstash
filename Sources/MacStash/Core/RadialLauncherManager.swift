@@ -122,7 +122,7 @@ public final class RadialLauncherManager: ObservableObject {
         } else {
             activeMode = .customPalette
         }
-        selectedIndex = nil
+        selectedIndex = filterQuery.isEmpty ? nil : (activeItems.isEmpty ? nil : 0)
     }
 
     public func selectNext() {
@@ -308,6 +308,12 @@ public final class RadialLauncherManager: ObservableObject {
 
     public func removeItem(id: UUID) {
         config.items.removeAll { $0.id == id }
+        let count = activeItems.count
+        if count == 0 {
+            selectedIndex = nil
+        } else if let sel = selectedIndex, sel >= count {
+            selectedIndex = count - 1
+        }
     }
 
     public func moveItem(id: UUID, direction: Int) {
@@ -346,6 +352,9 @@ public final class RadialLauncherManager: ObservableObject {
             app.terminate()
         }
         refreshRunningAppsSnapshot()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+            self?.refreshRunningAppsSnapshot()
+        }
     }
 
     public func resetPaletteToDefaults() {

@@ -33,7 +33,7 @@ public struct MenuBarFooterBar: View {
 
             MenuBarActionPill(
                 icon: "power",
-                title: appState.localized("menubar.quit"),
+                title: appState.localized("menubar.quitShort"),
                 shortcut: "⌘Q",
                 tint: .red
             ) {

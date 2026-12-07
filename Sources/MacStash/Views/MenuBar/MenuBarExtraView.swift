@@ -20,7 +20,7 @@ public struct MenuBarExtraView: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            // 1. Header Strip & Active Context
+            // 1. Header Strip
             MenuBarHeaderAndContextCard(
                 appState: appState,
                 onOpenSettings: onOpenSettings,
@@ -30,10 +30,7 @@ public struct MenuBarExtraView: View {
             // 2. Now Playing Mini-Card (when media is active)
             MenuBarNowPlayingCard(appState: appState)
 
-            // 3. Pomodoro Focus Card
-            MenuBarPomodoroCard(appState: appState)
-
-            // 4. Hardware Control Card (Audio, Displays with maxHeight: 165, Keyboard)
+            // 3. Hardware Control Card (Audio, Displays with maxHeight: 165, Keyboard)
             MenuBarHardwareCard(appState: appState)
 
             // 5. Modular Quick Utilities Grid

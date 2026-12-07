@@ -5,6 +5,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [2.21.3] - 2026-12-07
+
+### Changed
+- **Streamlined Menu Bar Popover**: Removed the redundant Active Context card (`MenuBarHeaderAndContextCard`) and Pomodoro Focus card (`MenuBarPomodoroCard.swift` deleted) from `MenuBarExtraView` for a tighter, distraction-free Control Center.
+- **Footer & Audio Selector Alignment**: Added concise `"menubar.quitShort"` (`"Quit"` / `"Thoát"`) to eliminate footer truncation and left-aligned the audio output device pill under the volume slider in `MenuBarHardwareCard`.
+
+---
+
 ## [2.21.2] - 2026-12-07
 
 ### Changed

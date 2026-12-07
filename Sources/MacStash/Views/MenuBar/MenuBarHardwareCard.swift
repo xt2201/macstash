@@ -23,42 +23,46 @@ public struct MenuBarHardwareCard: View {
                 )
 
                 if !appState.audio.outputDevices.isEmpty {
-                    Menu {
-                        ForEach(appState.audio.outputDevices) { dev in
-                            Button(action: {
-                                appState.audio.selectOutputDevice(id: dev.id)
-                            }) {
-                                HStack {
-                                    Text(dev.name)
-                                    if dev.isDefault {
-                                        Image(systemName: "checkmark")
+                    HStack(spacing: 0) {
+                        Menu {
+                            ForEach(appState.audio.outputDevices) { dev in
+                                Button(action: {
+                                    appState.audio.selectOutputDevice(id: dev.id)
+                                }) {
+                                    HStack {
+                                        Text(dev.name)
+                                        if dev.isDefault {
+                                            Image(systemName: "checkmark")
+                                        }
                                     }
                                 }
                             }
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: appState.audio.deviceName.localizedCaseInsensitiveContains("airpods") ? "airpodspro" : "hifispeaker.fill")
+                                    .font(.system(size: 9.5, weight: .semibold))
+                                    .foregroundColor(.blue)
+                                Text(appState.audio.deviceName)
+                                    .font(.system(size: 10.5, weight: .medium))
+                                    .foregroundColor(.secondary)
+                                    .lineLimit(1)
+                                Image(systemName: "chevron.up.chevron.down")
+                                    .font(.system(size: 8.5))
+                                    .foregroundColor(.secondary)
+                            }
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(
+                                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                    .fill(Color.primary.opacity(0.055))
+                            )
                         }
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: appState.audio.deviceName.localizedCaseInsensitiveContains("airpods") ? "airpodspro" : "hifispeaker.fill")
-                                .font(.system(size: 9.5, weight: .semibold))
-                                .foregroundColor(.blue)
-                            Text(appState.audio.deviceName)
-                                .font(.system(size: 10.5, weight: .medium))
-                                .foregroundColor(.secondary)
-                                .lineLimit(1)
-                            Spacer()
-                            Image(systemName: "chevron.up.chevron.down")
-                                .font(.system(size: 8.5))
-                                .foregroundColor(.secondary)
-                        }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .frame(maxWidth: .infinity)
-                        .background(
-                            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .fill(Color.primary.opacity(0.055))
-                        )
+                        .menuStyle(.borderlessButton)
+                        .fixedSize()
+
+                        Spacer(minLength: 0)
                     }
-                    .menuStyle(.borderlessButton)
+                    .padding(.leading, 24)
                 }
             }
 

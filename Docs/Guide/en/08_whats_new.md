@@ -1,5 +1,13 @@
 # Release Notes & Changelog
 
+## Version 2.21.3 (2026-12-07)
+
+### Streamlined Menu Bar Control Center
+
+- **Cleaner Layout**: Removed the redundant Active Context and Pomodoro cards from the Menu Bar popover, fixed Quit button truncation (`Quit ⌘Q`), and left-aligned the audio output selector pill.
+
+---
+
 ## Version 2.21.2 (2026-12-07)
 
 ### Menu Bar Control Center Polish & Tactile Hardware Sliders

@@ -1,5 +1,13 @@
 # Lịch Sử Phiên Bản & Tính Năng Mới
 
+## Phiên bản 2.21.3 (2026-12-07)
+
+### Tinh Gọn Menu Bar Control Center
+
+- **Bố Cục Gọn Gàng Hơn**: Loại bỏ thẻ Ngữ cảnh hoạt động và thẻ Pomodoro dư thừa khỏi popover Menu Bar, sửa lỗi cắt chữ nút Thoát (`Thoát ⌘Q`) và căn trái pill chọn thiết bị âm thanh.
+
+---
+
 ## Phiên bản 2.21.2 (2026-12-07)
 
 ### Tinh Chỉnh Menu Bar Control Center & Thanh Trượt Phần Cứng

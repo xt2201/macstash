@@ -61,19 +61,7 @@ public struct ShortcutRecorderView: View {
                             .foregroundColor(.secondary)
                     } else {
                         ForEach(Array(keycaps.enumerated()), id: \.offset) { _, token in
-                            Text(token)
-                                .font(.system(size: 11, weight: .semibold, design: .rounded))
-                                .foregroundColor(.primary)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2.5)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                        .fill(Color.primary.opacity(0.08))
-                                )
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                        .strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.7)
-                                )
+                            KeycapBadgeView(token)
                         }
                     }
                 }
@@ -240,6 +228,21 @@ public enum AppPickerHelper {
         public let name: String
         public let bundleIdentifier: String
         public let icon: NSImage?
+        public let bundleURL: URL?
+
+        public init(
+            id: String,
+            name: String,
+            bundleIdentifier: String,
+            icon: NSImage?,
+            bundleURL: URL? = nil
+        ) {
+            self.id = id
+            self.name = name
+            self.bundleIdentifier = bundleIdentifier
+            self.icon = icon
+            self.bundleURL = bundleURL
+        }
     }
 
     @MainActor
@@ -256,7 +259,15 @@ public enum AppPickerHelper {
             seen.insert(bundleID)
             let name = app.localizedName ?? bundleID
             let icon = app.icon ?? app.bundleURL.map { NSWorkspace.shared.icon(forFile: $0.path) }
-            results.append(PickedApp(id: bundleID, name: name, bundleIdentifier: bundleID, icon: icon))
+            results.append(
+                PickedApp(
+                    id: bundleID,
+                    name: name,
+                    bundleIdentifier: bundleID,
+                    icon: icon,
+                    bundleURL: app.bundleURL
+                )
+            )
         }
 
         return results.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
@@ -278,7 +289,58 @@ public enum AppPickerHelper {
             let bundleID = bundle?.bundleIdentifier ?? url.deletingPathExtension().lastPathComponent
             let name = FileManager.default.displayName(atPath: url.path)
             let icon = NSWorkspace.shared.icon(forFile: url.path)
-            completion(PickedApp(id: bundleID, name: name, bundleIdentifier: bundleID, icon: icon))
+            completion(
+                PickedApp(
+                    id: bundleID,
+                    name: name,
+                    bundleIdentifier: bundleID,
+                    icon: icon,
+                    bundleURL: url
+                )
+            )
+        }
+    }
+}
+
+/// Reusable dropdown menu listing currently running user apps with an option to browse `/Applications`.
+public struct AppPickerMenu: View {
+    private let title: String
+    private let runningSectionTitle: String
+    private let browseTitle: String
+    private let onSelect: @MainActor (AppPickerHelper.PickedApp) -> Void
+
+    public init(
+        title: String,
+        runningSectionTitle: String,
+        browseTitle: String,
+        onSelect: @escaping @MainActor (AppPickerHelper.PickedApp) -> Void
+    ) {
+        self.title = title
+        self.runningSectionTitle = runningSectionTitle
+        self.browseTitle = browseTitle
+        self.onSelect = onSelect
+    }
+
+    public var body: some View {
+        Menu(title) {
+            let running = AppPickerHelper.runningUserApps()
+            if !running.isEmpty {
+                Section(runningSectionTitle) {
+                    ForEach(running) { app in
+                        Button(app.name) {
+                            onSelect(app)
+                        }
+                    }
+                }
+                Divider()
+            }
+            Button(browseTitle) {
+                AppPickerHelper.browseForApplication { picked in
+                    if let picked {
+                        onSelect(picked)
+                    }
+                }
+            }
         }
     }
 }

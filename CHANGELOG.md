@@ -5,6 +5,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [2.21.0] - 2026-12-07
+
+### Added
+- **Radial Launcher Type-to-Filter, Smart Center Hub & Slot Context Menu**: Added live type-to-filter HUD pill (`Backspace` / `Esc`), mini-icon + keycap readout in the center hub, per-slot right-click context menu (Open, Reveal in Finder, Hide App, Quit App, Remove), bi-directional preview-to-list hover sync, drag-and-drop palette reordering, duplicate shortcut key warnings, and one-click running app import in `RadialLauncherTab`.
+- **Magnetic Compass Cursor Palette**: Added 90-degree magnetic polar sector wedge glow (`CompassWedgeShape`) and dynamic center readout hub aligned with `DSMotion` and `respectReduceMotion`.
+- **Dynamic Island & Menu Bar Command Center**: Added artwork-driven ambient glow, floating scrub timestamp pill, and inline CoreAudio output switcher to `EdgeMediaIslandView`; added `MenuBarNowPlayingCard`, Cursor Palette quick-toggle tile, and brightness preset cycling to `MenuBarExtraView`.
+- **Deep-Search Settings & SideDock Unification**: Added `SettingsSearchIndex` for deep option search across all 9 tabs (`Cmd+F`, `Cmd+1..9`), and unified `EmbeddedSideDockSettingsView` inside `SettingsCard` with full EN/VI localization.
+- **Reusable `AppPickerMenu`**: Extracted shared `AppPickerMenu` component and `PickedApp.bundleURL` in `MacStashUIComponents`.
+
+### Fixed
+- **Localization & Design System Parity**: Fixed `"corners.browseApp"` raw key in `RadialLauncherTab` (`"corners.browseApps"`), added missing EN/VI keys (`corners.action.toggle`, `general.turnOffKeepAwake`, `settings.enableHotCorners`, `menubar.keepAwakeIndefinite`), fixed `CircularLiquidGlassModifier` caustic `endRadius` scaling on large discs, and consolidated `KeycapBadgeView` and `SearchInputField` usage.
+
+---
+
 ## [2.20.1] - 2026-12-07
 
 ### Fixed

@@ -45,14 +45,29 @@ public struct MenuBarModulesGrid: View {
                 KeepAwakeTile(keepAwake: appState.keepAwake)
             }
 
-            if appState.settings.isRadialLauncherEnabled {
-                quickToggleTile(
-                    title: appState.localized("menubar.launcher"),
-                    icon: "circle.grid.hex.fill",
-                    tint: .mint,
-                    isActive: appState.radialLauncher.isPresented
-                ) {
-                    ScreenManager.shared.toggleRadialLauncher()
+            if appState.settings.isRadialLauncherEnabled || appState.settings.isCursorPaletteEnabled {
+                HStack(spacing: 6) {
+                    if appState.settings.isRadialLauncherEnabled {
+                        quickToggleTile(
+                            title: appState.localized("menubar.launcher"),
+                            icon: "circle.grid.hex.fill",
+                            tint: .mint,
+                            isActive: appState.radialLauncher.isPresented
+                        ) {
+                            ScreenManager.shared.toggleRadialLauncher()
+                        }
+                    }
+
+                    if appState.settings.isCursorPaletteEnabled {
+                        quickToggleTile(
+                            title: appState.localized("menubar.cursorPalette"),
+                            icon: "dial.medium.fill",
+                            tint: .purple,
+                            isActive: appState.isCursorPalettePresented
+                        ) {
+                            appState.isCursorPalettePresented.toggle()
+                        }
+                    }
                 }
             }
         }

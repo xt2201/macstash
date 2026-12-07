@@ -83,7 +83,11 @@ public struct RadialLauncherView: View {
 
             // 4. Radial App / File / Folder Slots
             if items.isEmpty {
-                Text(launcher.activeMode == .customPalette ? appState.localized("launcher.emptyPalette") : appState.localized("launcher.emptyRunning"))
+                Text(
+                    !launcher.filterQuery.isEmpty
+                        ? appState.localized("launcher.noMatches")
+                        : (launcher.activeMode == .customPalette ? appState.localized("launcher.emptyPalette") : appState.localized("launcher.emptyRunning"))
+                )
                     .font(.system(size: 11, weight: .medium))
                     .foregroundColor(.secondary)
                     .offset(y: -ringRadius * 0.7)
@@ -111,12 +115,58 @@ public struct RadialLauncherView: View {
                     ) {
                         activate(item: item)
                     }
+                    .contextMenu {
+                        Button(appState.localized("launcher.context.open")) {
+                            activate(item: item)
+                        }
+                        Button(appState.localized("launcher.context.revealInFinder")) {
+                            launcher.revealInFinder(item)
+                        }
+                        if isRunning && item.kind == .app {
+                            Divider()
+                            Button(appState.localized("launcher.context.hideApp")) {
+                                launcher.hideApp(item)
+                            }
+                            Button(appState.localized("launcher.context.quitApp")) {
+                                launcher.quitApp(item)
+                            }
+                        }
+                        if launcher.activeMode == .customPalette {
+                            Divider()
+                            Button(appState.localized("launcher.context.remove"), role: .destructive) {
+                                launcher.removeItem(id: item.id)
+                            }
+                        }
+                    }
                     .offset(x: offset.x, y: offset.y)
                 }
             }
 
             // 5. Center Hub Jewel (Mode Switcher & Selected Item Readout)
             centerHub(items: items, deadZoneRadius: cfg.deadZoneRadiusPoints, tint: activeTint, showLabels: cfg.showLabelsOnHover)
+
+            // 6. Live Type-to-Filter HUD Pill
+            if !launcher.filterQuery.isEmpty {
+                HStack(spacing: 5) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundColor(activeTint)
+                    Text(launcher.filterQuery)
+                        .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                        .foregroundColor(.primary)
+                    Button(action: { launcher.clearFilter() }) {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 10))
+                            .foregroundColor(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .liquidGlass(cornerRadius: DSRadius.pill, tint: activeTint, specularIntensity: 1.0, causticOpacity: 0.22, shadowRadius: 8)
+                .offset(y: -(radius + 16))
+                .transition(.opacity.combined(with: .scale(scale: 0.9)))
+            }
         }
         .scaleEffect(launcher.isPresented ? 1.0 : (shouldReduceMotion ? 1.0 : 0.88))
         .opacity(launcher.isPresented ? 1.0 : 0.0)
@@ -171,36 +221,55 @@ public struct RadialLauncherView: View {
 
     @ViewBuilder
     private func centerHub(items: [RadialLauncherItem], deadZoneRadius: CGFloat, tint: Color, showLabels: Bool) -> some View {
-        let selectedItem: RadialLauncherItem? = {
+        let selectedPair: (index: Int, item: RadialLauncherItem)? = {
             guard let sel = launcher.selectedIndex, items.indices.contains(sel) else { return nil }
-            return items[sel]
+            return (sel, items[sel])
         }()
 
         Button(action: {
             launcher.toggleMode()
             appState.haptics.performDetentTick(intensity: appState.effectiveHapticIntensity)
         }) {
-            VStack(spacing: 2) {
-                if let item = selectedItem, showLabels {
-                    Text(item.displayName)
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundColor(.primary)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.center)
-                        .minimumScaleFactor(0.72)
+            VStack(spacing: 2.5) {
+                if let pair = selectedPair, showLabels {
+                    let item = pair.item
+                    Image(nsImage: launcher.icon(for: item))
+                        .resizable()
+                        .interpolation(.high)
+                        .aspectRatio(contentMode: .fit)
+                        .frame(width: 20, height: 20)
+                        .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
 
-                    if launcher.isRunning(item) || launcher.activeMode == .runningApps {
-                        Text(appState.localized("launcher.runningBadge"))
-                            .font(.system(size: 8.5, weight: .semibold))
-                            .foregroundColor(.mint)
-                    } else if item.kind == .folder {
-                        Text(appState.localized("launcher.folderBadge"))
-                            .font(.system(size: 8.5, weight: .semibold))
-                            .foregroundColor(.secondary)
-                    } else if item.kind == .file {
-                        Text(appState.localized("launcher.fileBadge"))
-                            .font(.system(size: 8.5, weight: .semibold))
-                            .foregroundColor(.secondary)
+                    Text(item.displayName)
+                        .font(.system(size: 10.5, weight: .bold))
+                        .foregroundColor(.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+
+                    HStack(spacing: 3) {
+                        if launcher.isRunning(item) || launcher.activeMode == .runningApps {
+                            Text(appState.localized("launcher.runningBadge"))
+                                .font(.system(size: 8, weight: .semibold))
+                                .foregroundColor(.mint)
+                        } else if item.kind == .folder {
+                            Text(appState.localized("launcher.folderBadge"))
+                                .font(.system(size: 8, weight: .semibold))
+                                .foregroundColor(.secondary)
+                        } else if item.kind == .file {
+                            Text(appState.localized("launcher.fileBadge"))
+                                .font(.system(size: 8, weight: .semibold))
+                                .foregroundColor(.secondary)
+                        }
+
+                        if let key = item.customShortcutKey, !key.isEmpty {
+                            Text("[\(key.uppercased())]")
+                                .font(.system(size: 8, weight: .bold, design: .monospaced))
+                                .foregroundColor(tint)
+                        } else if pair.index < 9 {
+                            Text("[\(pair.index + 1)]")
+                                .font(.system(size: 8, weight: .bold, design: .monospaced))
+                                .foregroundColor(.secondary)
+                        }
                     }
                 } else {
                     Image(systemName: launcher.activeMode == .customPalette ? "square.grid.2x2.fill" : "macwindow.on.rectangle")
@@ -220,12 +289,12 @@ public struct RadialLauncherView: View {
                 tint: tint,
                 specularIntensity: 0.95,
                 causticOpacity: 0.16,
-                isHighlighted: selectedItem == nil
+                isHighlighted: selectedPair == nil
             )
         }
         .buttonStyle(.plain)
         .accessibilityLabel(appState.localized("launcher.title"))
-        .accessibilityValue(selectedItem?.displayName ?? (launcher.activeMode == .customPalette ? appState.localized("launcher.mode.palette") : appState.localized("launcher.mode.running")))
+        .accessibilityValue(selectedPair?.item.displayName ?? (launcher.activeMode == .customPalette ? appState.localized("launcher.mode.palette") : appState.localized("launcher.mode.running")))
     }
 }
 

@@ -42,31 +42,15 @@ public struct AddProfileSheet: View {
                         .textFieldStyle(.roundedBorder)
                         .font(.system(size: 12, design: .monospaced))
 
-                    Menu(appState.localized("corners.chooseApp")) {
-                        let running = AppPickerHelper.runningUserApps()
-                        if !running.isEmpty {
-                            Section(appState.localized("corners.runningApps")) {
-                                ForEach(running) { picked in
-                                    Button(picked.name) {
-                                        if newProfileName.trimmingCharacters(in: .whitespaces).isEmpty {
-                                            newProfileName = picked.name
-                                        }
-                                        newProfileBundleID = picked.bundleIdentifier
-                                    }
-                                }
-                            }
+                    AppPickerMenu(
+                        title: appState.localized("corners.chooseApp"),
+                        runningSectionTitle: appState.localized("corners.runningApps"),
+                        browseTitle: appState.localized("corners.browseApps")
+                    ) { picked in
+                        if newProfileName.trimmingCharacters(in: .whitespaces).isEmpty {
+                            newProfileName = picked.name
                         }
-                        Divider()
-                        Button(appState.localized("corners.browseApps")) {
-                            AppPickerHelper.browseForApplication { picked in
-                                if let picked {
-                                    if newProfileName.trimmingCharacters(in: .whitespaces).isEmpty {
-                                        newProfileName = picked.name
-                                    }
-                                    newProfileBundleID = picked.bundleIdentifier
-                                }
-                            }
-                        }
+                        newProfileBundleID = picked.bundleIdentifier
                     }
                     .menuStyle(.borderedButton)
                     .fixedSize()

@@ -17,6 +17,7 @@ public final class RadialLauncherManager: ObservableObject {
     @Published public var isPresented: Bool = false
     @Published public var activeMode: RadialLauncherMode = .customPalette
     @Published public var selectedIndex: Int? = nil
+    @Published public var filterQuery: String = ""
     @Published public private(set) var runningAppItems: [RadialLauncherItem] = []
     @Published public private(set) var runningBundleIDs: Set<String> = []
     @Published public private(set) var frontmostBundleID: String? = nil
@@ -36,14 +37,19 @@ public final class RadialLauncherManager: ObservableObject {
         self.iconCache.countLimit = 64
     }
 
-    /// Active items for the currently selected mode (`customPalette` or `runningApps`).
+    /// Active items for the currently selected mode (`customPalette` or `runningApps`),
+    /// narrowed by `filterQuery` when the user types while the wheel is open.
     public var activeItems: [RadialLauncherItem] {
+        let base: [RadialLauncherItem]
         switch activeMode {
         case .customPalette:
-            return config.items
+            base = config.items
         case .runningApps:
-            return runningAppItems
+            base = runningAppItems
         }
+        let query = filterQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return base }
+        return base.filter { $0.displayName.localizedCaseInsensitiveContains(query) }
     }
 
     public var ringRadius: CGFloat {
@@ -59,6 +65,7 @@ public final class RadialLauncherManager: ObservableObject {
     public func prepareForPresentation() {
         activeMode = config.defaultMode
         selectedIndex = nil
+        filterQuery = ""
         refreshRunningAppsSnapshot()
     }
 
@@ -144,6 +151,32 @@ public final class RadialLauncherManager: ObservableObject {
         }
         selectedIndex = match
         return true
+    }
+
+    public func handleTypedCharacter(_ letter: String) -> Bool {
+        // If no filter is active yet and a custom shortcut key matches directly, select it;
+        // otherwise refine the live type-to-filter query.
+        if filterQuery.isEmpty,
+           let customMatch = activeItems.firstIndex(where: { $0.customShortcutKey?.lowercased() == letter.lowercased() }) {
+            selectedIndex = customMatch
+            return true
+        }
+        filterQuery.append(letter)
+        selectedIndex = activeItems.isEmpty ? nil : 0
+        return true
+    }
+
+    @discardableResult
+    public func backspaceFilter() -> Bool {
+        guard !filterQuery.isEmpty else { return false }
+        filterQuery.removeLast()
+        selectedIndex = activeItems.isEmpty ? nil : 0
+        return true
+    }
+
+    public func clearFilter() {
+        filterQuery = ""
+        selectedIndex = nil
     }
 
     // MARK: - Activation
@@ -282,6 +315,37 @@ public final class RadialLauncherManager: ObservableObject {
         let target = idx + direction
         guard config.items.indices.contains(target) else { return }
         config.items.swapAt(idx, target)
+    }
+
+    public func moveItem(fromID sourceID: UUID, toID targetID: UUID) {
+        guard sourceID != targetID,
+              let fromIndex = config.items.firstIndex(where: { $0.id == sourceID }),
+              let toIndex = config.items.firstIndex(where: { $0.id == targetID }) else { return }
+        let item = config.items.remove(at: fromIndex)
+        config.items.insert(item, at: toIndex)
+    }
+
+    public func revealInFinder(_ item: RadialLauncherItem) {
+        let url: URL? = FileManager.default.fileExists(atPath: item.path)
+            ? URL(fileURLWithPath: item.path)
+            : item.bundleIdentifier.flatMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }
+        guard let url else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([url])
+    }
+
+    public func hideApp(_ item: RadialLauncherItem) {
+        guard let bid = item.bundleIdentifier else { return }
+        for app in NSRunningApplication.runningApplications(withBundleIdentifier: bid) {
+            app.hide()
+        }
+    }
+
+    public func quitApp(_ item: RadialLauncherItem) {
+        guard let bid = item.bundleIdentifier else { return }
+        for app in NSRunningApplication.runningApplications(withBundleIdentifier: bid) {
+            app.terminate()
+        }
+        refreshRunningAppsSnapshot()
     }
 
     public func resetPaletteToDefaults() {

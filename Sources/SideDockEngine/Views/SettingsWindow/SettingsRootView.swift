@@ -5,6 +5,7 @@
 
 import SwiftUI
 import MacStashCore
+import MacStashDesignSystem
 
 private enum SettingsPane: String, CaseIterable, Identifiable {
     case profiles
@@ -60,7 +61,34 @@ private enum SettingsPane: String, CaseIterable, Identifiable {
         case .behaviorLaunch: "Launch"
         case .behaviorSystemDock: "System Dock"
         case .permissions: "Permissions"
-                        }
+        }
+    }
+
+    var titleKey: String {
+        switch self {
+        case .profiles: "dock.settings.pane.profiles"
+        case .appearanceGeneral, .behaviorGeneral: "dock.settings.pane.general"
+        case .appearanceIndicators: "dock.settings.pane.indicators"
+        case .appearanceTileLayout: "dock.settings.pane.tileLayout"
+        case .appearanceWindowShape: "dock.settings.pane.windowShape"
+        case .appearanceWindowBackground: "dock.settings.pane.windowBackground"
+        case .appearanceWidgets, .behaviorWidgets: "dock.settings.pane.widgets"
+        case .appearanceThemes: "dock.settings.pane.themes"
+        case .appIcons: "dock.settings.pane.appIcons"
+        case .behaviorPlacement: "dock.settings.pane.placement"
+        case .behaviorVisibility: "dock.settings.pane.visibility"
+        case .behaviorAppTileClick: "dock.settings.pane.appTileClick"
+        case .behaviorAppFolders: "dock.settings.pane.appFolders"
+        case .hiddenApps: "dock.settings.pane.hiddenApps"
+        case .launchpad: "dock.settings.pane.launchpad"
+        case .startMenu: "dock.settings.pane.startMenu"
+        case .windowManagement: "dock.settings.pane.windowManagement"
+        case .actions: "dock.settings.pane.actions"
+        case .externalWidgets: "dock.settings.pane.externalWidgets"
+        case .behaviorLaunch: "dock.settings.pane.launch"
+        case .behaviorSystemDock: "dock.settings.pane.systemDock"
+        case .permissions: "dock.settings.pane.permissions"
+        }
     }
 
     var symbolName: String {
@@ -126,12 +154,13 @@ private enum SettingsPane: String, CaseIterable, Identifiable {
 private struct SettingsSection: Identifiable {
     let id: String
     let title: String?
+    let titleKey: String?
     let panes: [SettingsPane]
 }
 
 private let settingsSections: [SettingsSection] = [
-    SettingsSection(id: "profiles", title: "Profiles", panes: [.profiles]),
-    SettingsSection(id: "appearance", title: "Appearance", panes: [
+    SettingsSection(id: "profiles", title: "Profiles", titleKey: "dock.settings.section.profiles", panes: [.profiles]),
+    SettingsSection(id: "appearance", title: "Appearance", titleKey: "dock.settings.section.appearance", panes: [
         .appearanceThemes,
         .appearanceGeneral,
         .appearanceIndicators,
@@ -141,7 +170,7 @@ private let settingsSections: [SettingsSection] = [
         .appearanceWidgets,
         .appIcons
     ]),
-    SettingsSection(id: "behavior", title: "Behavior", panes: [
+    SettingsSection(id: "behavior", title: "Behavior", titleKey: "dock.settings.section.behavior", panes: [
         .behaviorGeneral,
         .behaviorPlacement,
         .behaviorVisibility,
@@ -150,14 +179,14 @@ private let settingsSections: [SettingsSection] = [
         .behaviorWidgets,
         .hiddenApps
     ]),
-    SettingsSection(id: "features", title: "Features", panes: [
+    SettingsSection(id: "features", title: "Features", titleKey: "dock.settings.section.features", panes: [
         .launchpad,
         .startMenu,
         .windowManagement,
         .actions,
         .externalWidgets
     ]),
-    SettingsSection(id: "system", title: "System", panes: [
+    SettingsSection(id: "system", title: "System", titleKey: "dock.settings.section.system", panes: [
         .behaviorLaunch,
         .behaviorSystemDock,
         .permissions
@@ -405,7 +434,7 @@ struct EmbeddedSideDockSettingsView: View {
                                     selection = firstPane
                                 }
                             } label: {
-                                Text(LocalizationService.shared.localized(section.title ?? "Profiles"))
+                                Text(LocalizationService.shared.localized(section.titleKey ?? "dock.settings.section.profiles"))
                                     .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
                                     .padding(.horizontal, 10)
                                     .padding(.vertical, 6)
@@ -427,7 +456,7 @@ struct EmbeddedSideDockSettingsView: View {
                                 Button {
                                     selection = pane
                                 } label: {
-                                    Label(LocalizationService.shared.localized(pane.title), systemImage: pane.symbolName)
+                                    Label(LocalizationService.shared.localized(pane.titleKey), systemImage: pane.symbolName)
                                         .font(.system(size: 11.5, weight: isSelected ? .semibold : .regular))
                                         .padding(.horizontal, 9)
                                         .padding(.vertical, 5)
@@ -443,8 +472,14 @@ struct EmbeddedSideDockSettingsView: View {
                 }
             }
 
-            SettingsDetailView(pane: selection)
-                .frame(maxWidth: .infinity, alignment: .topLeading)
+            SettingsCard(
+                title: LocalizationService.shared.localized(selection.titleKey),
+                systemImage: selection.symbolName,
+                accentColor: selection.tileColor
+            ) {
+                SettingsDetailView(pane: selection)
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+            }
         }
         .onAppear {
             if let pending = navigator.pendingPaneID, let pane = SettingsPane(rawValue: pending) {

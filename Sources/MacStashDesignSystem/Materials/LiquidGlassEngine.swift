@@ -159,18 +159,21 @@ public struct CircularLiquidGlassModifier: ViewModifier {
                             .fill(isDark ? Color.black.opacity(0.14) : Color.white.opacity(0.24))
 
                         if tint != .clear {
-                            Circle()
-                                .fill(
-                                    RadialGradient(
-                                        colors: [
-                                            tint.opacity(isHighlighted ? causticOpacity * 1.55 : causticOpacity),
-                                            Color.clear
-                                        ],
-                                        center: .topLeading,
-                                        startRadius: 2,
-                                        endRadius: 50
+                            GeometryReader { geo in
+                                let dynamicEndRadius = max(50.0, max(geo.size.width, geo.size.height) * 0.65)
+                                Circle()
+                                    .fill(
+                                        RadialGradient(
+                                            colors: [
+                                                tint.opacity(isHighlighted ? causticOpacity * 1.55 : causticOpacity),
+                                                Color.clear
+                                            ],
+                                            center: .topLeading,
+                                            startRadius: 2,
+                                            endRadius: dynamicEndRadius
+                                        )
                                     )
-                                )
+                            }
                         }
 
                         Circle()

@@ -9,6 +9,8 @@ public struct RadialLauncherTab: View {
     @ObservedObject private var launcher = RadialLauncherManager.shared
     @State private var isDropTargeted: Bool = false
     @State private var statusMessage: String? = nil
+    @State private var hoveredItemID: UUID? = nil
+    @State private var draggedItemID: UUID? = nil
 
     public init(appState: AppState) {
         self.appState = appState
@@ -53,12 +55,22 @@ public struct RadialLauncherTab: View {
 
                     ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                         let offset = RadialWheelGeometry.slotCenter(index: index, count: items.count, ringRadius: previewRing)
+                        let isHovered = hoveredItemID == item.id
                         Image(nsImage: launcher.icon(for: item))
                             .resizable()
                             .aspectRatio(contentMode: .fit)
                             .frame(width: previewIcon, height: previewIcon)
                             .clipShape(RoundedRectangle(cornerRadius: previewIcon * 0.22, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: previewIcon * 0.22, style: .continuous)
+                                    .strokeBorder(isHovered ? Color.mint : Color.clear, lineWidth: 2.0)
+                            )
+                            .scaleEffect(isHovered ? 1.22 : 1.0)
+                            .animation(.spring(response: 0.18, dampingFraction: 0.72), value: isHovered)
                             .offset(x: offset.x, y: offset.y)
+                            .onHover { hovering in
+                                hoveredItemID = hovering ? item.id : (hoveredItemID == item.id ? nil : hoveredItemID)
+                            }
                     }
                 }
                 .frame(width: previewRadius * 2 + 16, height: previewRadius * 2 + 16)
@@ -174,29 +186,28 @@ public struct RadialLauncherTab: View {
             accentColor: .orange
         ) {
             HStack(spacing: 8) {
-                Menu(appState.localized("launcher.addApp")) {
-                    let running = AppPickerHelper.runningUserApps()
-                    ForEach(running) { entry in
-                        Button(entry.name) {
-                            if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: entry.bundleIdentifier) {
-                                launcher.addURLs([url])
-                            }
-                        }
-                    }
-                    Divider()
-                    Button(appState.localized("corners.browseApp")) {
-                        AppPickerHelper.browseForApplication { picked in
-                            if let picked,
-                               let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: picked.bundleIdentifier) {
-                                launcher.addURLs([url])
-                            }
-                        }
+                AppPickerMenu(
+                    title: appState.localized("launcher.addApp"),
+                    runningSectionTitle: appState.localized("corners.runningApps"),
+                    browseTitle: appState.localized("corners.browseApps")
+                ) { picked in
+                    if let url = picked.bundleURL
+                        ?? NSWorkspace.shared.urlForApplication(withBundleIdentifier: picked.bundleIdentifier) {
+                        launcher.addURLs([url])
                     }
                 }
                 .controlSize(.small)
 
                 Button(appState.localized("launcher.addFileOrFolder")) {
                     pickFileOrFolder()
+                }
+                .controlSize(.small)
+
+                Button(appState.localized("launcher.quickFillRunning")) {
+                    let urls = AppPickerHelper.runningUserApps().compactMap {
+                        $0.bundleURL ?? NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0.bundleIdentifier)
+                    }
+                    launcher.addURLs(urls)
                 }
                 .controlSize(.small)
 
@@ -225,6 +236,24 @@ public struct RadialLauncherTab: View {
             )
             .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
                 handleDrop(providers: providers)
+            }
+
+            if !duplicateShortcutKeys.isEmpty {
+                HStack(spacing: 6) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 11))
+                        .foregroundColor(.orange)
+                    Text("\(appState.localized("launcher.duplicateKeyWarning")): \(duplicateShortcutKeys.sorted().joined(separator: ", "))")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundColor(.orange)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Color.orange.opacity(0.10))
+                )
             }
 
             // Item rows
@@ -256,8 +285,28 @@ public struct RadialLauncherTab: View {
         }
     }
 
+    private var duplicateShortcutKeys: Set<String> {
+        var seen = Set<String>()
+        var duplicates = Set<String>()
+        for item in launcher.config.items {
+            guard let key = item.customShortcutKey?.uppercased(), !key.isEmpty else { continue }
+            if !seen.insert(key).inserted {
+                duplicates.insert(key)
+            }
+        }
+        return duplicates
+    }
+
     private func itemRow(index: Int, item: RadialLauncherItem) -> some View {
-        HStack(spacing: 8) {
+        let isHovered = hoveredItemID == item.id
+        let isDuplicateKey = item.customShortcutKey.map { duplicateShortcutKeys.contains($0.uppercased()) } ?? false
+
+        return HStack(spacing: 8) {
+            Image(systemName: "line.3.horizontal")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundColor(.secondary.opacity(0.65))
+                .frame(width: 14)
+
             Image(nsImage: launcher.icon(for: item))
                 .resizable()
                 .aspectRatio(contentMode: .fit)
@@ -265,7 +314,7 @@ public struct RadialLauncherTab: View {
                 .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
 
             Text(item.displayName)
-                .font(.system(size: 12.5, weight: .medium))
+                .font(.system(size: 12.5, weight: isHovered ? .semibold : .medium))
                 .lineLimit(1)
 
             Spacer()
@@ -282,6 +331,10 @@ public struct RadialLauncherTab: View {
             .textFieldStyle(.roundedBorder)
             .frame(width: 38)
             .multilineTextAlignment(.center)
+            .overlay(
+                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .strokeBorder(isDuplicateKey ? Color.orange : Color.clear, lineWidth: 1.2)
+            )
 
             if item.kind == .app {
                 Picker("", selection: Binding(
@@ -318,7 +371,24 @@ public struct RadialLauncherTab: View {
             }
             .buttonStyle(.borderless)
         }
-        .padding(.vertical, 3)
+        .padding(.horizontal, 6)
+        .padding(.vertical, 4)
+        .background(
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .fill(isHovered ? Color.mint.opacity(0.12) : Color.clear)
+        )
+        .onHover { hovering in
+            hoveredItemID = hovering ? item.id : (hoveredItemID == item.id ? nil : hoveredItemID)
+        }
+        .onDrag {
+            draggedItemID = item.id
+            return NSItemProvider(object: item.id.uuidString as NSString)
+        }
+        .onDrop(of: [.text], delegate: PaletteRowDropDelegate(
+            targetID: item.id,
+            draggedItemID: $draggedItemID,
+            launcher: launcher
+        ))
     }
 
     private func pickFileOrFolder() {
@@ -385,5 +455,27 @@ public struct RadialLauncherTab: View {
         } catch {
             statusMessage = error.localizedDescription
         }
+    }
+}
+
+private struct PaletteRowDropDelegate: DropDelegate {
+    let targetID: UUID
+    @Binding var draggedItemID: UUID?
+    let launcher: RadialLauncherManager
+
+    func dropEntered(info: DropInfo) {
+        guard let draggedID = draggedItemID, draggedID != targetID else { return }
+        withAnimation(.spring(response: 0.2, dampingFraction: 0.8)) {
+            launcher.moveItem(fromID: draggedID, toID: targetID)
+        }
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        draggedItemID = nil
+        return true
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        DropProposal(operation: .move)
     }
 }

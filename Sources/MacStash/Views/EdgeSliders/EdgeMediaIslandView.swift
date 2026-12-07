@@ -120,8 +120,10 @@ public struct EdgeMediaIslandView: View {
             HStack(spacing: 8) {
                 if edge == .left {
                     volumeButton
+                    audioOutputQuickButton
                     Spacer(minLength: 2)
                 } else {
+                    audioOutputQuickButton
                     Spacer(minLength: 2)
                 }
 
@@ -202,6 +204,18 @@ public struct EdgeMediaIslandView: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
         .frame(width: 312, height: 98)
+        .background {
+            if let artwork = nowPlaying.artworkImage {
+                Image(nsImage: artwork)
+                    .resizable()
+                    .aspectRatio(contentMode: .fill)
+                    .scaleEffect(1.35)
+                    .blur(radius: 26)
+                    .opacity(0.24)
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .allowsHitTesting(false)
+            }
+        }
         .liquidGlass(
             cornerRadius: 18,
             tint: nowPlaying.artworkTint,
@@ -209,6 +223,39 @@ public struct EdgeMediaIslandView: View {
             causticOpacity: 0.22,
             shadowRadius: 14
         )
+    }
+
+    // MARK: - Audio Output Quick Switcher
+
+    @ViewBuilder
+    private var audioOutputQuickButton: some View {
+        if !audio.outputDevices.isEmpty {
+            Menu {
+                ForEach(audio.outputDevices) { dev in
+                    Button(action: {
+                        audio.selectOutputDevice(id: dev.id)
+                    }) {
+                        HStack {
+                            Text(dev.name)
+                            if dev.isDefault {
+                                Image(systemName: "checkmark")
+                            }
+                        }
+                    }
+                }
+            } label: {
+                Image(systemName: audio.deviceName.localizedCaseInsensitiveContains("airpods") ? "airpodspro" : "hifispeaker.fill")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundColor(.secondary)
+                    .frame(width: 24, height: 24)
+                    .circularLiquidGlass(tint: .clear, specularIntensity: 0.75, causticOpacity: 0.14)
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help(appState.localized("edge.audioOutput"))
+            .accessibilityLabel(appState.localized("edge.audioOutput"))
+        }
     }
 
     // MARK: - Edge Volume Logo Button
@@ -314,6 +361,23 @@ public struct EdgeMediaIslandView: View {
                         .scaleEffect(isScrubbingActive ? 1.15 : 0.82)
                         .animation(.spring(response: 0.18, dampingFraction: 0.75), value: isScrubbingActive)
                         .position(x: thumbCenterX, y: h * 0.5)
+
+                    if isScrubbingActive {
+                        Text(displayedElapsedText)
+                            .font(.system(size: 9, weight: .bold, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 2)
+                            .background(
+                                Capsule(style: .continuous)
+                                    .fill(nowPlaying.artworkTint)
+                            )
+                            .shadow(color: Color.black.opacity(0.28), radius: 3, y: 1)
+                            .position(x: min(max(18, thumbCenterX), max(18, w - 18)), y: -10)
+                            .allowsHitTesting(false)
+                            .transition(.opacity)
+                    }
                 }
                 .frame(width: w, height: h, alignment: .leading)
                 .contentShape(Rectangle())

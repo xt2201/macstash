@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 import MacStashCore
+import MacStashDesignSystem
 
 /// Floating radial palette that blooms directly at the current mouse cursor location.
 /// Supports both click-to-toggle and hover + two-finger scroll scrubbing across
@@ -70,6 +71,30 @@ public struct CursorPaletteView: View {
             .frame(width: paletteRadius * 2, height: paletteRadius * 2)
             .allowsHitTesting(false)
 
+            // Magnetic Polar Sector Wedge illuminating the active quadrant
+            if let sector = hoveredSector {
+                CompassWedgeShape(
+                    centerAngle: sectorCenterAngle(for: sector),
+                    innerRadius: 34,
+                    outerRadius: paletteRadius - 6
+                )
+                .fill(
+                    RadialGradient(
+                        colors: [activeCausticTint.opacity(0.28), activeCausticTint.opacity(0.06)],
+                        center: .center,
+                        startRadius: 34,
+                        endRadius: paletteRadius
+                    )
+                )
+                .frame(width: paletteRadius * 2, height: paletteRadius * 2)
+                .allowsHitTesting(false)
+                .transition(.opacity)
+                .animation(
+                    shouldReduceMotion ? .easeInOut(duration: 0.1) : DSMotion.snappy(),
+                    value: hoveredSector
+                )
+            }
+
             // 1. TOP: Brightness
             sectorButton(
                 sector: .top,
@@ -122,27 +147,42 @@ public struct CursorPaletteView: View {
                 appState.toggleAction(.timer)
             }
 
-            // Center Glass Jewel: Dismiss
+            // Center Glass Jewel: Dynamic Compass Hub / Dismiss
             Button(action: {
-                withAnimation(.spring(response: 0.25, dampingFraction: 0.75)) {
+                withAnimation(shouldReduceMotion ? .easeInOut(duration: 0.1) : DSMotion.snappy()) {
                     appState.isCursorPalettePresented = false
                 }
             }) {
-                Image(systemName: "xmark")
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundColor(isCloseHovered ? .primary : .secondary)
-                    .frame(width: 44, height: 44)
-                    .circularLiquidGlass(
-                        tint: isCloseHovered ? .red : .clear,
-                        specularIntensity: 0.95,
-                        causticOpacity: 0.18,
-                        isHighlighted: isCloseHovered
-                    )
-                    .scaleEffect(isCloseHovered ? 1.08 : 1.0)
-                    .animation(.spring(response: 0.18, dampingFraction: 0.7), value: isCloseHovered)
+                VStack(spacing: 1) {
+                    if let sector = hoveredSector {
+                        Image(systemName: sectorIcon(for: sector))
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundColor(activeCausticTint)
+                        Text(sectorReadout(for: sector))
+                            .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundColor(.primary)
+                            .lineLimit(1)
+                    } else {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundColor(isCloseHovered ? .primary : .secondary)
+                    }
+                }
+                .frame(width: 52, height: 52)
+                .circularLiquidGlass(
+                    tint: isCloseHovered ? .red : activeCausticTint,
+                    specularIntensity: 0.95,
+                    causticOpacity: 0.22,
+                    isHighlighted: isCloseHovered || hoveredSector != nil
+                )
+                .scaleEffect((isCloseHovered && !shouldReduceMotion) ? 1.08 : 1.0)
+                .animation(shouldReduceMotion ? nil : DSMotion.snappy(), value: isCloseHovered)
             }
             .buttonStyle(.plain)
             .help(appState.localized("palette.closeHint"))
+            .accessibilityLabel(appState.localized("palette.centerTitle"))
+            .accessibilityHint(appState.localized("palette.closeHint"))
             .onHover { isCloseHovered = $0 }
         }
         .background(
@@ -150,6 +190,33 @@ public struct CursorPaletteView: View {
         )
         .frame(width: paletteRadius * 2 + 28, height: paletteRadius * 2 + 28)
         .macStashTheme(appState.resolvedColorScheme)
+    }
+
+    private func sectorCenterAngle(for sector: CursorSector) -> Angle {
+        switch sector {
+        case .top: return .degrees(-90)
+        case .right: return .degrees(0)
+        case .bottom: return .degrees(90)
+        case .left: return .degrees(180)
+        }
+    }
+
+    private func sectorIcon(for sector: CursorSector) -> String {
+        switch sector {
+        case .top: return "sun.max.fill"
+        case .right: return appState.audio.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill"
+        case .bottom: return "cup.and.saucer.fill"
+        case .left: return appState.isPomodoroRunning ? "pause.fill" : "timer"
+        }
+    }
+
+    private func sectorReadout(for sector: CursorSector) -> String {
+        switch sector {
+        case .top: return "\(Int(round(appState.getValue(for: .brightness) * 100)))%"
+        case .right: return appState.audio.isMuted ? appState.localized("dial.mute") : "\(Int(round(appState.getValue(for: .volume) * 100)))%"
+        case .bottom: return appState.keepAwake.formattedRemaining
+        case .left: return appState.formattedTimerTime
+        }
     }
 
     private var activeCausticTint: Color {
@@ -175,6 +242,7 @@ public struct CursorPaletteView: View {
         let isHovered = hoveredSector == sector
         let primaryColor = colors.first ?? .accentColor
 
+        let shouldReduceMotion = appState.settings.respectReduceMotion && NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         return Button(action: action) {
             VStack(spacing: 3) {
                 ZStack {
@@ -221,8 +289,8 @@ public struct CursorPaletteView: View {
                         lineWidth: 1.0
                     )
             )
-            .scaleEffect((isHovered && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion) ? 1.08 : 1.0)
-            .animation(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : .spring(response: 0.2, dampingFraction: 0.72), value: isHovered)
+            .scaleEffect((isHovered && !shouldReduceMotion) ? 1.08 : 1.0)
+            .animation(shouldReduceMotion ? nil : DSMotion.snappy(), value: isHovered)
         }
         .buttonStyle(.plain)
         .offset(offset)
@@ -287,5 +355,24 @@ private struct PaletteScrollInterceptor: NSViewRepresentable {
         override func scrollWheel(with event: NSEvent) {
             onScroll?(event)
         }
+    }
+}
+
+private struct CompassWedgeShape: Shape {
+    let centerAngle: Angle
+    let innerRadius: CGFloat
+    let outerRadius: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        let center = CGPoint(x: rect.midX, y: rect.midY)
+        let halfSpan = Angle.degrees(44)
+        let start = centerAngle - halfSpan
+        let end = centerAngle + halfSpan
+
+        var p = Path()
+        p.addArc(center: center, radius: outerRadius, startAngle: start, endAngle: end, clockwise: false)
+        p.addArc(center: center, radius: innerRadius, startAngle: end, endAngle: start, clockwise: true)
+        p.closeSubpath()
+        return p
     }
 }

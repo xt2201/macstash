@@ -786,9 +786,14 @@ public final class ScreenManager: ObservableObject {
     }
 
     private func handleKeyEvent(_ event: NSEvent) {
-        if event.keyCode == 53 { // Escape closes the topmost transient surface
+        if event.keyCode == 53 { // Escape clears filter or closes the topmost transient surface
             if appState.radialLauncher.isPresented {
-                dismissRadialLauncher()
+                if !appState.radialLauncher.filterQuery.isEmpty {
+                    appState.radialLauncher.clearFilter()
+                    HapticManager.shared.performDetentTick(intensity: appState.effectiveHapticIntensity)
+                } else {
+                    dismissRadialLauncher()
+                }
             } else if appState.isCursorPalettePresented {
                 dismissCursorPalette()
             } else if appState.activeCorner != nil {
@@ -1116,6 +1121,7 @@ public final class ScreenManager: ObservableObject {
         radialLauncherPanel?.orderOut(nil)
         radialLauncherPanel?.ignoresMouseEvents = true
         appState.radialLauncher.isPresented = false
+        appState.radialLauncher.clearFilter()
     }
 
     private func handleLauncherHoldReleaseIfNeeded(_ event: NSEvent) {
@@ -1161,6 +1167,12 @@ public final class ScreenManager: ObservableObject {
                 }
             }
             return true
+        case 51: // Backspace
+            if launcher.backspaceFilter() {
+                HapticManager.shared.performDetentTick(intensity: appState.effectiveHapticIntensity)
+                return true
+            }
+            return false
         case 123, 126: // Left / Up
             isLauncherKeyboardDriving = true
             launcher.selectPrevious()
@@ -1195,7 +1207,7 @@ public final class ScreenManager: ObservableObject {
 
         if isCleanOrHoldModifier, let letter = letterForKeyCode(event.keyCode) {
             isLauncherKeyboardDriving = true
-            if launcher.selectByLetter(letter) {
+            if launcher.handleTypedCharacter(letter) {
                 HapticManager.shared.performDetentTick(intensity: appState.effectiveHapticIntensity)
             }
             return true

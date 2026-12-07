@@ -173,7 +173,7 @@ public struct DialSatelliteCluster: View {
                 icon: "infinity",
                 iconSize: 9,
                 tint: .orange,
-                label: appState.localized("general.keepAwakeIndefinite"),
+                label: appState.localized("menubar.keepAwakeIndefinite"),
                 normalizedAngle: 0.14
             ) {
                 appState.keepAwake.activate(minutes: -1)

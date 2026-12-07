@@ -8,6 +8,7 @@ public enum LocalizationTests {
         testCatalogSymmetryAndNonEmpty()
         testVietnameseDiacriticsInCatalog()
         testAllSettingsTabsLocalized()
+        testAppPickerAndLauncherKeysLocalized()
         testFallbackBehavior()
     }
 
@@ -111,6 +112,33 @@ public enum LocalizationTests {
             let enText = service.localized(tabKey, language: "en")
             TestAssertion.assertTrue(viText != enText, "Tab '\(tabKey)' differs between vi ('\(viText)') and en ('\(enText)')")
             TestAssertion.assertTrue(viText != tabKey, "Tab '\(tabKey)' is not untranslated key")
+        }
+    }
+
+    private static func testAppPickerAndLauncherKeysLocalized() {
+        let service = LocalizationService()
+        let requiredKeys = [
+            "corners.browseApps",
+            "corners.runningApps",
+            "corners.chooseApp",
+            "corners.action.toggle",
+            "general.turnOffKeepAwake",
+            "settings.enableHotCorners",
+            "launcher.addApp",
+            "launcher.section.palette",
+            "launcher.filterPlaceholder",
+            "menubar.nowPlaying",
+            "menubar.cursorPalette",
+            "dock.settings.section.profiles",
+            "dock.settings.pane.tileLayout"
+        ]
+
+        for key in requiredKeys {
+            let viText = service.localized(key, language: "vi")
+            let enText = service.localized(key, language: "en")
+            TestAssertion.assertTrue(viText != key, "Key '\(key)' is localized in Vietnamese (got '\(viText)')")
+            TestAssertion.assertTrue(enText != key, "Key '\(key)' is localized in English (got '\(enText)')")
+            TestAssertion.assertTrue(viText != enText, "Key '\(key)' differs between vi ('\(viText)') and en ('\(enText)')")
         }
     }
 

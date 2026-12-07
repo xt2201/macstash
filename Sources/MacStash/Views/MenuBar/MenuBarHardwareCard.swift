@@ -64,9 +64,17 @@ public struct MenuBarHardwareCard: View {
             // Display Brightness (single or scrollable multi-monitor list)
             if displays.count <= 1 {
                 HStack(spacing: 8) {
-                    Image(systemName: "sun.max.fill")
-                        .foregroundColor(.orange)
-                        .frame(width: 16)
+                    Button(action: {
+                        let current = appState.getValue(for: .brightness)
+                        let next: Double = current < 0.45 ? 0.65 : (current < 0.85 ? 1.0 : 0.25)
+                        appState.setValue(for: .brightness, value: next)
+                    }) {
+                        Image(systemName: "sun.max.fill")
+                            .foregroundColor(.orange)
+                            .frame(width: 16)
+                    }
+                    .buttonStyle(.plain)
+                    .help(appState.localized("displays.presets"))
 
                     Slider(
                         value: Binding(

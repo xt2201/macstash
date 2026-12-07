@@ -27,19 +27,22 @@ public struct MenuBarExtraView: View {
                 onOpenGuide: onOpenGuide
             )
 
-            // 2. Pomodoro Focus Card
+            // 2. Now Playing Mini-Card (when media is active)
+            MenuBarNowPlayingCard(appState: appState)
+
+            // 3. Pomodoro Focus Card
             MenuBarPomodoroCard(appState: appState)
 
-            // 3. Hardware Control Card (Audio, Displays with maxHeight: 165, Keyboard)
+            // 4. Hardware Control Card (Audio, Displays with maxHeight: 165, Keyboard)
             MenuBarHardwareCard(appState: appState)
 
-            // 4. Modular Quick Utilities Grid
+            // 5. Modular Quick Utilities Grid
             MenuBarModulesGrid(appState: appState)
 
             Divider()
                 .opacity(0.6)
 
-            // 5. Footer Actions (Updates, Guide, Settings, Quit)
+            // 6. Footer Actions (Updates, Guide, Settings, Quit)
             MenuBarFooterBar(
                 appState: appState,
                 onOpenSettings: onOpenSettings,
@@ -48,7 +51,7 @@ public struct MenuBarExtraView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 12)
-        .frame(width: 296)
+        .frame(width: 316)
         .macStashTheme(appState.resolvedColorScheme)
         .onAppear {
             appState.keyboard.updateBrightnessFromHardware()

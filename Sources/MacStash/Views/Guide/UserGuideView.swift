@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 import MacStashCore
+import MacStashDesignSystem
 
 public struct GuideArticle: Identifiable, Equatable {
     public let id: String
@@ -74,31 +75,9 @@ public struct UserGuideView: View {
             .padding(.top, 14)
             .padding(.bottom, 10)
 
-            HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(.secondary)
-
-                TextField(appState.localized("guide.searchPlaceholder"), text: $searchText)
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 12))
-
-                if !searchText.isEmpty {
-                    Button {
-                        searchText = ""
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 11))
-                            .foregroundColor(.secondary)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 6)
-            .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(Color.primary.opacity(0.06))
+            SearchInputField(
+                placeholder: appState.localized("guide.searchPlaceholder"),
+                text: $searchText
             )
             .padding(.horizontal, 12)
             .padding(.bottom, 10)

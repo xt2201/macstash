@@ -11,6 +11,7 @@ public struct SettingsView: View {
     @ObservedObject private var sideDock = SideDockManager.shared
     @State private var selectedTab: SettingsTab
     @State private var searchQuery: String = ""
+    @FocusState private var isSearchFocused: Bool
 
     public enum SettingsTab: String, CaseIterable, Identifiable {
         case general = "General"
@@ -110,6 +111,7 @@ public struct SettingsView: View {
         }
         .frame(minWidth: 820, minHeight: 600)
         .macStashTheme(appState.resolvedColorScheme)
+        .background(keyboardNavigationShortcuts)
         .onAppear {
             permissions.checkAllPermissions()
             if let requested = appState.requestedSettingsTab, let tab = SettingsTab(rawValue: requested) {
@@ -168,6 +170,7 @@ public struct SettingsView: View {
                 placeholder: appState.localized("settings.searchPlaceholder"),
                 text: $searchQuery
             )
+            .focused($isSearchFocused)
             .padding(.horizontal, 10)
             .padding(.top, 10)
             .padding(.bottom, 4)
@@ -190,16 +193,39 @@ public struct SettingsView: View {
                             }
                         }
                     } else {
-                        let filtered = matchingTabs
-                        if filtered.isEmpty {
+                        let filteredTabs = matchingTabs
+                        let deepEntries = SettingsSearchIndex.search(searchQuery, localize: appState.localized)
+
+                        if filteredTabs.isEmpty && deepEntries.isEmpty {
                             Text(appState.localized("settings.search.empty"))
                                 .font(.system(size: 11))
                                 .foregroundColor(.secondary)
                                 .padding(.horizontal, 12)
                                 .padding(.top, 8)
                         } else {
-                            ForEach(filtered) { tab in
-                                sidebarRow(for: tab)
+                            if !filteredTabs.isEmpty {
+                                Text(appState.localized("settings.search.tabsSection").uppercased())
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundColor(.secondary.opacity(0.85))
+                                    .tracking(0.6)
+                                    .padding(.horizontal, 10)
+
+                                ForEach(filteredTabs) { tab in
+                                    sidebarRow(for: tab)
+                                }
+                            }
+
+                            if !deepEntries.isEmpty {
+                                Text(appState.localized("settings.search.settingsSection").uppercased())
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundColor(.secondary.opacity(0.85))
+                                    .tracking(0.6)
+                                    .padding(.horizontal, 10)
+                                    .padding(.top, filteredTabs.isEmpty ? 0 : 6)
+
+                                ForEach(deepEntries) { entry in
+                                    deepSearchRow(for: entry)
+                                }
                             }
                         }
                     }
@@ -259,6 +285,72 @@ public struct SettingsView: View {
             )
         }
         .buttonStyle(.plain)
+    }
+
+    private func deepSearchRow(for entry: SettingsSearchEntry) -> some View {
+        let isSelected = selectedTab == entry.tab
+        return Button {
+            withAnimation(.easeInOut(duration: 0.14)) {
+                selectedTab = entry.tab
+            }
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: entry.iconName)
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundColor(entry.tintColor)
+                    .frame(width: 20, height: 20)
+                    .background(
+                        RoundedRectangle(cornerRadius: 5, style: .continuous)
+                            .fill(entry.tintColor.opacity(0.14))
+                    )
+
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(appState.localized(entry.titleKey))
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundColor(.primary)
+                        .lineLimit(1)
+
+                    Text(appState.localized(entry.tab.localizationKey))
+                        .font(.system(size: 9.5, weight: .medium))
+                        .foregroundColor(.secondary)
+                        .lineLimit(1)
+                }
+
+                Spacer()
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(isSelected ? entry.tintColor.opacity(0.10) : Color.clear)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private var keyboardNavigationShortcuts: some View {
+        ZStack {
+            Button("") { isSearchFocused = true }
+                .keyboardShortcut("f", modifiers: .command)
+                .opacity(0)
+                .allowsHitTesting(false)
+
+            ForEach(Array(SettingsTab.allCases.prefix(9).enumerated()), id: \.element.id) { index, tab in
+                if let key = KeyEquivalent(Character("\(index + 1)")) as KeyEquivalent? {
+                    Button("") {
+                        withAnimation(.easeInOut(duration: 0.14)) {
+                            selectedTab = tab
+                        }
+                    }
+                    .keyboardShortcut(key, modifiers: .command)
+                    .opacity(0)
+                    .allowsHitTesting(false)
+                }
+            }
+        }
+        .frame(width: 0, height: 0)
     }
 
     @ViewBuilder

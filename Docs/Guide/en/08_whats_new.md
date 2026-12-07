@@ -1,5 +1,15 @@
 # Release Notes & Changelog
 
+## Version 2.21.0 (2026-12-07)
+
+### Pro HUDs, Menu Bar Command Center & Deep-Search Settings
+
+- **Next-Gen Radial Launcher & Magnetic Compass**: Added live type-to-filter (`Backspace`/`Esc`), smart center hub with mini app icon and keycap badge, right-click slot actions (Open, Reveal in Finder, Hide/Quit, Remove), drag-and-drop reordering with preview hover sync in Settings, and a 90-degree magnetic polar wedge on `CursorPaletteView`.
+- **Dynamic Island & Menu Bar Command Center**: Added artwork ambient aura, floating scrub timestamp pill, and audio output switcher to `EdgeMediaIslandView`, plus a live **Now Playing** mini-card and Compass quick launch inside the Menu Bar popover.
+- **Deep-Search Settings & SideDock Unification**: Added `Cmd+F` deep option search and `Cmd+1..9` tab shortcuts across Settings, unified Second Dock settings inside `SettingsCard` with complete EN/VI translations, and fixed missing localization keys (including `"corners.browseApps"`).
+
+---
+
 ## Version 2.20.1 (2026-12-07)
 
 ### Radial Launcher Precision, Smoothness & Reliability

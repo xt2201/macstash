@@ -1,5 +1,15 @@
 # Lịch Sử Phiên Bản & Tính Năng Mới
 
+## Phiên bản 2.21.0 (2026-12-07)
+
+### Nâng Cấp Floating HUDs, Menu Bar Command Center & Tìm Kiếm Sâu
+
+- **Radial Launcher & La Bàn Từ Tính Thế Hệ Mới**: Hỗ trợ gõ để lọc trực tiếp trên bánh xe (`Backspace`/`Esc`), tâm thông minh hiện icon + phím tắt, menu chuột phải trên từng ô (Mở, Hiện trong Finder, Ẩn/Thoát, Xóa), kéo thả sắp xếp đồng bộ hover 2 chiều trong Cài đặt, cùng cung sáng 90 độ cho `CursorPaletteView`.
+- **Dynamic Island & Trung Tâm Điều Khiển Menu Bar**: Bổ sung quầng sáng theo ảnh bìa album, bong bóng thời gian khi tua và nút đổi thiết bị phát âm thanh ngay trên Dynamic Island; thêm thẻ **Đang phát** và nút mở nhanh La bàn trong Menu Bar.
+- **Tìm Kiếm Sâu Trong Cài Đặt & Đồng Bộ Second Dock**: Hỗ trợ `Cmd+F` tìm kiếm sâu mọi tùy chọn và `Cmd+1..9` chuyển nhanh tab, đồng bộ giao diện `Second Dock` theo chuẩn `SettingsCard` song ngữ EN/VI, đồng thời khắc phục các key dịch thiếu (bao gồm `"corners.browseApps"`).
+
+---
+
 ## Phiên bản 2.20.1 (2026-12-07)
 
 ### Tối Ưu Độ Chính Xác, Độ Mượt 120Hz & Logic Mở App

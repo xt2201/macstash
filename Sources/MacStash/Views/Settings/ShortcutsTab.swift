@@ -13,7 +13,8 @@ public struct ShortcutsTab: View {
         ShortcutValidator.auditConflicts(
             shortcuts: [
                 (appState.localized("shortcuts.toggleDials"), appState.settings.globalToggleDialsShortcut),
-                (appState.localized("shortcuts.cursorPalette"), appState.settings.cursorPaletteShortcut)
+                (appState.localized("shortcuts.cursorPalette"), appState.settings.cursorPaletteShortcut),
+                (appState.localized("shortcuts.radialLauncher"), appState.settings.radialLauncherShortcut)
             ],
             language: appState.effectiveLanguage
         )
@@ -34,6 +35,7 @@ public struct ShortcutsTab: View {
                     Button(appState.localized("shortcuts.resetDefault")) {
                         appState.settings.globalToggleDialsShortcut = "Option+S"
                         appState.settings.cursorPaletteShortcut = "Option+Space"
+                        appState.settings.radialLauncherShortcut = Defaults.RadialLauncher.defaultShortcut
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.mini)
@@ -54,6 +56,16 @@ public struct ShortcutsTab: View {
                     shortcut: $appState.settings.cursorPaletteShortcut,
                     defaultValue: "Option+Space"
                 )
+
+                Divider()
+
+                    hotkeyRow(
+                        title: appState.localized("shortcuts.radialLauncher"),
+                        subtitle: appState.localized("shortcuts.radialLauncherDesc"),
+                        shortcut: $appState.settings.radialLauncherShortcut,
+                        defaultValue: Defaults.RadialLauncher.defaultShortcut,
+                        allowModifierOnly: true
+                    )
             }
 
             // Section 2: Conflict Analysis
@@ -126,7 +138,8 @@ public struct ShortcutsTab: View {
         title: String,
         subtitle: String,
         shortcut: Binding<String>,
-        defaultValue: String
+        defaultValue: String,
+        allowModifierOnly: Bool = false
     ) -> some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
@@ -144,7 +157,8 @@ public struct ShortcutsTab: View {
                 defaultValue: defaultValue,
                 recordLabel: appState.localized("shortcuts.record"),
                 pressKeysLabel: appState.localized("shortcuts.pressKeys"),
-                clearLabel: appState.localized("shortcuts.clear")
+                clearLabel: appState.localized("shortcuts.clear"),
+                allowModifierOnly: allowModifierOnly
             )
         }
     }

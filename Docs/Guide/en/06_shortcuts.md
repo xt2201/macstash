@@ -8,6 +8,7 @@ You can record custom global hotkeys in Settings (`Command+,`) > **Shortcuts**:
 | --- | --- | --- |
 | `Option+S` | Toggle Corner Dials | Immediately enable or pause active corner dials across all displays |
 | `Option+Space` | Cursor Radial Palette | Bloom the 4-sector radial palette directly beneath your cursor |
+| `Control+Option` | Radial App Launcher | Hold & release (or toggle) to launch apps, files, or switch running apps |
 
 ## Built-In Application & Second Dock Shortcuts
 

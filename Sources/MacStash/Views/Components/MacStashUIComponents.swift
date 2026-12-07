@@ -12,22 +12,26 @@ public struct ShortcutRecorderView: View {
     public let recordLabel: String
     public let pressKeysLabel: String
     public let clearLabel: String
+    public let allowModifierOnly: Bool
 
     @State private var isRecording: Bool = false
     @State private var monitor: Any?
+    @State private var peakModifierCombo: NSEvent.ModifierFlags = []
 
     public init(
         shortcut: Binding<String>,
         defaultValue: String,
         recordLabel: String,
         pressKeysLabel: String,
-        clearLabel: String
+        clearLabel: String,
+        allowModifierOnly: Bool = false
     ) {
         self._shortcut = shortcut
         self.defaultValue = defaultValue
         self.recordLabel = recordLabel
         self.pressKeysLabel = pressKeysLabel
         self.clearLabel = clearLabel
+        self.allowModifierOnly = allowModifierOnly
     }
 
     private var keycaps: [String] {
@@ -117,11 +121,27 @@ public struct ShortcutRecorderView: View {
     private func startRecording() {
         stopRecording()
         isRecording = true
-        monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { event in
+        peakModifierCombo = []
+        let mask: NSEvent.EventTypeMask = allowModifierOnly ? [.keyDown, .flagsChanged] : [.keyDown]
+        monitor = NSEvent.addLocalMonitorForEvents(matching: mask) { event in
+            if event.type == .flagsChanged {
+                let allowedMods: NSEvent.ModifierFlags = [.control, .option, .shift, .command]
+                let activeMods = event.modifierFlags.intersection(.deviceIndependentFlagsMask).intersection(allowedMods)
+                let activeCount = [NSEvent.ModifierFlags.control, .option, .shift, .command].filter { activeMods.contains($0) }.count
+                if activeCount >= 2 {
+                    peakModifierCombo = activeMods
+                } else if activeMods.isEmpty, !peakModifierCombo.isEmpty {
+                    shortcut = Self.formatModifierFlags(peakModifierCombo)
+                    stopRecording()
+                    return nil
+                }
+                return event
+            }
             if event.keyCode == 53 { // Escape cancels recording
                 stopRecording()
                 return nil
             }
+            peakModifierCombo = []
             if let formatted = Self.formatRecordedEvent(event) {
                 shortcut = formatted
                 stopRecording()
@@ -136,7 +156,17 @@ public struct ShortcutRecorderView: View {
             NSEvent.removeMonitor(mon)
             monitor = nil
         }
+        peakModifierCombo = []
         isRecording = false
+    }
+
+    private static func formatModifierFlags(_ activeMods: NSEvent.ModifierFlags) -> String {
+        var parts: [String] = []
+        if activeMods.contains(.control) { parts.append("Control") }
+        if activeMods.contains(.option) { parts.append("Option") }
+        if activeMods.contains(.shift) { parts.append("Shift") }
+        if activeMods.contains(.command) { parts.append("Command") }
+        return parts.joined(separator: "+")
     }
 
     private static func formatRecordedEvent(_ event: NSEvent) -> String? {

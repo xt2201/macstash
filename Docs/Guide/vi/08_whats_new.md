@@ -1,5 +1,15 @@
 # Lịch Sử Phiên Bản & Tính Năng Mới
 
+## Phiên bản 2.20.0 (2026-12-07)
+
+### Bánh Xe Khởi Chạy Ứng Dụng (Kiểu Launchy)
+
+- **Giữ `Control+Option` Mở Bánh Xe Liquid Glass**: Gọi ngay bánh xe khởi chạy tại vị trí con trỏ hoặc giữa màn hình để mở nhanh ứng dụng, tệp, thư mục đã ghim hoặc chuyển đổi giữa các ứng dụng đang chạy.
+- **Chế Độ Giữ & Thả Hoặc Bật/Tắt**: Rê chuột về phía biểu tượng và thả phím `Control+Option` để mở tức thì, hoặc đưa chuột về tâm để hủy. Nhấn `Tab` (hoặc nhấp vào tâm) để đổi giữa **Bảng tùy chỉnh** và **Đang chạy**, hỗ trợ phím mũi tên, `1–9` và `A–Z`.
+- **Tab Cài Đặt `Trình Khởi Chạy` Riêng Biệt**: Tùy chỉnh bán kính bánh xe, kích thước icon, vùng hủy ở tâm, kéo thả sắp xếp ứng dụng/tệp/thư mục, quy tắc mở app (`Standard`, `Hide Other Apps`, `Toggle Hide`) và xuất/nhập JSON.
+
+---
+
 ## Phiên bản 2.19.0 (2026-12-07)
 
 ### Tinh Gọn Kiến Trúc & Loại Bỏ Ngăn Kéo Cạnh

@@ -15,6 +15,7 @@ public final class AppState: ObservableObject {
     public let nowPlaying = NowPlayingManager.shared
     public let keyboard = KeyboardBrightnessManager.shared
     public let keepAwake = KeepAwakeManager.shared
+    public let radialLauncher = RadialLauncherManager.shared
     public let updater = AutoUpdateManager.shared
     public let profiles = AppProfileManager.shared
     public let haptics = HapticManager.shared
@@ -63,6 +64,12 @@ public final class AppState: ObservableObject {
         if edgeSliderPosition != settings.edgeSliderPosition { edgeSliderPosition = settings.edgeSliderPosition }
         if isSoundEnabled != settings.isSoundEnabled { isSoundEnabled = settings.isSoundEnabled }
         if soundVolume != settings.soundVolume { soundVolume = settings.soundVolume }
+        if radialLauncher.config.isEnabled != settings.isRadialLauncherEnabled {
+            radialLauncher.config.isEnabled = settings.isRadialLauncherEnabled
+            if !settings.isRadialLauncherEnabled && radialLauncher.isPresented {
+                ScreenManager.shared.dismissRadialLauncher()
+            }
+        }
         let parsedHaptic = HapticIntensity(rawValue: settings.hapticIntensity.capitalized) ?? .medium
         if hapticIntensity != parsedHaptic { hapticIntensity = parsedHaptic }
 

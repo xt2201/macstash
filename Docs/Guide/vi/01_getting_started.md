@@ -18,8 +18,9 @@ Trên hệ thống nhiều màn hình, bạn có thể bật tùy chọn **Chỉ
 ### Thanh Trượt Cạnh Trái/Phải & Trình Phát Nhạc
 Đưa con trỏ chuột chạm mép màn hình đã chọn (**Cạnh trái** hoặc **Cạnh phải**, cấu hình trong Cài đặt > Góc nóng) để trượt ra bảng điều khiển dọc kèm nút bật/tắt nhanh, ảnh bìa album, dải sóng nhạc nhấp nhô và nút điều khiển Trước / Phát-Tạm dừng / Kế tiếp. Khi rê chuột qua ảnh bìa nhạc, bảng tự động mở rộng thành Dynamic Island cho phép vuốt 2 ngón lên/xuống hoặc phải/trái để tua nhạc trực tiếp mà không làm thay đổi nhầm âm lượng; rê chuột vào biểu tượng Âm lượng ở mép ngoài (hoặc thanh trượt âm lượng thả xuống) để chuyển thao tác vuốt lên/xuống hoặc phải/trái sang chỉnh âm lượng.
 
-### Vòng Xoay Con Trỏ
+### Vòng Xoay Con Trỏ & Bánh Xe Khởi Chạy
 - **Vòng Xoay Tại Con Trỏ (Cursor Palette)**: Nhấn `Option+Space` để mở vòng xoay 4 phần ngay tại vị trí con trỏ (Độ sáng, Âm lượng, Hẹn giờ, Giữ máy thức); rê chuột và cuộn hai ngón để tinh chỉnh hoặc nhấp để bật/tắt.
+- **Bánh Xe Khởi Chạy Ứng Dụng (Radial App Launcher)**: Giữ `Control+Option` ở bất kỳ đâu để mở bánh xe kiểu Launchy cho các ứng dụng, tệp, thư mục đã ghim (hoặc nhấn `Tab` để đổi sang Ứng dụng đang chạy), rê về phía ô muốn chọn và thả phím để mở.
 
 ### Thanh Dock Thứ Hai & 16 Tiện Ích Trực Tiếp
 **Thanh Dock thứ hai** (`Control+Option+D`) hỗ trợ ghim ứng dụng, chấm báo ứng dụng đang chạy, xem thư mục nhanh, chuyển đa hồ sơ (`Command+1..8`) và 16 tiện ích trực tiếp có thể cấu hình riêng (Đồng hồ, Lịch, Thời tiết, Hiệu năng Hệ thống, Lời nhắc, Pomodoro, Nhạc đang phát, Tìm kiếm, Clipboard, Ghi chú, Kệ tệp, Chụp màn hình, Lấy mã màu, Chuyển đổi đơn vị, Dấu trang).

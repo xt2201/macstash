@@ -44,6 +44,17 @@ public struct MenuBarModulesGrid: View {
 
                 KeepAwakeTile(keepAwake: appState.keepAwake)
             }
+
+            if appState.settings.isRadialLauncherEnabled {
+                quickToggleTile(
+                    title: appState.localized("menubar.launcher"),
+                    icon: "circle.grid.hex.fill",
+                    tint: .mint,
+                    isActive: appState.radialLauncher.isPresented
+                ) {
+                    ScreenManager.shared.toggleRadialLauncher()
+                }
+            }
         }
     }
 

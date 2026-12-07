@@ -16,6 +16,7 @@ public struct SettingsView: View {
         case general = "General"
         case hotCorners = "Hot Corners"
         case sideDock = "Second Dock"
+        case radialLauncher = "App Launcher"
         case appearance = "Appearance"
         case displays = "Displays"
         case pomodoro = "Pomodoro"
@@ -29,6 +30,7 @@ public struct SettingsView: View {
             case .general: return "tab.general"
             case .hotCorners: return "tab.hotCorners"
             case .sideDock: return "tab.sideDock"
+            case .radialLauncher: return "tab.radialLauncher"
             case .appearance: return "tab.appearance"
             case .displays: return "tab.displays"
             case .pomodoro: return "tab.pomodoro"
@@ -42,6 +44,7 @@ public struct SettingsView: View {
             case .general: return "gearshape.fill"
             case .hotCorners: return "inset.filled.topleft.topright.bottomleft.bottomright.rectangle"
             case .sideDock: return "dock.rectangle"
+            case .radialLauncher: return "circle.grid.hex.fill"
             case .appearance: return "sparkles"
             case .displays: return "display.2"
             case .pomodoro: return "timer"
@@ -55,6 +58,7 @@ public struct SettingsView: View {
             case .general: return .blue
             case .hotCorners: return .cyan
             case .sideDock: return .teal
+            case .radialLauncher: return .mint
             case .appearance: return .purple
             case .displays: return .orange
             case .pomodoro: return .red
@@ -65,7 +69,7 @@ public struct SettingsView: View {
 
         var section: SidebarSection {
             switch self {
-            case .general, .hotCorners, .sideDock: return .core
+            case .general, .hotCorners, .sideDock, .radialLauncher: return .core
             case .appearance, .displays, .pomodoro: return .customize
             case .shortcuts, .about: return .system
             }
@@ -364,6 +368,8 @@ public struct SettingsView: View {
 
                 SideDockEngineCoordinator.shared.makeEmbeddedSettingsView()
             }
+        case .radialLauncher:
+            RadialLauncherTab(appState: appState)
         case .appearance:
             AppearanceTab(appState: appState)
         case .displays:

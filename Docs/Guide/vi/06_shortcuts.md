@@ -8,6 +8,7 @@ Bạn có thể nhấp để ghi tổ hợp phím mới trong Cài đặt (`Comm
 | --- | --- | --- |
 | `Option+S` | Bật/Tắt Vòng Xoay Góc | Tạm dừng hoặc kích hoạt lại ngay lập tức toàn bộ góc nóng |
 | `Option+Space` | Vòng Xoay Tại Con Trỏ | Mở nhanh vòng xoay 4 mục (Độ sáng, Âm lượng, Timer, Keep Awake) ngay dưới chuột |
+| `Control+Option` | Bánh Xe Khởi Chạy | Giữ & thả (hoặc bật/tắt) để mở nhanh ứng dụng, tệp, thư mục hoặc chuyển app đang chạy |
 
 ## Phím Tắt Hệ Thống & Thanh Dock Thứ Hai
 

@@ -246,6 +246,21 @@ public final class ScreenManager: ObservableObject {
 
         let isDragging = (NSEvent.pressedMouseButtons != 0 && !isClick)
 
+        if appState.radialLauncher.isPresented, let launcherFrame = radialLauncherPanel?.frame {
+            let offset = CGPoint(x: mouseLoc.x - launcherFrame.midX, y: launcherFrame.midY - mouseLoc.y)
+            let newSel = RadialWheelGeometry.selectedSlotIndex(
+                cursorOffset: offset,
+                count: appState.radialLauncher.activeItems.count,
+                deadZoneRadius: appState.radialLauncher.config.deadZoneRadiusPoints
+            )
+            if newSel != appState.radialLauncher.selectedIndex {
+                appState.radialLauncher.selectedIndex = newSel
+                if newSel != nil {
+                    HapticManager.shared.performDetentTick(intensity: appState.effectiveHapticIntensity)
+                }
+            }
+        }
+
         updateEdgePanelsInteractivity(mouseLoc: mouseLoc, isDragging: isDragging)
 
         // 1. Mouse Dragging / Pressed Suppression (only when dial is NOT already active)
@@ -295,8 +310,16 @@ public final class ScreenManager: ObservableObject {
             return
         }
 
-        // Outside Click Handling for Transient Panels (Edge Slider, Stash Shelf, Scratchpad, Cursor Palette)
+        // Outside Click Handling for Transient Panels (Edge Slider, Cursor Palette, Radial Launcher)
         if isClick {
+            if appState.radialLauncher.isPresented, let launcherFrame = radialLauncherPanel?.frame {
+                let center = CGPoint(x: launcherFrame.midX, y: launcherFrame.midY)
+                let dist = hypot(mouseLoc.x - center.x, mouseLoc.y - center.y)
+                if dist > appState.radialLauncher.config.wheelRadiusPoints + 24.0 {
+                    dismissRadialLauncher()
+                }
+            }
+
             if appState.isCursorPalettePresented, let paletteFrame = cursorPalettePanel?.frame {
                 if !CornerGeometry.rectContains(paletteFrame, mouseLoc) {
                     dismissCursorPalette()
@@ -728,17 +751,30 @@ public final class ScreenManager: ObservableObject {
     // MARK: - Global Hotkeys
 
     private func setupGlobalHotkeys() {
-        globalKeyMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.keyDown]) { [weak self] event in
+        globalKeyMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.keyDown, .keyUp, .flagsChanged]) { [weak self] event in
             Task { @MainActor [weak self] in
-                self?.handleKeyEvent(event)
+                self?.handleGlobalOrLocalKeyEvent(event)
             }
         }
-        localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { [weak self] event in
+        localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp, .flagsChanged]) { [weak self] event in
             Task { @MainActor [weak self] in
-                self?.handleKeyEvent(event)
+                self?.handleGlobalOrLocalKeyEvent(event)
             }
             return event
         }
+    }
+
+    private func handleGlobalOrLocalKeyEvent(_ event: NSEvent) {
+        if event.type == .flagsChanged {
+            handleLauncherHoldReleaseIfNeeded(event)
+            handleModifierOnlyLauncherTrigger(event)
+            return
+        }
+        if event.type == .keyUp {
+            handleLauncherHoldReleaseIfNeeded(event)
+            return
+        }
+        handleKeyEvent(event)
     }
 
     private func updateEdgeVisualizerState() {
@@ -754,7 +790,9 @@ public final class ScreenManager: ObservableObject {
 
     private func handleKeyEvent(_ event: NSEvent) {
         if event.keyCode == 53 { // Escape closes the topmost transient surface
-            if appState.isCursorPalettePresented {
+            if appState.radialLauncher.isPresented {
+                dismissRadialLauncher()
+            } else if appState.isCursorPalettePresented {
                 dismissCursorPalette()
             } else if appState.activeCorner != nil {
                 dismissActiveDial()
@@ -769,13 +807,28 @@ public final class ScreenManager: ObservableObject {
             return
         }
 
+        if appState.radialLauncher.isPresented {
+            if handleRadialLauncherKeyDown(event) {
+                return
+            }
+            if isRadialLauncherHoldActive {
+                launcherModifierCooldownSuppress = true
+                dismissRadialLauncher()
+            }
+        }
+
         if matchesConfiguredShortcut(event: event, shortcutString: appState.settings.globalToggleDialsShortcut) {
             toggleDials()
             return
         }
 
         let s = appState.settings
-        if s.isCursorPaletteEnabled, !s.cursorPaletteShortcut.isEmpty,
+        if s.isRadialLauncherEnabled, !s.radialLauncherShortcut.isEmpty,
+           matchesConfiguredShortcut(event: event, shortcutString: s.radialLauncherShortcut) {
+            if !event.isARepeat {
+                toggleRadialLauncher()
+            }
+        } else if s.isCursorPaletteEnabled, !s.cursorPaletteShortcut.isEmpty,
            matchesConfiguredShortcut(event: event, shortcutString: s.cursorPaletteShortcut) {
             toggleCursorPalette()
         } else if matchesConfiguredShortcut(event: event, shortcutString: "ctrl+opt+d") {
@@ -950,5 +1003,211 @@ public final class ScreenManager: ObservableObject {
         cursorPalettePanel?.orderOut(nil)
         cursorPalettePanel?.ignoresMouseEvents = true
         appState.isCursorPalettePresented = false
+    }
+
+    // MARK: - Radial App Launcher (Launchy-Style)
+
+    private var radialLauncherPanel: MacStashInteractivePanel?
+    private var radialLauncherObserver: AnyCancellable?
+    private var isRadialLauncherHoldActive: Bool = false
+    private var wasLauncherModifierComboHeld: Bool = false
+    private var launcherModifierCooldownSuppress: Bool = false
+
+    private func handleModifierOnlyLauncherTrigger(_ event: NSEvent) {
+        let s = appState.settings
+        guard s.isRadialLauncherEnabled,
+              !s.radialLauncherShortcut.isEmpty,
+              expectedTriggerKeyCode(for: s.radialLauncherShortcut) == nil else {
+            wasLauncherModifierComboHeld = false
+            return
+        }
+        let expected = expectedModifierFlags(for: s.radialLauncherShortcut)
+        let current = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        if current.isEmpty {
+            launcherModifierCooldownSuppress = false
+        }
+        let isComboHeld = !expected.isEmpty && current == expected
+        if isComboHeld && !wasLauncherModifierComboHeld && !launcherModifierCooldownSuppress {
+            wasLauncherModifierComboHeld = true
+            toggleRadialLauncher()
+        } else if !isComboHeld {
+            wasLauncherModifierComboHeld = false
+        }
+    }
+
+    public func toggleRadialLauncher() {
+        if appState.radialLauncher.isPresented {
+            dismissRadialLauncher()
+        } else {
+            showRadialLauncher()
+        }
+    }
+
+    public func showRadialLauncher() {
+        let launcher = appState.radialLauncher
+        guard launcher.config.isEnabled else { return }
+
+        launcher.prepareForPresentation()
+        let diameter = launcher.panelDiameter
+        let mouse = NSEvent.mouseLocation
+        let targetScreen = NSScreen.screens.first(where: { $0.frame.contains(mouse) }) ?? NSScreen.main ?? NSScreen.screens.first
+        let vis = targetScreen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+
+        let anchor: CGPoint = launcher.config.placement == .screenCenter
+            ? CGPoint(x: vis.midX, y: vis.midY)
+            : mouse
+        let origin = RadialWheelGeometry.clampedWheelOrigin(anchorCenter: anchor, wheelDiameter: diameter, visibleFrame: vis)
+        let rect = NSRect(x: origin.x, y: origin.y, width: diameter, height: diameter)
+
+        if radialLauncherPanel == nil {
+            let panel = MacStashInteractivePanel(
+                contentRect: rect,
+                styleMask: [.borderless, .nonactivatingPanel],
+                backing: .buffered,
+                defer: false
+            )
+            panel.allowsKeyWindow = false
+            let hosting = InteractiveHostingView(rootView: RadialLauncherView(appState: appState))
+            hosting.circularHitTestRadius = launcher.config.wheelRadiusPoints + 24.0
+            panel.contentView = hosting
+            radialLauncherPanel = panel
+            radialLauncherObserver = launcher.$isPresented
+                .receive(on: DispatchQueue.main)
+                .sink { [weak self] presented in
+                    if !presented {
+                        self?.radialLauncherPanel?.orderOut(nil)
+                        self?.radialLauncherPanel?.ignoresMouseEvents = true
+                        self?.isRadialLauncherHoldActive = false
+                    }
+                }
+        } else if let hosting = radialLauncherPanel?.contentView as? InteractiveHostingView<RadialLauncherView> {
+            hosting.circularHitTestRadius = launcher.config.wheelRadiusPoints + 24.0
+        }
+
+        isRadialLauncherHoldActive = (launcher.config.triggerStyle == .holdAndRelease)
+        radialLauncherPanel?.ignoresMouseEvents = false
+        radialLauncherPanel?.setFrame(rect, display: true)
+        radialLauncherPanel?.orderFrontRegardless()
+        launcher.isPresented = true
+        HapticManager.shared.performDetentTick(intensity: appState.effectiveHapticIntensity)
+    }
+
+    public func dismissRadialLauncher() {
+        isRadialLauncherHoldActive = false
+        radialLauncherPanel?.orderOut(nil)
+        radialLauncherPanel?.ignoresMouseEvents = true
+        appState.radialLauncher.isPresented = false
+    }
+
+    private func handleLauncherHoldReleaseIfNeeded(_ event: NSEvent) {
+        guard isRadialLauncherHoldActive && appState.radialLauncher.isPresented else { return }
+        let expectedFlags = expectedModifierFlags(for: appState.settings.radialLauncherShortcut)
+        let currentFlags = event.modifierFlags.intersection([.command, .option, .control, .shift])
+
+        let modifierReleased = !expectedFlags.isEmpty && !expectedFlags.isSubset(of: currentFlags)
+        let triggerKeyReleased: Bool = {
+            guard event.type == .keyUp,
+                  let triggerKey = expectedTriggerKeyCode(for: appState.settings.radialLauncherShortcut) else {
+                return false
+            }
+            return event.keyCode == triggerKey
+        }()
+
+        if modifierReleased || triggerKeyReleased {
+            let optionHeld = currentFlags.contains(.option)
+            _ = appState.radialLauncher.activateSelected(optionHeld: optionHeld)
+            dismissRadialLauncher()
+            HapticManager.shared.performBoundaryClick(intensity: appState.effectiveHapticIntensity)
+        }
+    }
+
+    private func handleRadialLauncherKeyDown(_ event: NSEvent) -> Bool {
+        let launcher = appState.radialLauncher
+        let optionHeld = event.modifierFlags.contains(.option)
+
+        switch event.keyCode {
+        case 48: // Tab
+            launcher.toggleMode()
+            HapticManager.shared.performDetentTick(intensity: appState.effectiveHapticIntensity)
+            return true
+        case 36, 49: // Return or Space
+            if launcher.activateSelected(optionHeld: optionHeld) {
+                HapticManager.shared.performBoundaryClick(intensity: appState.effectiveHapticIntensity)
+                if launcher.config.hideAfterLaunch {
+                    dismissRadialLauncher()
+                }
+            }
+            return true
+        case 123, 126: // Left / Up
+            launcher.selectPrevious()
+            HapticManager.shared.performDetentTick(intensity: appState.effectiveHapticIntensity)
+            return true
+        case 124, 125: // Right / Down
+            launcher.selectNext()
+            HapticManager.shared.performDetentTick(intensity: appState.effectiveHapticIntensity)
+            return true
+        default:
+            break
+        }
+
+        let eventFlags = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        if matchesConfiguredShortcut(event: event, shortcutString: "ctrl+opt+d") {
+            return false
+        }
+        let allowedHoldFlags = isRadialLauncherHoldActive ? expectedModifierFlags(for: appState.settings.radialLauncherShortcut) : []
+        let isCleanOrHoldModifier = eventFlags.isEmpty || (!allowedHoldFlags.isEmpty && eventFlags == allowedHoldFlags)
+
+        let digitMap: [UInt16: Int] = [18: 0, 19: 1, 20: 2, 21: 3, 23: 4, 22: 5, 26: 6, 28: 7, 25: 8]
+        if let idx = digitMap[event.keyCode], isCleanOrHoldModifier {
+            if launcher.activateItem(at: idx, optionHeld: optionHeld) {
+                HapticManager.shared.performBoundaryClick(intensity: appState.effectiveHapticIntensity)
+                if launcher.config.hideAfterLaunch || isRadialLauncherHoldActive {
+                    dismissRadialLauncher()
+                }
+            }
+            return true
+        }
+
+        if isCleanOrHoldModifier, let letter = letterForKeyCode(event.keyCode) {
+            if launcher.selectByLetter(letter) {
+                HapticManager.shared.performDetentTick(intensity: appState.effectiveHapticIntensity)
+            }
+            return true
+        }
+
+        return false
+    }
+
+    private func letterForKeyCode(_ code: UInt16) -> String? {
+        let map: [UInt16: String] = [
+            0: "a", 1: "s", 2: "d", 3: "f", 4: "h", 5: "g", 6: "z", 7: "x",
+            8: "c", 9: "v", 11: "b", 12: "q", 13: "w", 14: "e", 15: "r", 16: "y",
+            17: "t", 31: "o", 32: "u", 34: "i", 35: "p", 37: "l", 38: "j", 40: "k",
+            45: "n", 46: "m"
+        ]
+        return map[code]
+    }
+
+    private func expectedModifierFlags(for shortcutString: String) -> NSEvent.ModifierFlags {
+        let parts = ShortcutValidator.canonicalize(shortcutString).split(separator: "+").map(String.init)
+        var flags: NSEvent.ModifierFlags = []
+        for part in parts {
+            switch part {
+            case "option": flags.insert(.option)
+            case "command": flags.insert(.command)
+            case "shift": flags.insert(.shift)
+            case "control": flags.insert(.control)
+            default: break
+            }
+        }
+        return flags
+    }
+
+    private func expectedTriggerKeyCode(for shortcutString: String) -> UInt16? {
+        let parts = ShortcutValidator.canonicalize(shortcutString).split(separator: "+").map(String.init)
+        for part in parts where !["option", "command", "shift", "control"].contains(part) {
+            return keyCode(for: part)
+        }
+        return nil
     }
 }

@@ -1,5 +1,15 @@
 # Release Notes & Changelog
 
+## Version 2.20.0 (2026-12-07)
+
+### Radial App Launcher & Switcher (Launchy-Style)
+
+- **Hold `Control+Option` Radial Wheel**: Summon a Liquid Glass radial wheel directly at your cursor or screen center to launch pinned apps, files, and folders, or switch between running applications.
+- **Hold & Release or Toggle Modes**: Flick toward any slot and release `Control+Option` to launch immediately, or return to the center dead-zone to cancel. Press `Tab` (or click the center hub) to switch between **Palette** and **Running Apps**, or use Arrow keys, `1–9`, and `A–Z`.
+- **Dedicated `App Launcher` Settings Tab**: Customize wheel radius, icon size, dead-zone, drag-and-drop palette items, per-app launch behaviors (`Standard`, `Hide Other Apps`, `Toggle Hide`), and JSON export/import.
+
+---
+
 ## Version 2.19.0 (2026-12-07)
 
 ### Streamlined Architecture & Edge Drawer Removal

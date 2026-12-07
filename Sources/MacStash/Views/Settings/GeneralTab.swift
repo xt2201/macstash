@@ -127,6 +127,14 @@ public struct GeneralTab: View {
                         isOn: $appState.settings.isCursorPaletteEnabled,
                         targetTab: "Hot Corners"
                     )
+
+                    moduleTile(
+                        title: appState.localized("general.radialLauncher"),
+                        systemImage: "circle.grid.hex.fill",
+                        tint: .mint,
+                        isOn: $appState.settings.isRadialLauncherEnabled,
+                        targetTab: "App Launcher"
+                    )
                 }
             }
 

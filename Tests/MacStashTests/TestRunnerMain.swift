@@ -55,6 +55,9 @@ enum TestRunnerMain {
         print("[TEST] Running AuditRegressionTests...")
         AuditRegressionTests.run()
 
+        print("[TEST] Running RadialLauncherTests...")
+        RadialLauncherTests.run()
+
         let elapsed = ProcessInfo.processInfo.systemUptime - startTime
         let total = TestAssertion.passCount + TestAssertion.failCount
 

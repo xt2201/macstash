@@ -5,6 +5,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [2.20.0] - 2026-12-07
+
+### Added
+- **Radial App Launcher & Switcher (Launchy-Style)**: Added a native Liquid Glass radial wheel launcher (`RadialLauncherView`, `RadialLauncherManager`, `RadialWheelGeometry`, `RadialLauncherStorage`) summoned by holding `Control+Option` (or switching to Toggle mode in Settings).
+- **Custom Palette & Running Apps Modes**: Launch pinned apps, files, and folders from fixed radial muscle-memory slots, or press `Tab` / click the center hub to switch to live **Running Apps** mode with running dot indicators.
+- **Flick, Click & Keyboard Navigation**: Supports Hold & Release flick selection with polar ray-casting and center dead-zone cancellation, Arrow keys, `1–9` direct slot launch, `A–Z` instant letter jump, `Enter` to launch, and `Esc` to dismiss.
+- **Dedicated Settings Tab (`App Launcher`)**: Live wheel preview, placement (`At Cursor` / `Screen Center`), trigger style (`Hold & Release` / `Toggle`), wheel/icon/dead-zone sliders, drag-and-drop palette manager, per-item launch behaviors (`Standard`, `Hide Other Apps`, `Toggle Hide if Active`), and JSON export/import.
+- **Modifier-Only Shortcut Recording**: Enhanced `ShortcutRecorderView` and `ScreenManager` to record and trigger modifier-only hotkeys such as `Control+Option`, with chord protection so `Control+Option+D` and `Control+Option+1..8` never misfire.
+
+### Fixed
+- **Localization**: Added missing `"corners.action.timer"` localization string in EN/VI for Hot Corners assignment menus.
+
+---
+
 ## [2.19.0] - 2026-12-07
 
 ### Removed

@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/xt2201/macstash/releases/latest"><img src="https://img.shields.io/badge/release-v2.19.0-0A84FF?style=flat-square&logo=apple&logoColor=white" alt="Latest Release"></a>
+  <a href="https://github.com/xt2201/macstash/releases/latest"><img src="https://img.shields.io/badge/release-v2.20.0-0A84FF?style=flat-square&logo=apple&logoColor=white" alt="Latest Release"></a>
   <img src="https://img.shields.io/badge/platform-macOS%2014.0%2B-5856D6?style=flat-square" alt="macOS 14.0+">
   <img src="https://img.shields.io/badge/arch-Universal%202%20(Apple%20Silicon%20%26%20Intel)-34C759?style=flat-square" alt="Universal 2 Architecture">
   <img src="https://img.shields.io/badge/Swift-6.0-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift 6.0">
@@ -23,7 +23,7 @@
 
 <p align="center">
   <a href="https://github.com/xt2201/macstash/releases/latest">
-    <img src="https://img.shields.io/badge/Download-MacStash--v2.19.0.dmg-0A84FF?style=for-the-badge&logo=apple&logoColor=white" alt="Download MacStash DMG">
+    <img src="https://img.shields.io/badge/Download-MacStash--v2.20.0.dmg-0A84FF?style=for-the-badge&logo=apple&logoColor=white" alt="Download MacStash DMG">
   </a>
 </p>
 
@@ -107,6 +107,11 @@ MacStash assigns high-frequency system controls to the four physical display ver
 - Press `Option + Space` to summon the 4-quadrant radial dials with per-sector progress rings directly centered at your mouse cursor.
 - Hover any sector (Display Brightness, Master Volume, Focus Timer, Keep Awake) and **scroll two fingers** to adjust smoothly, click to toggle, or click outside / press `Esc` to dismiss.
 
+### 7. Radial App Launcher & Switcher (Launchy-Style)
+- **Hold `Control + Option` Wheel**: Hold `Control + Option` anywhere to bloom a Liquid Glass radial wheel at your cursor or screen center, flick toward any app/file/folder, and release to launch (or switch to Toggle mode in Settings).
+- **Custom Palette & Running Apps**: Switch seamlessly (`Tab` or center hub click) between your drag-and-drop Custom Palette (up to 12 slots) and live Running Apps with running dot indicators.
+- **Keyboard & Behavior Rules**: Supports Arrow keys, `1–9` direct slot launch, `A–Z` instant letter jump, per-item launch behaviors (`Standard`, `Hide Other Apps`, `Toggle Hide if Active`), and JSON export/import.
+
 ### 7. Dual Edge Bars (Left &amp; Right) &amp; Dynamic Island Media Controller
 - **Simultaneous Dual Edge Bars**: Enable and configure both Left and Right edge bars simultaneously (default: Both Sides), each with independent actions (e.g., Left for Brightness / Media Playback, Right for Volume).
 - **Dynamic Island Horizontal Audio Expansion**: Hovering over the compact artwork capsule smoothly morphs it outward horizontally into a Dynamic Island widget featuring song title, artist, live audio visualizer, interactive scrubber bar, and 5-button transport controls, keeping the vertical Edge Bar height permanently compact.
@@ -158,7 +163,7 @@ Because the macOS mouse cursor cannot travel beyond the physical boundary of the
 ## Installation
 
 ### Method 1: Direct DMG Download (Recommended)
-1. Download the latest universal disk image: **[MacStash-v2.19.0.dmg](https://github.com/xt2201/macstash/releases/latest)**.
+1. Download the latest universal disk image: **[MacStash-v2.20.0.dmg](https://github.com/xt2201/macstash/releases/latest)**.
 2. Open the disk image and drag **MacStash** into your `Applications` folder.
 3. Launch MacStash from Launchpad, Spotlight, or `Applications`.
 
@@ -192,6 +197,7 @@ MacStash is committed to absolute user privacy. It operates **100% locally and o
 
 | Shortcut | Action | Scope |
 |---|---|---|
+| `Control + Option` | Summon Radial App Launcher Wheel (Hold & Release or Toggle) | Global |
 | `Option + Space` | Bloom Cursor Radial Palette | Global |
 | `Control + Option + D` | Toggle Second Dock | Global |
 | `Control + Option + L` | Open Fullscreen Launchpad | Global |

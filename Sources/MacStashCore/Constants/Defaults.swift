@@ -74,4 +74,19 @@ public enum Defaults {
         /// Interactive panel height; must fully contain the tallest bar layout (vertical transport controls + artwork capsule) plus shadow bleed.
         public static let panelHeightPoints: CGFloat = 440.0
     }
+
+    public enum RadialLauncher {
+        public static let defaultEnabled: Bool = true
+        public static let defaultShortcut: String = "Control+Option"
+        public static let defaultWheelRadiusPoints: CGFloat = 144.0
+        public static let minWheelRadiusPoints: CGFloat = 108.0
+        public static let maxWheelRadiusPoints: CGFloat = 200.0
+        public static let defaultIconSizePoints: CGFloat = 38.0
+        public static let minIconSizePoints: CGFloat = 28.0
+        public static let maxIconSizePoints: CGFloat = 52.0
+        public static let defaultDeadZoneRadiusPoints: CGFloat = 36.0
+        public static let minDeadZoneRadiusPoints: CGFloat = 24.0
+        public static let maxDeadZoneRadiusPoints: CGFloat = 56.0
+        public static let maxItems: Int = 12
+    }
 }

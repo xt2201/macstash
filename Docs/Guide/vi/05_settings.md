@@ -4,15 +4,15 @@ Cửa sổ Cài đặt MacStash (`Command+,`) sử dụng bố cục thanh bên 
 
 ## 1. General (Tổng Quan)
 - **Điều khiển tổng**: Bật/tắt toàn cục, ẩn/hiện biểu tượng Menu Bar, Khởi động cùng macOS (`SMAppService`) và chọn Thời lượng Giữ máy thức mặc định (15 phút, 30 phút, 1 giờ, 2 giờ, Vô hạn).
-- **Tổng quan Module hoạt động**: Bảng 6 ô trạng thái trực tiếp cho phép bật/tắt nhanh và nhảy thẳng tới phần cấu hình của Vòng xoay góc, Thanh trượt cạnh, Thanh Dock thứ hai, Kệ thả tệp, Ghi chú nhanh và Vòng xoay con trỏ.
+- **Tổng quan Module hoạt động**: Bảng trạng thái trực tiếp cho phép bật/tắt nhanh và nhảy thẳng tới phần cấu hình của Vòng xoay góc, Thanh trượt cạnh, Thanh Dock thứ hai và Vòng xoay con trỏ.
 - **Ngôn ngữ**: Chuyển đổi tức thì giữa Mặc định hệ thống, Tiếng Việt và English.
 - **Quyền hệ thống & Đặt lại**: Kiểm tra và cấp quyền Trợ năng, Theo dõi đầu vào, Thông báo và khôi phục cài đặt gốc.
 
 ## 2. Hot Corners (Góc Nóng & Cạnh Màn Hình)
 - **Sơ đồ màn hình tương tác & Hồ sơ ứng dụng**: Nhấp trực tiếp lên góc hoặc cạnh màn hình thu nhỏ để định vị thiết lập; thêm hồ sơ theo từng ứng dụng dễ dàng bằng danh sách ứng dụng đang chạy hoặc duyệt `/Applications`.
-- **Gán tác vụ 4 góc**: Bật/tắt từng góc và gán Âm lượng, Độ sáng, Đèn bàn phím, Pomodoro, Giữ máy thức, Kệ thả tệp, Ghi chú nhanh hoặc Tắt.
-- **Thanh trượt cạnh & Trình phát nhạc**: Bật/tắt thanh trượt dọc, chọn **Cạnh trái** hoặc **Cạnh phải**, chọn tác vụ điều khiển và bật ảnh bìa cùng sóng nhạc Now Playing.
-- **Ngăn kéo tiện ích & Vòng xoay con trỏ**: Bật/tắt Kệ thả tệp, Ghi chú nhanh, chọn cạnh neo Trái/Phải và Vòng xoay tại con trỏ.
+- **Gán tác vụ 4 góc**: Bật/tắt từng góc và gán Âm lượng, Độ sáng, Đèn bàn phím, Pomodoro, Giữ máy thức, Trình phát nhạc hoặc Tắt.
+- **Thanh trượt cạnh & Trình phát nhạc**: Bật/tắt thanh trượt dọc, chọn **Cạnh trái**, **Cạnh phải** hoặc **Cả hai**, chọn tác vụ điều khiển và bật ảnh bìa cùng sóng nhạc Now Playing.
+- **Vòng xoay con trỏ**: Bật/tắt Vòng xoay tại con trỏ (`Option+Space`).
 - **Độ nhạy, Cử chỉ, Quy tắc tạm ẩn & Loại trừ ứng dụng**: Tinh chỉnh vùng kích hoạt, độ trễ xuất hiện/ẩn, cuộn hai ngón, ẩn khi kéo chuột hoặc chạy toàn màn hình, chỉ góc ngoài biên, chọn màn hình áp dụng và danh sách loại trừ ứng dụng.
 
 ## 3. Second Dock (Thanh Dock Thứ Hai)
@@ -33,7 +33,7 @@ Cửa sổ Cài đặt MacStash (`Command+,`) sử dụng bố cục thanh bên 
 - **Thời lượng & Cảnh báo**: Thiết lập số phút từng phiên, số hiệp trước nghỉ dài, tự động bắt đầu giờ nghỉ và âm báo chuông.
 
 ## 7. Shortcuts (Phím Tắt)
-- **Bộ Ghi Phím Tắt Keycap**: Nhấn để ghi tổ hợp phím cho Bật/tắt vòng xoay góc, Vòng xoay con trỏ, Kệ thả tệp và Ghi chú nhanh kèm nút Khôi phục mặc định.
+- **Bộ Ghi Phím Tắt Keycap**: Nhấn để ghi tổ hợp phím cho Bật/tắt vòng xoay góc và Vòng xoay con trỏ kèm nút Khôi phục mặc định.
 - **Kiểm tra Xung Đột & Bảng Tra Cứu**: Tự động cảnh báo trùng phím tắt hệ thống macOS (`Command+Space`, `Command+Tab`, `Control+Option+D`) hoặc trùng nội bộ, cùng bảng tra cứu phím tắt Second Dock (`Control+Option+D`, `Command+1..8`) và ứng dụng.
 
 ## 8. About / Advanced (Thông Tin & Nâng Cao)

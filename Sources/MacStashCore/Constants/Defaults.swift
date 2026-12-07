@@ -67,37 +67,11 @@ public enum Defaults {
         public static let defaultDurationMinutes: Int = 30
     }
 
-    public enum StashShelf {
-        public static let defaultEnabled: Bool = false
-        public static let maxItems: Int = 50
-        public static let defaultWidthPoints: CGFloat = 310.0
-    }
-
-    public enum Scratchpad {
-        public static let defaultEnabled: Bool = false
-        public static let defaultWidthPoints: CGFloat = 340.0
-        public static let defaultHeightPoints: CGFloat = 400.0
-    }
-
     public enum EdgeSliders {
         public static let defaultPosition: EdgePosition = .right
         /// Interactive panel width; must fully contain the expanded Dynamic Island (312pt) plus its screen-edge inset.
         public static let panelWidthPoints: CGFloat = 340.0
         /// Interactive panel height; must fully contain the tallest bar layout (vertical transport controls + artwork capsule) plus shadow bleed.
         public static let panelHeightPoints: CGFloat = 440.0
-        /// Vertical margin kept between the panel and the top of the screen when sharing an edge with a drawer.
-        public static let drawerClearancePoints: CGFloat = 10.0
-    }
-
-    public enum LeftEdgeDrawer {
-        public static let defaultPosition: EdgePosition = .left
-        public static let tabBarWidthPoints: CGFloat = 36.0
-        public static let spacingPoints: CGFloat = 6.0
-        public static let panelWidthPoints: CGFloat = 410.0
-        public static let panelHeightPoints: CGFloat = 520.0
-        public static let shelfTotalWidthPoints: CGFloat = 352.0
-        public static let shelfTotalHeightPoints: CGFloat = 485.0
-        public static let scratchpadTotalWidthPoints: CGFloat = 382.0
-        public static let scratchpadTotalHeightPoints: CGFloat = 410.0
     }
 }

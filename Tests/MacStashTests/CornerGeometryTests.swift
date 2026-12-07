@@ -184,12 +184,5 @@ public enum CornerGeometryTests {
 
         let rightHit = CornerGeometry.edgeSliderHitRect(screenFrame: screen, sliderPanelRect: sliderRect, edge: .right, hitWidth: 84)
         TestAssertion.assertEqual(rightHit, CGRect(x: 1428, y: 200, width: 84, height: 320))
-
-        let drawerRect = CGRect(x: 0, y: 100, width: 320, height: 500)
-        let leftDrawerHit = CornerGeometry.edgeDrawerHitRect(screenFrame: screen, drawerPanelRect: drawerRect, edge: .left, drawerWidth: 300, drawerHeight: 400, margin: 20)
-        TestAssertion.assertEqual(leftDrawerHit, CGRect(x: 0, y: 140, width: 320, height: 420))
-
-        let rightDrawerHit = CornerGeometry.edgeDrawerHitRect(screenFrame: screen, drawerPanelRect: drawerRect, edge: .right, drawerWidth: 300, drawerHeight: 400, margin: 20)
-        TestAssertion.assertEqual(rightDrawerHit, CGRect(x: 1192, y: 140, width: 320, height: 420))
     }
 }

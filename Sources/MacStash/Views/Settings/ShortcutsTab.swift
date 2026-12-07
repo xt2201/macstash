@@ -13,9 +13,7 @@ public struct ShortcutsTab: View {
         ShortcutValidator.auditConflicts(
             shortcuts: [
                 (appState.localized("shortcuts.toggleDials"), appState.settings.globalToggleDialsShortcut),
-                (appState.localized("shortcuts.cursorPalette"), appState.settings.cursorPaletteShortcut),
-                (appState.localized("shortcuts.stashShelf"), appState.settings.stashShelfShortcut),
-                (appState.localized("shortcuts.scratchpad"), appState.settings.scratchpadShortcut)
+                (appState.localized("shortcuts.cursorPalette"), appState.settings.cursorPaletteShortcut)
             ],
             language: appState.effectiveLanguage
         )
@@ -36,8 +34,6 @@ public struct ShortcutsTab: View {
                     Button(appState.localized("shortcuts.resetDefault")) {
                         appState.settings.globalToggleDialsShortcut = "Option+S"
                         appState.settings.cursorPaletteShortcut = "Option+Space"
-                        appState.settings.stashShelfShortcut = "Control+Option+S"
-                        appState.settings.scratchpadShortcut = "Control+Option+N"
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.mini)
@@ -57,24 +53,6 @@ public struct ShortcutsTab: View {
                     subtitle: appState.localized("shortcuts.cursorPaletteDesc"),
                     shortcut: $appState.settings.cursorPaletteShortcut,
                     defaultValue: "Option+Space"
-                )
-
-                Divider()
-
-                hotkeyRow(
-                    title: appState.localized("shortcuts.stashShelf"),
-                    subtitle: appState.localized("shortcuts.stashShelfDesc"),
-                    shortcut: $appState.settings.stashShelfShortcut,
-                    defaultValue: "Control+Option+S"
-                )
-
-                Divider()
-
-                hotkeyRow(
-                    title: appState.localized("shortcuts.scratchpad"),
-                    subtitle: appState.localized("shortcuts.scratchpadDesc"),
-                    shortcut: $appState.settings.scratchpadShortcut,
-                    defaultValue: "Control+Option+N"
                 )
             }
 

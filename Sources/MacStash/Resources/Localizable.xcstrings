@@ -1057,38 +1057,6 @@
         }
       }
     },
-    "corners.action.openScratchpad": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open Scratchpad"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mở ghi chú nhanh"
-          }
-        }
-      }
-    },
-    "corners.action.openShelf": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open Stash Shelf"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mở kệ thả tệp"
-          }
-        }
-      }
-    },
     "corners.dwellDelay": {
       "localizations": {
         "en": {
@@ -3313,22 +3281,6 @@
         }
       }
     },
-    "corners.drawerPosition": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Attached Edge:"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gắn vào cạnh:"
-          }
-        }
-      }
-    },
     "corners.edgeLeft": {
       "localizations": {
         "en": {
@@ -3361,54 +3313,6 @@
         }
       }
     },
-    "corners.drawerSection": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Drawer Utilities & Cursor Palette"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ngăn kéo tiện ích và con trỏ"
-          }
-        }
-      }
-    },
-    "corners.stashShelfToggle": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stash Drop Shelf"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kệ thả tệp Stash Shelf"
-          }
-        }
-      }
-    },
-    "corners.scratchpadToggle": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quick Scratchpad"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ghi chú nhanh Scratchpad"
-          }
-        }
-      }
-    },
     "corners.cursorPaletteToggle": {
       "localizations": {
         "en": {
@@ -3421,22 +3325,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vòng xoay tại con trỏ chuột"
-          }
-        }
-      }
-    },
-    "corners.drawerTip": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tip: Wiggle or shake the cursor while dragging a file to instantly summon Stash Shelf. Press Esc to close."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mẹo: Lắc nhẹ chuột qua lại khi đang kéo tệp để mở nhanh Stash Shelf. Phím Esc để đóng nhanh."
           }
         }
       }
@@ -3505,70 +3393,6 @@
         }
       }
     },
-    "shortcuts.stashShelf": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stash Drop Shelf"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kệ thả tệp Stash"
-          }
-        }
-      }
-    },
-    "shortcuts.stashShelfDesc": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Slide out the drop shelf"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mở kệ giữ tệp"
-          }
-        }
-      }
-    },
-    "shortcuts.scratchpad": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quick Scratchpad"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ghi chú nhanh Scratchpad"
-          }
-        }
-      }
-    },
-    "shortcuts.scratchpadDesc": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Slide out the notes drawer"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mở bảng ghi chú"
-          }
-        }
-      }
-    },
     "about.checking": {
       "localizations": {
         "en": {
@@ -3613,38 +3437,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lỗi nhập dữ liệu"
-          }
-        }
-      }
-    },
-    "menubar.stash": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stash"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kệ tệp"
-          }
-        }
-      }
-    },
-    "menubar.notes": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Notes"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ghi chú"
           }
         }
       }
@@ -3805,38 +3597,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vô hạn"
-          }
-        }
-      }
-    },
-    "dial.items": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "items"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "tệp"
-          }
-        }
-      }
-    },
-    "dial.notes": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "NOTES"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "GHI CHÚ"
           }
         }
       }

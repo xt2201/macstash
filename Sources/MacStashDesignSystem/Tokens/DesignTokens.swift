@@ -93,14 +93,6 @@ public enum DSColor {
         Color(red: 1.0, green: 0.62, blue: 0.18),
         Color(red: 0.95, green: 0.34, blue: 0.08)
     ]
-    public static let stashShelfGradient: [Color] = [
-        Color(red: 0.0, green: 0.82, blue: 1.0),
-        Color(red: 0.04, green: 0.52, blue: 1.0)
-    ]
-    public static let scratchpadGradient: [Color] = [
-        Color(red: 0.32, green: 0.88, blue: 0.55),
-        Color(red: 0.1, green: 0.68, blue: 0.38)
-    ]
     public static let mediaPlaybackGradient: [Color] = [
         Color(red: 1.0, green: 0.28, blue: 0.52),
         Color(red: 0.85, green: 0.12, blue: 0.42)
@@ -120,8 +112,6 @@ public enum DSColor {
         case .keyboardBrightness: return keyboardGradient
         case .timer: return timerFocusGradient
         case .keepAwake: return keepAwakeGradient
-        case .stashShelf: return stashShelfGradient
-        case .scratchpad: return scratchpadGradient
         case .mediaPlayback: return mediaPlaybackGradient
         case .none: return [Color.secondary, Color.secondary.opacity(0.7)]
         }

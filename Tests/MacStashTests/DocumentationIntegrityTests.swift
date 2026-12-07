@@ -112,8 +112,6 @@ public enum DocumentationIntegrityTests {
         let requiredShortcuts = [
             "Option+S",
             "Option+Space",
-            "Control+Option+S",
-            "Control+Option+N",
             "Control+Option+D",
             "Command+,",
             "Command+W",

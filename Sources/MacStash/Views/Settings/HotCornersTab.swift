@@ -15,7 +15,6 @@ public struct HotCornersTab: View {
     public enum InteractiveMapTarget: Equatable {
         case corner(CornerPosition)
         case edgeSlider
-        case drawer
     }
 
     public init(appState: AppState) {

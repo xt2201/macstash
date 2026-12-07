@@ -104,7 +104,7 @@
           font-size="15" font-weight="400" fill="#AEAEB2">Zero-pixel Fitts's law hot corners, multi-monitor hardware</text>
     <text x="2" y="220"
           font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif"
-          font-size="15" font-weight="400" fill="#AEAEB2">brightness, cursor palette, Stash Shelf, and 16-widget Second Dock.</text>
+          font-size="15" font-weight="400" fill="#AEAEB2">brightness, cursor palette, edge sliders, and Second Dock.</text>
 
     <!-- Key Pills -->
     <g transform="translate(0, 262)">

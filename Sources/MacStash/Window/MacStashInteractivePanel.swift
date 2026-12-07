@@ -1,13 +1,12 @@
 import AppKit
 
 /// A specialized NSPanel subclass for MacStash floating interactive overlays
-/// (such as Stash Shelf, Quick Scratchpad, Edge Sliders, and Radial Palette).
+/// (such as Edge Sliders and Radial Palette).
 ///
-/// Provides configurable key window behavior (to allow TextEditor and keyboard input)
+/// Provides configurable key window behavior
 /// while remaining unobtrusive and non-activating for other applications when idle.
 public final class MacStashInteractivePanel: NSPanel {
     /// Controls whether this panel can become the key window.
-    /// Set to true when an interactive drawer (like Scratchpad text editor) is actively opened.
     public var allowsKeyWindow: Bool = false
 
     public override var canBecomeKey: Bool {

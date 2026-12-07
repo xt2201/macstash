@@ -20,9 +20,6 @@ public final class ScreenOverlayInstance {
     private var leftSliderHostingView: EdgeSliderHostingView?
     private let leftInteractionState = EdgeSliderInteractionState()
 
-    private var leftEdgePanel: MacStashInteractivePanel?
-    private var stashHostingView: StashShelfHostingView?
-
     // Backwards compatibility references
     public var rightEdgePanel: MacStashInteractivePanel? { rightSliderPanel }
     public var edgeHostingView: EdgeSliderHostingView? { rightSliderHostingView }
@@ -60,24 +57,6 @@ public final class ScreenOverlayInstance {
             panel.ignoresMouseEvents = !interactive
             if interactive {
                 panel.orderFrontRegardless()
-            }
-        }
-    }
-
-    public func setLeftEdgeInteractive(_ interactive: Bool, allowsKey: Bool = false) {
-        guard let panel = leftEdgePanel else { return }
-        panel.ignoresMouseEvents = !interactive
-        panel.allowsKeyWindow = allowsKey
-
-        if interactive {
-            panel.orderFrontRegardless()
-            if allowsKey {
-                panel.makeKey()
-            }
-        } else {
-            panel.allowsKeyWindow = false
-            if NSApplication.shared.keyWindow === panel {
-                panel.resignKey()
             }
         }
     }
@@ -162,45 +141,6 @@ public final class ScreenOverlayInstance {
         }
 
         createSliderPanelsIfNeeded()
-        createDrawerPanelIfNeeded()
-    }
-
-    private func createDrawerPanelIfNeeded() {
-        guard appState.hasDrawerFeatureActive else {
-            leftEdgePanel?.orderOut(nil)
-            return
-        }
-
-        let isRight = appState.settings.drawerEdgePosition == .right
-        if appState.settings.onlyOuterCorners {
-            let allFrames = NSScreen.screens.map { $0.frame }
-            if isRight {
-                guard CornerGeometry.isOuterRightEdge(screen: screen.frame, in: allFrames) else { return }
-            } else {
-                guard CornerGeometry.isOuterLeftEdge(screen: screen.frame, in: allFrames) else { return }
-            }
-        }
-
-        let panel = makeEdgePanel(contentRect: drawerRect(in: screen.frame))
-        let hostingView = StashShelfHostingView(rootView: LeftEdgeContainerView(appState: appState), appState: appState)
-        panel.contentView = hostingView
-        panel.orderFrontRegardless()
-
-        leftEdgePanel = panel
-        stashHostingView = hostingView
-    }
-
-    public func drawerRect(in frame: NSRect) -> NSRect {
-        let isRight = appState.settings.drawerEdgePosition == .right
-        let panelWidth: CGFloat = Defaults.LeftEdgeDrawer.panelWidthPoints
-        let panelHeight: CGFloat = Defaults.LeftEdgeDrawer.panelHeightPoints
-        let panelY = frame.minY + (frame.height - panelHeight) / 2.0
-        let panelX = isRight ? (frame.maxX - panelWidth) : frame.minX
-        return NSRect(x: panelX, y: panelY, width: panelWidth, height: panelHeight)
-    }
-
-    public func leftEdgeRect(in frame: NSRect) -> NSRect {
-        drawerRect(in: frame)
     }
 
     private func createSliderPanelsIfNeeded() {
@@ -327,31 +267,6 @@ public final class ScreenOverlayInstance {
             rightSliderPanel?.orderOut(nil)
             leftSliderPanel?.orderOut(nil)
         }
-
-        if appState.hasDrawerFeatureActive {
-            if let leftPanel = leftEdgePanel {
-                let isRight = appState.settings.drawerEdgePosition == .right
-                let shouldShow: Bool
-                if appState.settings.onlyOuterCorners {
-                    let allFrames = NSScreen.screens.map { $0.frame }
-                    shouldShow = isRight
-                        ? CornerGeometry.isOuterRightEdge(screen: screen.frame, in: allFrames)
-                        : CornerGeometry.isOuterLeftEdge(screen: screen.frame, in: allFrames)
-                } else {
-                    shouldShow = true
-                }
-                if shouldShow {
-                    leftPanel.setFrame(drawerRect(in: frame), display: true)
-                    leftPanel.orderFrontRegardless()
-                } else {
-                    leftPanel.orderOut(nil)
-                }
-            } else {
-                createDrawerPanelIfNeeded()
-            }
-        } else {
-            leftEdgePanel?.orderOut(nil)
-        }
     }
 
     public func destroyPanels() {
@@ -371,11 +286,6 @@ public final class ScreenOverlayInstance {
         leftSliderPanel?.close()
         leftSliderPanel = nil
         leftSliderHostingView = nil
-
-        leftEdgePanel?.orderOut(nil)
-        leftEdgePanel?.close()
-        leftEdgePanel = nil
-        stashHostingView = nil
     }
 
     private func makeEdgePanel(contentRect: NSRect) -> MacStashInteractivePanel {

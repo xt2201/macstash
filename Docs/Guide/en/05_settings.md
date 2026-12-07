@@ -4,16 +4,16 @@ MacStash provides an 8-category split-sidebar Settings window (`Command+,`) desi
 
 ## 1. General
 - **Master Controls**: Master toggle, Menu Bar icon visibility (`Show Icon in Menu Bar`), Launch at Login (`SMAppService`), and Default Keep Awake Duration (15m, 30m, 1h, 2h, Indefinitely).
-- **Active Modules Overview**: 6 interactive module cards displaying live ON/OFF toggles and navigation shortcuts for Corner Dials, Edge Slider, Second Dock, Stash Shelf, Quick Scratchpad, and Cursor Palette.
+- **Active Modules Overview**: Interactive module cards displaying live ON/OFF toggles and navigation shortcuts for Corner Dials, Edge Slider, Second Dock, and Cursor Palette.
 - **Language & Locale**: Dynamic switcher across System Default, Tiếng Việt, and English.
 - **System Permissions**: Live verification and request links for Accessibility, Input Monitoring, and Notifications.
 - **Factory Reset**: Restore all preferences and per-app profiles back to factory defaults.
 
 ## 2. Hot Corners
-- **Interactive Screen Map & Profiles**: Live visual monitor preview allowing click-to-focus on any corner, edge slider, or drawer, paired with per-application profile management via Running Apps or `/Applications` picker.
-- **Corner Assignment**: Enable/disable individual corners and assign Volume, Brightness, Keyboard Backlight, Pomodoro Timer, Keep Awake, Stash Shelf, Scratchpad, or Disabled.
-- **Edge Sliders & Media Controls**: Enable or disable the vertical edge slider, select **Left Edge** or **Right Edge**, choose its controlled action, and toggle Now Playing album artwork, vertical controls, and dancing waveform visualizer.
-- **Drawer Utilities & Cursor Palette**: Configure Stash Shelf, Quick Scratchpad, Drawer Attached Edge (`Left Edge` / `Right Edge`), and Cursor Radial Palette.
+- **Interactive Screen Map & Profiles**: Live visual monitor preview allowing click-to-focus on any corner or edge slider, paired with per-application profile management via Running Apps or `/Applications` picker.
+- **Corner Assignment**: Enable/disable individual corners and assign Volume, Brightness, Keyboard Backlight, Pomodoro Timer, Keep Awake, Media Player, or Disabled.
+- **Edge Sliders & Media Controls**: Enable or disable the vertical edge slider, select **Left Edge**, **Right Edge**, or **Both**, choose its controlled action, and toggle Now Playing album artwork, vertical controls, and dancing waveform visualizer.
+- **Cursor Palette**: Toggle the Cursor Radial Palette (`Option+Space`).
 - **Trigger Precision, Gestures, Suppression & Excluded Apps**: Tune Hit-Zone Sensitivity, Dwell Delay, Auto-Dismiss Delay, Two-Finger Scroll adjustment, Mouse-Pressed / Fullscreen / Outer-Corners suppression, Display Target (`Built-in`, `External`, `All`), and Excluded Applications picker.
 
 ## 3. Second Dock
@@ -34,7 +34,7 @@ MacStash provides an 8-category split-sidebar Settings window (`Command+,`) desi
 - **Intervals & Alerts**: Configure Focus, Short Break, Long Break durations, Rounds Before Long Break, auto-start break, and chime alerts.
 
 ## 7. Shortcuts
-- **Keycap Shortcut Recorders**: Interactive click-to-record controls for Toggle Corner Dials, Cursor Radial Palette, Stash Drop Shelf, and Quick Scratchpad with Reset Defaults.
+- **Keycap Shortcut Recorders**: Interactive click-to-record controls for Toggle Corner Dials and Cursor Radial Palette with Reset Defaults.
 - **Conflict Analysis**: Live audit detecting macOS reserved system shortcuts (`Command+Space`, `Command+Tab`, `Control+Option+D`) and internal duplicate assignments.
 - **Reference Sheet**: Quick lookup for Second Dock (`Control+Option+D`, `Command+1..8`) and built-in window shortcuts.
 

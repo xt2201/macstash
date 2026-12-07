@@ -251,7 +251,7 @@ public struct UserGuideView: View {
                 content: isVi ? """
                 # Bắt đầu nhanh với MacStash
 
-                MacStash bổ sung **Vòng xoay góc màn hình (Corner Dials)**, **Thanh trượt cạnh màn hình**, **Bảng chọn tại con trỏ (Cursor Palette)**, **Kệ thả tệp (Stash Shelf)**, **Ghi chú nhanh (Scratchpad)** và **Thanh Dock thứ hai (Second Dock)** ngay trên màn hình macOS.
+                MacStash bổ sung **Vòng xoay góc màn hình (Corner Dials)**, **Thanh trượt cạnh màn hình**, **Bảng chọn tại con trỏ (Cursor Palette)** và **Thanh Dock thứ hai (Second Dock)** ngay trên màn hình macOS.
 
                 ## 3 bước sử dụng nhanh
                 1. **Cấp quyền Trợ năng (Accessibility)** để MacStash theo dõi con trỏ chuột tại góc và mép màn hình.
@@ -260,7 +260,7 @@ public struct UserGuideView: View {
                 """ : """
                 # Getting Started with MacStash
 
-                MacStash brings **Hot Corner Dials**, **Edge Sliders**, a **Cursor Radial Palette**, a **Stash Drop Shelf**, **Quick Scratchpad**, and a widget-powered **Second Dock** to macOS.
+                MacStash brings **Hot Corner Dials**, **Edge Sliders**, a **Cursor Radial Palette**, and a widget-powered **Second Dock** to macOS.
 
                 ## Quick Start
                 1. **Grant Accessibility Permission** so MacStash can detect outer corners and vertical edges cleanly.
@@ -291,7 +291,7 @@ public struct UserGuideView: View {
                 Open Settings anytime from the Menu Bar or press `Command+,`:
 
                 - **General**: Master switch, 6-module status matrix, default Keep Awake duration, language, system permissions, and factory reset.
-                - **Hot Corners**: Interactive screen overview map, per-corner assignments, per-app profiles, configurable Left/Right edge slider and drawers, and excluded apps.
+                - **Hot Corners**: Interactive screen overview map, per-corner assignments, per-app profiles, configurable Left/Right edge sliders, and excluded apps.
                 - **Second Dock**: Multi-profile dock management, 16 live widgets from the Widget Gallery, fixed or floating placement.
                 - **Appearance**: Live Interactive Liquid Glass Studio with light/dark backdrop testing, radius, translucency, motion, and haptics.
                 - **Displays**: DDC/CI hardware vs software dimming, quick brightness presets, and safe hardware min/max clamps.
@@ -311,8 +311,6 @@ public struct UserGuideView: View {
                 | --- | --- |
                 | `Option+S` | Bật / Tắt toàn bộ vòng xoay góc |
                 | `Option+Space` | Mở Vòng xoay tại con trỏ chuột (Cursor Palette) |
-                | `Control+Option+S` | Mở / Đóng Kệ thả tệp (Stash Shelf) |
-                | `Control+Option+N` | Mở / Đóng Ghi chú nhanh (Scratchpad) |
                 | `Control+Option+D` | Ẩn / Hiện Thanh Dock thứ hai |
                 | `Command+1..8` | Chuyển nhanh hồ sơ Thanh Dock thứ hai |
                 | `Command+,` | Mở cửa sổ Cài đặt |
@@ -327,8 +325,6 @@ public struct UserGuideView: View {
                 | --- | --- |
                 | `Option+S` | Toggle Corner Dials on/off |
                 | `Option+Space` | Summon Cursor Radial Palette |
-                | `Control+Option+S` | Toggle Stash Drop Shelf |
-                | `Control+Option+N` | Toggle Quick Scratchpad |
                 | `Control+Option+D` | Toggle Second Dock |
                 | `Command+1..8` | Switch Second Dock profile |
                 | `Command+,` | Open Settings Window |

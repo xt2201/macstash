@@ -5,23 +5,15 @@ import MacStashCore
 public enum StashFeatureTests {
     public static func run() {
         testPowerAssertionService()
-        testStashItemModel()
-        testStashShelfStorage()
-        testScratchpadStorage()
-        testScratchpadCounters()
         testOuterLeftEdgeGeometry()
         testNewControlActions()
         testTrackpadDirectionalVectors()
         testEdgeHitZonePolicy()
         testMultiDisplayRightEdgeDwellIsolation()
-        testStashShelfHitZoneSymmetry()
-        testStashDragShakeDetection()
         testDialTickSymmetry()
         testDialHubGeometrySymmetry()
         testCornerDialAlignmentGeometry()
-        testLeftEdgeDrawerAutoCloseBounds()
-        testLeftEdgeExtremeDwellSymmetry()
-        testRightEdgeExtremeDwellSymmetry()
+        testEdgeExtremeDwellSymmetry()
         testShortcutValidatorAudit()
         testAudioScrubbingCalculations()
         testKeepAwakeSnapPresets()
@@ -121,14 +113,6 @@ public enum StashFeatureTests {
         TestAssertion.assertFalse(scrollbarAtEdge, "Scrollbar click on external display must not trigger edge dwell")
     }
 
-    private static func testScratchpadCounters() {
-        let sample = "Hello World! This is MacStash.\nSecond line with 6 words."
-        let words = sample.components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.count
-        let chars = sample.count
-        TestAssertion.assertEqual(words, 10, "Word count should be 10")
-        TestAssertion.assertEqual(chars, 56, "Char count should be 56")
-    }
-
     private static func testPowerAssertionService() {
         let service = PowerAssertionService()
         TestAssertion.assertFalse(service.isActive, "Service should start inactive")
@@ -155,54 +139,6 @@ public enum StashFeatureTests {
         service.deactivate()
     }
 
-    private static func testStashItemModel() {
-        let id = UUID()
-        let item = StashItem(
-            id: id,
-            title: "sample.png",
-            detailText: "/Users/test",
-            itemType: .image,
-            sourceURL: URL(fileURLWithPath: "/tmp/sample.png"),
-            fileSizeBytes: 2048
-        )
-
-        TestAssertion.assertEqual(item.id, id, "ID matches")
-        TestAssertion.assertEqual(item.title, "sample.png", "Title matches")
-        TestAssertion.assertEqual(item.itemType, StashItemType.image, "Item type is image")
-        TestAssertion.assertFalse(item.formattedSize.isEmpty, "Formatted size should not be empty")
-
-        // JSON Encoding / Decoding roundtrip
-        if let data = try? JSONEncoder().encode(item),
-           let decoded = try? JSONDecoder().decode(StashItem.self, from: data) {
-            TestAssertion.assertEqual(decoded.id, id, "Decoded ID matches")
-            TestAssertion.assertEqual(decoded.title, "sample.png", "Decoded title matches")
-            TestAssertion.assertEqual(decoded.fileSizeBytes, Int64(2048), "Decoded size matches")
-        } else {
-            TestAssertion.assertTrue(false, "StashItem JSON roundtrip failed")
-        }
-    }
-
-    private static func testScratchpadStorage() {
-        let suiteName = "com.macstash.scratchpad.test.\(UUID().uuidString)"
-        guard let defaults = UserDefaults(suiteName: suiteName) else {
-            TestAssertion.assertTrue(false, "UserDefaults suite creation failed")
-            return
-        }
-        defer { defaults.removePersistentDomain(forName: suiteName) }
-
-        let storage = ScratchpadStorage(userDefaults: defaults)
-        let initial = storage.load()
-        TestAssertion.assertEqual(initial.text, "", "Initial scratchpad should be empty")
-
-        storage.save(ScratchpadData(text: "Quick OTP: 123456", lastModified: Date()))
-        let reloaded = storage.load()
-        TestAssertion.assertEqual(reloaded.text, "Quick OTP: 123456", "Saved text reloaded correctly")
-
-        storage.clear()
-        let cleared = storage.load()
-        TestAssertion.assertEqual(cleared.text, "", "Cleared text should be empty")
-    }
-
     private static func testOuterLeftEdgeGeometry() {
         let screen1 = CGRect(x: 0, y: 0, width: 1920, height: 1080)
         let screen2 = CGRect(x: 1920, y: 0, width: 1920, height: 1080)
@@ -221,78 +157,15 @@ public enum StashFeatureTests {
     private static func testNewControlActions() {
         let actions = ControlAction.allCases
         TestAssertion.assertTrue(actions.contains(.keepAwake), "allCases contains keepAwake")
-        TestAssertion.assertTrue(actions.contains(.stashShelf), "allCases contains stashShelf")
-        TestAssertion.assertTrue(actions.contains(.scratchpad), "allCases contains scratchpad")
+        TestAssertion.assertTrue(actions.contains(.mediaPlayback), "allCases contains mediaPlayback")
 
-        for action in [ControlAction.keepAwake, .stashShelf, .scratchpad] {
+        for action in [ControlAction.keepAwake, .mediaPlayback] {
             TestAssertion.assertFalse(action.displayName.isEmpty, "\(action) has non-empty displayName")
             TestAssertion.assertFalse(action.shortTitle.isEmpty, "\(action) has non-empty shortTitle")
             TestAssertion.assertFalse(action.systemImageName.isEmpty, "\(action) has non-empty systemImageName")
             TestAssertion.assertFalse(action.localizedDisplayName(using: "en").isEmpty, "\(action) has English name")
             TestAssertion.assertFalse(action.localizedDisplayName(using: "vi").isEmpty, "\(action) has Vietnamese name")
         }
-    }
-
-    private static func testStashShelfHitZoneSymmetry() {
-        // Peek Handle dimensions must be symmetric between ScreenManager and StashShelfHostingView
-        let peekWidth: CGFloat = 44.0
-        let handleHeight: CGFloat = 84.0
-
-        let screenFrame = CGRect(x: 0, y: 0, width: 1728, height: 1117)
-        let panelHeight: CGFloat = 500.0
-        let panelY = screenFrame.minY + (screenFrame.height - panelHeight) / 2.0
-        let leftPanelRect = CGRect(x: screenFrame.minX, y: panelY, width: 380.0, height: panelHeight)
-
-        let handleY = leftPanelRect.midY - (handleHeight / 2.0)
-        let peekRect = CGRect(x: screenFrame.minX, y: handleY, width: peekWidth, height: handleHeight)
-
-        // Mouse within the 44x84 handle region must be recognized as hovering
-        let hoverPoint = CGPoint(x: 20.0, y: leftPanelRect.midY)
-        TestAssertion.assertTrue(peekRect.contains(hoverPoint), "Cursor at x=20 must be recognized within peek handle")
-
-        // Mouse just outside must not trigger
-        let outsidePoint = CGPoint(x: 50.0, y: leftPanelRect.midY)
-        TestAssertion.assertFalse(peekRect.contains(outsidePoint), "Cursor at x=50 is outside peek handle")
-
-        // Active Drawer Widths
-        let shelfActiveWidth: CGFloat = 335.0
-        let scratchpadActiveWidth: CGFloat = 370.0
-        TestAssertion.assertTrue(leftPanelRect.width >= scratchpadActiveWidth, "Panel width (380) must fully encompass scratchpad (370)")
-        TestAssertion.assertTrue(leftPanelRect.width >= shelfActiveWidth, "Panel width (380) must fully encompass stash shelf (335)")
-    }
-
-    private static func testStashDragShakeDetection() {
-        // Horizontal shake: 3 reversals of > 12 points
-        let historyX: [CGFloat] = [100, 120, 135, 115, 95, 120, 140, 110]
-        var reversalsX = 0
-        var lastDirX: CGFloat = 0
-        for i in 1..<historyX.count {
-            let dx = historyX[i] - historyX[i - 1]
-            if abs(dx) > 12 {
-                let dir: CGFloat = dx > 0 ? 1 : -1
-                if lastDirX != 0 && dir != lastDirX {
-                    reversalsX += 1
-                }
-                lastDirX = dir
-            }
-        }
-        TestAssertion.assertTrue(reversalsX >= 3, "Horizontal wiggle with 3 reversals must trigger shake gesture")
-
-        // Vertical shake: 3 reversals of > 12 points
-        let historyY: [CGFloat] = [200, 220, 235, 210, 190, 215, 235, 210]
-        var reversalsY = 0
-        var lastDirY: CGFloat = 0
-        for i in 1..<historyY.count {
-            let dy = historyY[i] - historyY[i - 1]
-            if abs(dy) > 12 {
-                let dir: CGFloat = dy > 0 ? 1 : -1
-                if lastDirY != 0 && dir != lastDirY {
-                    reversalsY += 1
-                }
-                lastDirY = dir
-            }
-        }
-        TestAssertion.assertTrue(reversalsY >= 3, "Vertical wiggle with 3 reversals must trigger shake gesture")
     }
 
     private static func testDialTickSymmetry() {
@@ -343,35 +216,6 @@ public enum StashFeatureTests {
         TestAssertion.assertEqual(edgeGap, 19.0, "Clearance to both adjacent screen edges must be exactly 19pt (symmetric)")
     }
 
-    private static func testStashShelfStorage() {
-        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("StashStorageTests_\(UUID().uuidString)")
-        let testFileURL = tempDir.appendingPathComponent("test_stash.json")
-        let storage = StashShelfStorage(fileURL: testFileURL)
-
-        // Initial load should be empty
-        let initial = storage.load()
-        TestAssertion.assertTrue(initial.isEmpty, "Initial load from non-existent file should be empty")
-
-        // Save items
-        let item1 = StashItem(title: "Doc1.pdf", detailText: "/path", itemType: .file, fileSizeBytes: 1024)
-        let item2 = StashItem(title: "https://apple.com", detailText: "Link", itemType: .url)
-        storage.save([item1, item2])
-
-        // Load items back
-        let loaded = storage.load()
-        TestAssertion.assertEqual(loaded.count, 2, "Loaded items count should be 2")
-        TestAssertion.assertEqual(loaded[0].title, "Doc1.pdf", "First item title matches")
-        TestAssertion.assertEqual(loaded[1].title, "https://apple.com", "Second item title matches")
-
-        // Clear
-        storage.clear()
-        let cleared = storage.load()
-        TestAssertion.assertTrue(cleared.isEmpty, "Storage should be empty after clear")
-
-        // Cleanup
-        try? FileManager.default.removeItem(at: tempDir)
-    }
-
     private static func testCornerDialAlignmentGeometry() {
         let screen = CGRect(x: 0, y: 0, width: 1920, height: 1080)
         let dialRadius: CGFloat = Defaults.HotCorner.defaultDialRadiusPoints
@@ -399,58 +243,22 @@ public enum StashFeatureTests {
         TestAssertion.assertEqual(brPanel.minY, screen.minY, "Bottom-right panel minY aligns with screen minY")
     }
 
-    private static func testLeftEdgeDrawerAutoCloseBounds() {
+    private static func testEdgeExtremeDwellSymmetry() {
         let frame = CGRect(x: 0, y: 0, width: 1512, height: 982)
-        let leftEdgeHeight: CGFloat = Defaults.LeftEdgeDrawer.panelHeightPoints
-        let leftEdgeY = (frame.height - leftEdgeHeight) / 2.0
-
-        let shelfWidth: CGFloat = Defaults.LeftEdgeDrawer.shelfTotalWidthPoints + 25.0 // with 25pt margin (377.0)
-        let shelfHeight: CGFloat = Defaults.LeftEdgeDrawer.shelfTotalHeightPoints + 25.0
-        let shelfY = leftEdgeY + (leftEdgeHeight - shelfHeight) / 2.0
-        let shelfDrawerRect = CGRect(x: frame.minX, y: shelfY, width: shelfWidth, height: shelfHeight)
-
-        // Mouse inside shelf drawer must NOT trigger auto-close
-        let insidePt = CGPoint(x: 100, y: leftEdgeY + 100)
-        TestAssertion.assertTrue(shelfDrawerRect.contains(insidePt), "Cursor inside drawer area must stay open")
-
-        // Mouse moved into workspace (> 377pt) must trigger auto-close timer
-        let outsidePt = CGPoint(x: 420, y: leftEdgeY + 100)
-        TestAssertion.assertFalse(shelfDrawerRect.contains(outsidePt), "Cursor moved to main workspace must trigger auto-close")
-    }
-
-    private static func testLeftEdgeExtremeDwellSymmetry() {
-        let frame = CGRect(x: 0, y: 0, width: 1512, height: 982)
-        let leftEdgeHeight: CGFloat = Defaults.LeftEdgeDrawer.panelHeightPoints
-        let leftEdgeY = frame.minY + (frame.height - leftEdgeHeight) / 2.0
-        let leftRect = CGRect(x: frame.minX, y: leftEdgeY, width: Defaults.LeftEdgeDrawer.panelWidthPoints, height: leftEdgeHeight)
-
-        // Extreme left edge threshold is <= 2.5pt from physical frame.minX
-        let atEdgePt = CGPoint(x: frame.minX + 1.0, y: leftRect.midY)
-        let isAtEdgeX = atEdgePt.x <= (frame.minX + 2.5) && atEdgePt.x >= (frame.minX - 1.0)
-        let isWithinEdgeY = atEdgePt.y >= leftRect.minY && atEdgePt.y <= leftRect.maxY
-        TestAssertion.assertTrue(isAtEdgeX && isWithinEdgeY, "Point directly on left physical edge must qualify for dwell summon")
-
-        // Point inside standard window (> 3.0pt) must NOT trigger dwell summon
-        let insideWindowPt = CGPoint(x: frame.minX + 10.0, y: leftRect.midY)
-        let notAtEdge = insideWindowPt.x <= (frame.minX + 2.5) && insideWindowPt.x >= (frame.minX - 1.0)
-        TestAssertion.assertFalse(notAtEdge, "Point away from extreme left edge must not trigger dwell summon")
-    }
-
-    private static func testRightEdgeExtremeDwellSymmetry() {
-        let frame = CGRect(x: 0, y: 0, width: 1512, height: 982)
-        let panelHeight: CGFloat = Defaults.LeftEdgeDrawer.panelHeightPoints
+        let panelHeight: CGFloat = Defaults.EdgeSliders.panelHeightPoints
         let panelY = frame.minY + (frame.height - panelHeight) / 2.0
-        let panelWidth = Defaults.LeftEdgeDrawer.panelWidthPoints
+        let panelWidth = Defaults.EdgeSliders.panelWidthPoints
+        let leftRect = CGRect(x: frame.minX, y: panelY, width: panelWidth, height: panelHeight)
         let rightRect = CGRect(x: frame.maxX - panelWidth, y: panelY, width: panelWidth, height: panelHeight)
 
-        let atEdgePt = CGPoint(x: frame.maxX - 1.0, y: rightRect.midY)
-        let isAtEdgeX = atEdgePt.x >= (frame.maxX - 2.5) && atEdgePt.x <= (frame.maxX + 1.0)
-        let isWithinEdgeY = atEdgePt.y >= rightRect.minY && atEdgePt.y <= rightRect.maxY
-        TestAssertion.assertTrue(isAtEdgeX && isWithinEdgeY, "Point directly on right physical edge must qualify for dwell summon")
+        let atLeftEdgePt = CGPoint(x: frame.minX + 1.0, y: leftRect.midY)
+        TestAssertion.assertTrue(atLeftEdgePt.x <= (frame.minX + 2.5) && atLeftEdgePt.x >= (frame.minX - 1.0), "Point on left physical edge qualifies")
 
-        let insideWindowPt = CGPoint(x: frame.maxX - 10.0, y: rightRect.midY)
-        let notAtEdge = insideWindowPt.x >= (frame.maxX - 2.5) && insideWindowPt.x <= (frame.maxX + 1.0)
-        TestAssertion.assertFalse(notAtEdge, "Point away from extreme right edge must not trigger dwell summon")
+        let atRightEdgePt = CGPoint(x: frame.maxX - 1.0, y: rightRect.midY)
+        TestAssertion.assertTrue(atRightEdgePt.x >= (frame.maxX - 2.5) && atRightEdgePt.x <= (frame.maxX + 1.0), "Point on right physical edge qualifies")
+
+        let insideRightPt = CGPoint(x: frame.maxX - 10.0, y: rightRect.midY)
+        TestAssertion.assertFalse(insideRightPt.x >= (frame.maxX - 2.5) && insideRightPt.x <= (frame.maxX + 1.0), "Point away from right edge does not trigger")
     }
 
     private static func testShortcutValidatorAudit() {
@@ -460,9 +268,7 @@ public enum StashFeatureTests {
         let clean = ShortcutValidator.auditConflicts(
             shortcuts: [
                 ("Toggle Dials", "Option+S"),
-                ("Palette", "Option+Space"),
-                ("Stash Shelf", "Control+Option+S"),
-                ("Scratchpad", "Control+Option+N")
+                ("Palette", "Option+Space")
             ],
             language: "en"
         )
@@ -472,8 +278,8 @@ public enum StashFeatureTests {
             shortcuts: [
                 ("Toggle Dials", "Command+Space"),
                 ("Palette", "Control+Option+D"),
-                ("Stash Shelf", "Option+S"),
-                ("Scratchpad", "Option+S")
+                ("Action A", "Option+S"),
+                ("Action B", "Option+S")
             ],
             language: "vi"
         )
@@ -726,19 +532,6 @@ public enum StashFeatureTests {
                 CornerGeometry.isPointInActiveEdgeSlider(upperVolumePoint, screenFrame: screen, sliderPanelRect: panel, edge: edge, isMediaExpanded: true, hasMedia: true, isVolumeColumnActive: true),
                 "Popped-up volume column stays interactive when active on \(edge)"
             )
-        }
-
-        // Verify shared-edge Drawer and Edge Slider panels do not vertically overlap on 14" & 1080p screens
-        for screenH in [CGFloat(982), CGFloat(1080), CGFloat(1440)] {
-            let frame = CGRect(x: 0, y: 0, width: 1512, height: screenH)
-            let drawerH = Defaults.LeftEdgeDrawer.panelHeightPoints
-            let drawerY = max(frame.minY + Defaults.EdgeSliders.drawerClearancePoints, frame.midY - drawerH - 4)
-            let drawerMaxY = drawerY + drawerH
-
-            let sliderH = Defaults.EdgeSliders.panelHeightPoints
-            let maxAllowedSliderY = frame.maxY - sliderH - Defaults.EdgeSliders.drawerClearancePoints
-            let sliderY = min(maxAllowedSliderY, max(drawerMaxY + 4, frame.midY + 4))
-            TestAssertion.assertTrue(sliderY >= drawerMaxY, "Shared-edge Slider (\(sliderY)) must clear Drawer top (\(drawerMaxY)) at screen height \(screenH)")
         }
     }
 

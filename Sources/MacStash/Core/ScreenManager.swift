@@ -35,13 +35,6 @@ public final class ScreenManager: ObservableObject {
     private var leftSliderDwellWorkItem: DispatchWorkItem?
     private var leftSliderHideWorkItem: DispatchWorkItem?
 
-    // Left Edge Drawer Dwell and Hide State
-    private var pendingLeftEdgeDisplayID: CGDirectDisplayID?
-    private var leftEdgeDwellWorkItem: DispatchWorkItem?
-    private var leftEdgeHideWorkItem: DispatchWorkItem?
-
-    // Drag-and-Drop Gesture Tracking (Shake to summon)
-    private var dragHistory: [(point: NSPoint, time: Date)] = []
     private var lastMouseEvalTime: TimeInterval = 0
 
     private init() {}
@@ -57,33 +50,6 @@ public final class ScreenManager: ObservableObject {
     }
 
     private func observeStateChanges() {
-        Publishers.CombineLatest(appState.stashShelf.$isShelfOpen, appState.scratchpad.$isScratchpadOpen)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] shelfOpen, padOpen in
-                guard let self = self else { return }
-                if !shelfOpen && !padOpen {
-                    self.cancelPendingLeftEdgeHide()
-                }
-                let isOpen = shelfOpen || padOpen || self.appState.stashShelf.isDropTargetActive
-                let allowKey = shelfOpen || padOpen
-                for instance in self.instances.values {
-                    instance.setLeftEdgeInteractive(isOpen, allowsKey: allowKey)
-                }
-            }
-            .store(in: &cancellables)
-
-        appState.stashShelf.$isDropTargetActive
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] dropActive in
-                guard let self = self else { return }
-                if dropActive {
-                    for instance in self.instances.values {
-                        instance.setLeftEdgeInteractive(true, allowsKey: false)
-                    }
-                }
-            }
-            .store(in: &cancellables)
-
         appState.$isRightSliderActive
             .receive(on: DispatchQueue.main)
             .sink { [weak self] sliderActive in
@@ -279,11 +245,6 @@ public final class ScreenManager: ObservableObject {
         lastMouseEvalTime = now
 
         let isDragging = (NSEvent.pressedMouseButtons != 0 && !isClick)
-        if isDragging {
-            detectDragShake(mouseLoc: mouseLoc)
-        } else {
-            dragHistory.removeAll()
-        }
 
         updateEdgePanelsInteractivity(mouseLoc: mouseLoc, isDragging: isDragging)
 
@@ -350,40 +311,6 @@ public final class ScreenManager: ObservableObject {
                     dismissEdgeSlider(edge: edge)
                 }
             }
-
-            if appState.stashShelf.isShelfOpen || appState.scratchpad.isScratchpadOpen {
-                var clickedInsideDrawer = false
-                let drawerEdge = appState.settings.drawerEdgePosition
-                for instance in instances.values {
-                    let frame = instance.screen.frame
-                    let drawerPanelRect = instance.drawerRect(in: frame)
-                    let activeWidth: CGFloat = appState.scratchpad.isScratchpadOpen
-                        ? Defaults.LeftEdgeDrawer.scratchpadTotalWidthPoints
-                        : Defaults.LeftEdgeDrawer.shelfTotalWidthPoints
-                    let activeHeight: CGFloat = appState.scratchpad.isScratchpadOpen
-                        ? Defaults.LeftEdgeDrawer.scratchpadTotalHeightPoints
-                        : Defaults.LeftEdgeDrawer.shelfTotalHeightPoints
-                    let drawerRect = CornerGeometry.edgeDrawerHitRect(
-                        screenFrame: frame,
-                        drawerPanelRect: drawerPanelRect,
-                        edge: drawerEdge,
-                        drawerWidth: activeWidth,
-                        drawerHeight: activeHeight
-                    )
-                    if CornerGeometry.rectContains(drawerRect, mouseLoc) {
-                        clickedInsideDrawer = true
-                        break
-                    }
-                }
-                if !clickedInsideDrawer {
-                    if !appState.stashShelf.isPinned {
-                        appState.stashShelf.closeShelf()
-                    }
-                    if !appState.scratchpad.isPinned {
-                        appState.scratchpad.isScratchpadOpen = false
-                    }
-                }
-            }
         }
 
         // 5. Check Hot Corner Dwell (when no dial is active)
@@ -431,46 +358,6 @@ public final class ScreenManager: ObservableObject {
 
     // MARK: - Edge Panels Interactivity & Gestures
 
-    private func detectDragShake(mouseLoc: NSPoint) {
-        guard appState.isEnabled && appState.settings.isStashShelfEnabled else { return }
-        guard !appState.stashShelf.isShelfOpen else { return }
-
-        let now = Date()
-        dragHistory.append((point: mouseLoc, time: now))
-        dragHistory.removeAll { now.timeIntervalSince($0.time) > 0.75 }
-
-        guard dragHistory.count >= 6 else { return }
-
-        var reversals = 0
-        var lastDirectionX: CGFloat = 0
-        var lastDirectionY: CGFloat = 0
-
-        for i in 1..<dragHistory.count {
-            let dx = dragHistory[i].point.x - dragHistory[i-1].point.x
-            let dy = dragHistory[i].point.y - dragHistory[i-1].point.y
-
-            if abs(dx) > 12 {
-                let dirX: CGFloat = dx > 0 ? 1 : -1
-                if lastDirectionX != 0 && dirX != lastDirectionX {
-                    reversals += 1
-                }
-                lastDirectionX = dirX
-            } else if abs(dy) > 12 {
-                let dirY: CGFloat = dy > 0 ? 1 : -1
-                if lastDirectionY != 0 && dirY != lastDirectionY {
-                    reversals += 1
-                }
-                lastDirectionY = dirY
-            }
-        }
-
-        if reversals >= 3 {
-            appState.stashShelf.openShelf(transient: true)
-            AppLogger.lifecycle.info("Shake-to-summon gesture activated Stash Shelf")
-            dragHistory.removeAll()
-        }
-    }
-
     public func shouldEnableCorners(on screen: NSScreen, displayID: CGDirectDisplayID) -> Bool {
         let isBuiltIn = CGDisplayIsBuiltin(displayID) != 0
         switch appState.settings.cornerDisplayTarget {
@@ -493,116 +380,8 @@ public final class ScreenManager: ObservableObject {
 
     private func updateEdgePanelsInteractivity(mouseLoc: NSPoint, isDragging: Bool) {
         guard appState.isEnabled else { return }
-        let shelf = appState.stashShelf
-        let scratchpad = appState.scratchpad
 
-        // Handle auto-close for Left Drawer (Shelf or Scratchpad) when mouse exits the drawer zone (unless pinned)
-        let isDrawerOpen = (shelf.isShelfOpen || scratchpad.isScratchpadOpen)
-        let isAnyPinned = (shelf.isShelfOpen && shelf.isPinned) || (scratchpad.isScratchpadOpen && scratchpad.isPinned)
-        if isDrawerOpen && !isAnyPinned && !shelf.isDropTargetActive && !isDragging {
-            if isMouseInsideLeftDrawer(mouseLoc) {
-                cancelPendingLeftEdgeHide()
-            } else {
-                scheduleLeftEdgeHideTimer()
-            }
-        } else {
-            cancelPendingLeftEdgeHide()
-        }
-
-        // 1. Drawer Interactivity & Extreme Edge Dwell (Shelf & Scratchpad)
-        if appState.hasDrawerFeatureActive {
-            let allFrames = NSScreen.screens.map { $0.frame }
-            let isOpen = shelf.isShelfOpen || shelf.isDropTargetActive || scratchpad.isScratchpadOpen
-            let isDrawerRight = appState.settings.drawerEdgePosition == .right
-
-            if isOpen {
-                for instance in instances.values {
-                    instance.setLeftEdgeInteractive(true, allowsKey: (shelf.isShelfOpen || scratchpad.isScratchpadOpen))
-                }
-            } else if isDragging {
-                cancelPendingLeftEdgeDwell()
-                for instance in instances.values {
-                    let frame = instance.screen.frame
-                    let dRect = instance.drawerRect(in: frame)
-                    let isDragInRangeX = isDrawerRight
-                        ? (mouseLoc.x >= frame.maxX - 60 && mouseLoc.x <= frame.maxX)
-                        : (mouseLoc.x >= frame.minX && mouseLoc.x <= frame.minX + 60)
-                    if isDragInRangeX && mouseLoc.y >= dRect.minY && mouseLoc.y <= dRect.maxY {
-                        instance.setLeftEdgeInteractive(true, allowsKey: false)
-                        if !shelf.isShelfOpen {
-                            shelf.openShelf(transient: true)
-                        }
-                    } else {
-                        instance.setLeftEdgeInteractive(false, allowsKey: false)
-                    }
-                }
-            } else {
-                // Extreme edge (<= 2.5pt) requirement with intentional dwell delay across candidate displays
-                let isSliderActiveOnDrawerEdge = appState.isEdgeSlidersEnabled && (
-                    isDrawerRight
-                        ? (appState.settings.edgeSliderPlacement == .both || appState.settings.edgeSliderPlacement == .right) && appState.activeProfile.rightEdgeAction != .none
-                        : (appState.settings.edgeSliderPlacement == .both || appState.settings.edgeSliderPlacement == .left) && appState.activeProfile.leftEdgeAction != .none
-                )
-
-                if isSliderActiveOnDrawerEdge {
-                    // When an Edge Slider is configured on this edge, normal cursor dwell is owned by the Edge Slider.
-                    // Drawer remains fully accessible via file-drag, keyboard shortcuts, menu bar, and hot corners.
-                    cancelPendingLeftEdgeDwell()
-                    for instance in instances.values {
-                        instance.setLeftEdgeInteractive(false, allowsKey: false)
-                    }
-                } else {
-                    var candidateInstance: ScreenOverlayInstance?
-                    var candidateFrame: NSRect = .zero
-                    var candidateDrawerRect: NSRect = .zero
-
-                    for instance in instances.values {
-                        let frame = instance.screen.frame
-                        let isOuterEdge: Bool
-                        if appState.settings.onlyOuterCorners {
-                            isOuterEdge = isDrawerRight
-                                ? CornerGeometry.isOuterRightEdge(screen: frame, in: allFrames)
-                                : CornerGeometry.isOuterLeftEdge(screen: frame, in: allFrames)
-                        } else {
-                            isOuterEdge = true
-                        }
-
-                        guard isOuterEdge else {
-                            instance.setLeftEdgeInteractive(false, allowsKey: false)
-                            continue
-                        }
-
-                        let dRect = instance.drawerRect(in: frame)
-                        let isAtEdgeX = isDrawerRight
-                            ? (mouseLoc.x >= (frame.maxX - 2.5) && mouseLoc.x <= (frame.maxX + 1.0))
-                            : (mouseLoc.x <= (frame.minX + 2.5) && mouseLoc.x >= (frame.minX - 1.0))
-                        let isWithinEdgeY = mouseLoc.y >= dRect.minY && mouseLoc.y <= dRect.maxY
-
-                        if isAtEdgeX && isWithinEdgeY {
-                            candidateInstance = instance
-                            candidateFrame = frame
-                            candidateDrawerRect = dRect
-                            break
-                        } else {
-                            instance.setLeftEdgeInteractive(false, allowsKey: false)
-                        }
-                    }
-
-                    if let candidate = candidateInstance {
-                        scheduleLeftEdgeDwellTimer(displayID: candidate.displayID, screenFrame: candidateFrame, verticalRange: candidateDrawerRect)
-                    } else {
-                        cancelPendingLeftEdgeDwell()
-                    }
-                }
-            }
-        } else {
-            cancelPendingLeftEdgeDwell()
-            for instance in instances.values {
-                instance.setLeftEdgeInteractive(false, allowsKey: false)
-            }
-        }
-
-        // 2. Edge Slider Interactivity (Dual Edge Sliders)
+        // Edge Slider Interactivity (Dual Edge Sliders)
         if appState.isEdgeSlidersEnabled {
             let allFrames = NSScreen.screens.map { $0.frame }
             let placement = appState.settings.edgeSliderPlacement
@@ -613,10 +392,7 @@ public final class ScreenManager: ObservableObject {
                     || (targetEdge == .right && placement == .right)
                 let action = targetEdge == .left ? appState.activeProfile.leftEdgeAction : appState.activeProfile.rightEdgeAction
 
-                let isDrawerOpenOnThisEdge = (shelf.isShelfOpen || shelf.isDropTargetActive || scratchpad.isScratchpadOpen)
-                    && (targetEdge == appState.settings.drawerEdgePosition)
-
-                guard isAllowed && action != .none && !isDrawerOpenOnThisEdge else {
+                guard isAllowed && action != .none else {
                     cancelPendingEdgeDwell(edge: targetEdge)
                     for instance in instances.values {
                         instance.setEdgeInteractive(false, for: targetEdge)
@@ -858,105 +634,6 @@ public final class ScreenManager: ObservableObject {
         }
     }
 
-    public func isMouseInsideLeftDrawer(_ point: NSPoint) -> Bool {
-        let drawerEdge = appState.settings.drawerEdgePosition
-        for instance in instances.values {
-            let frame = instance.screen.frame
-            let drawerPanelRect = instance.drawerRect(in: frame)
-            let activeWidth: CGFloat = appState.scratchpad.isScratchpadOpen
-                ? Defaults.LeftEdgeDrawer.scratchpadTotalWidthPoints
-                : Defaults.LeftEdgeDrawer.shelfTotalWidthPoints
-            let activeHeight: CGFloat = appState.scratchpad.isScratchpadOpen
-                ? Defaults.LeftEdgeDrawer.scratchpadTotalHeightPoints
-                : Defaults.LeftEdgeDrawer.shelfTotalHeightPoints
-            let drawerRect = CornerGeometry.edgeDrawerHitRect(
-                screenFrame: frame,
-                drawerPanelRect: drawerPanelRect,
-                edge: drawerEdge,
-                drawerWidth: activeWidth,
-                drawerHeight: activeHeight,
-                margin: 25.0
-            )
-            if CornerGeometry.rectContains(drawerRect, point) {
-                return true
-            }
-        }
-        return false
-    }
-
-    public func scheduleLeftEdgeHideTimer() {
-        guard leftEdgeHideWorkItem == nil else { return }
-        let item = DispatchWorkItem { [weak self] in
-            Task { @MainActor [weak self] in
-                guard let self = self else { return }
-                let cur = NSEvent.mouseLocation
-                let stillInside = self.isMouseInsideLeftDrawer(cur)
-                let isDragging = (NSEvent.pressedMouseButtons != 0)
-                let shelf = self.appState.stashShelf
-                let scratchpad = self.appState.scratchpad
-                let isAnyPinned = (shelf.isShelfOpen && shelf.isPinned) || (scratchpad.isScratchpadOpen && scratchpad.isPinned)
-                if !stillInside && !isDragging && !shelf.isDropTargetActive && !isAnyPinned {
-                    withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
-                        shelf.closeShelf()
-                        scratchpad.isScratchpadOpen = false
-                    }
-                }
-                self.leftEdgeHideWorkItem = nil
-            }
-        }
-        self.leftEdgeHideWorkItem = item
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: item)
-    }
-
-    public func cancelPendingLeftEdgeHide() {
-        leftEdgeHideWorkItem?.cancel()
-        leftEdgeHideWorkItem = nil
-    }
-
-    private func scheduleLeftEdgeDwellTimer(displayID: CGDirectDisplayID, screenFrame: NSRect, verticalRange: NSRect) {
-        if pendingLeftEdgeDisplayID == displayID { return }
-        cancelPendingLeftEdgeDwell()
-        pendingLeftEdgeDisplayID = displayID
-
-        let delay = max(0.15, appState.cornerDwellDelay)
-        let targetEdge = appState.settings.drawerEdgePosition
-        let item = DispatchWorkItem { [weak self] in
-            Task { @MainActor [weak self] in
-                guard let self = self else { return }
-                guard self.pendingLeftEdgeDisplayID == displayID else { return }
-                let cur = NSEvent.mouseLocation
-                let matchesEdge = CornerGeometry.isCursorAtVerticalEdge(
-                    point: cur,
-                    screenFrame: screenFrame,
-                    verticalRange: verticalRange,
-                    edge: targetEdge
-                )
-                if matchesEdge {
-                    withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
-                        if self.appState.settings.isStashShelfEnabled {
-                            self.appState.stashShelf.openShelf(transient: true)
-                        } else if self.appState.settings.isScratchpadEnabled {
-                            self.appState.scratchpad.isScratchpadOpen = true
-                        }
-                    }
-                    for (id, inst) in self.instances {
-                        inst.setLeftEdgeInteractive(id == displayID, allowsKey: true)
-                    }
-                    HapticManager.shared.performDetentTick(intensity: self.appState.effectiveHapticIntensity)
-                }
-                self.pendingLeftEdgeDisplayID = nil
-            }
-        }
-        self.leftEdgeDwellWorkItem = item
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
-    }
-
-    private func cancelPendingLeftEdgeDwell() {
-        leftEdgeDwellWorkItem?.cancel()
-        leftEdgeDwellWorkItem = nil
-        pendingLeftEdgeDisplayID = nil
-    }
-
     private func scheduleDwellTimer(corner: CornerPosition, displayID: CGDirectDisplayID, screenFrame: NSRect) {
         cancelPendingDwell()
         pendingDwellCorner = corner
@@ -1081,10 +758,6 @@ public final class ScreenManager: ObservableObject {
                 dismissCursorPalette()
             } else if appState.activeCorner != nil {
                 dismissActiveDial()
-            } else if appState.stashShelf.isShelfOpen {
-                appState.stashShelf.closeShelf()
-            } else if appState.scratchpad.isScratchpadOpen {
-                appState.scratchpad.isScratchpadOpen = false
             } else if appState.isRightSliderActive || appState.isLeftSliderActive {
                 if appState.isRightSliderActive {
                     dismissEdgeSlider(edge: .right)
@@ -1105,14 +778,6 @@ public final class ScreenManager: ObservableObject {
         if s.isCursorPaletteEnabled, !s.cursorPaletteShortcut.isEmpty,
            matchesConfiguredShortcut(event: event, shortcutString: s.cursorPaletteShortcut) {
             toggleCursorPalette()
-        } else if s.isStashShelfEnabled, !s.stashShelfShortcut.isEmpty,
-                  matchesConfiguredShortcut(event: event, shortcutString: s.stashShelfShortcut) {
-            appState.stashShelf.isShelfOpen.toggle()
-            HapticManager.shared.performBoundaryClick()
-        } else if s.isScratchpadEnabled, !s.scratchpadShortcut.isEmpty,
-                  matchesConfiguredShortcut(event: event, shortcutString: s.scratchpadShortcut) {
-            appState.scratchpad.isScratchpadOpen.toggle()
-            HapticManager.shared.performBoundaryClick()
         } else if matchesConfiguredShortcut(event: event, shortcutString: "ctrl+opt+d") {
             appState.sideDock.toggleDock()
             HapticManager.shared.performBoundaryClick()

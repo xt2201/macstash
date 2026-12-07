@@ -43,10 +43,6 @@ public struct DialSatelliteCluster: View {
                 mediaPlaybackSatellites
             } else if action == .keepAwake {
                 keepAwakeSatellites
-            } else if action == .stashShelf {
-                stashShelfSatellites
-            } else if action == .scratchpad {
-                scratchpadSatellites
             }
         }
     }
@@ -192,62 +188,6 @@ public struct DialSatelliteCluster: View {
                 normalizedAngle: 0.86
             ) {
                 appState.keepAwake.deactivate()
-            }
-        }
-    }
-
-    // MARK: - Stash Shelf Satellites
-
-    private var stashShelfSatellites: some View {
-        Group {
-            satelliteButton(
-                key: "shelf_open",
-                icon: "tray.full.fill",
-                iconSize: 9,
-                tint: .cyan,
-                label: appState.localized("corners.action.openShelf"),
-                normalizedAngle: 0.14
-            ) {
-                appState.toggleAction(.stashShelf, displayID: displayID)
-            }
-
-            satelliteButton(
-                key: "shelf_clear",
-                icon: "trash",
-                iconSize: 9,
-                tint: .clear,
-                label: appState.localized("general.clearAll"),
-                normalizedAngle: 0.86
-            ) {
-                appState.stashShelf.clearAll()
-            }
-        }
-    }
-
-    // MARK: - Scratchpad Satellites
-
-    private var scratchpadSatellites: some View {
-        Group {
-            satelliteButton(
-                key: "pad_open",
-                icon: "note.text.badge.plus",
-                iconSize: 9,
-                tint: .green,
-                label: appState.localized("corners.action.openScratchpad"),
-                normalizedAngle: 0.14
-            ) {
-                appState.toggleAction(.scratchpad, displayID: displayID)
-            }
-
-            satelliteButton(
-                key: "pad_copy",
-                icon: "doc.on.doc",
-                iconSize: 9,
-                tint: .clear,
-                label: appState.localized("scratchpad.copyAll"),
-                normalizedAngle: 0.86
-            ) {
-                appState.scratchpad.copyAll()
             }
         }
     }

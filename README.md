@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/xt2201/macstash/releases/latest"><img src="https://img.shields.io/badge/release-v2.18.1-0A84FF?style=flat-square&logo=apple&logoColor=white" alt="Latest Release"></a>
+  <a href="https://github.com/xt2201/macstash/releases/latest"><img src="https://img.shields.io/badge/release-v2.19.0-0A84FF?style=flat-square&logo=apple&logoColor=white" alt="Latest Release"></a>
   <img src="https://img.shields.io/badge/platform-macOS%2014.0%2B-5856D6?style=flat-square" alt="macOS 14.0+">
   <img src="https://img.shields.io/badge/arch-Universal%202%20(Apple%20Silicon%20%26%20Intel)-34C759?style=flat-square" alt="Universal 2 Architecture">
   <img src="https://img.shields.io/badge/Swift-6.0-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift 6.0">
@@ -23,7 +23,7 @@
 
 <p align="center">
   <a href="https://github.com/xt2201/macstash/releases/latest">
-    <img src="https://img.shields.io/badge/Download-MacStash--v2.18.1.dmg-0A84FF?style=for-the-badge&logo=apple&logoColor=white" alt="Download MacStash DMG">
+    <img src="https://img.shields.io/badge/Download-MacStash--v2.19.0.dmg-0A84FF?style=for-the-badge&logo=apple&logoColor=white" alt="Download MacStash DMG">
   </a>
 </p>
 
@@ -63,7 +63,7 @@ MacStash assigns high-frequency system controls to the four physical display ver
 | **Top-Right (TR)** | **Display Brightness** | Multi-monitor hardware DDC/CI (I2C) for third-party external monitors + Apple Silicon native display brightness. |
 | **Bottom-Left (BL)** | **Pomodoro Focus Timer** | Radial arc countdown (0–60 min) with round progression pips and satellite reset/skip micro-controls. |
 | **Bottom-Right (BR)** | **Master Volume &amp; Route** | Real-time audio gain adjustment and immediate audio output device switching. |
-| **Screen Edges** | **Edge Slider &amp; Drawers** | Symmetric Left/Right edge vertical slider (with Now Playing art &amp; visualizer) and Stash Shelf / Scratchpad drawers. |
+| **Screen Edges** | **Dual Edge Sliders** | Symmetric Left/Right edge vertical sliders with Now Playing album artwork, Dynamic Island scrubber, and equalizer visualizer. |
 | **Cursor / Floating Dock** | **Cursor Palette &amp; Second Dock** | `Option+Space` four-sector radial dial under cursor + multi-profile **Second Dock** (`Control+Option+D`) with 18 live widgets, Launchpad, and Window Switcher. |
 
 ---
@@ -98,43 +98,25 @@ MacStash assigns high-frequency system controls to the four physical display ver
 - **Fine-Grained Audio Seeking & Transport**: Full scrubber bar, Skip Forward 10s (`goforward.10`), Skip Backward 10s (`gobackward.10`), and live timestamp readouts directly on both screen edge bars and corner dials.
 - Rapid audio output device switcher directly from the corner popover.
 
-### 5. The Liquid Docking Bay (Stash Drop Shelf) & Quick Scratchpad
-- **Modular Enable/Disable**: Both Stash Shelf and Quick Scratchpad feature independent toggles (default: OFF) so screen edges remain completely clean and zero-resource until you choose to enable them.
-- **Configurable Screen Edge**: Attach drawer utilities to either the Left Edge or Right Edge of your screen, matching your personal workflow and physical workspace.
-- **The Stash Shelf**: The core namesake feature of MacStash. A sculpted liquid glass docking bay sliding smoothly from the screen edge to hold files, images, links, and text snippets when dragging across spaces, displays, or apps.
-- **Silky-Smooth 120 FPS Performance**: Isolated row rendering (`StashItemCardView`) and in-memory icon caching (`StashIconCache`) eliminate LaunchServices disk I/O during mouse hover and scroll, guaranteeing locked 120 FPS fluid interaction.
-- **Instant Zero-Copy Drag Out**: Items dragged from the shelf provide standard `UTType.item` file representations for immediate drag-and-drop to Finder folders, the Desktop, or third-party apps with full-card drag interaction.
-- **True Clipboard File Copying**: The copy button writes real file objects (`NSURL`, `NSFilenamesPboardType`) to the pasteboard, enabling instant file pasting into Finder, Desktop, Mail, and Slack without dropping plain text paths.
-- **Liquid Ripple Drop Aura**: Hovering a dragged file over the drop zone summons an animated pulsating liquid ripple wave that magnetically expands to receive items. A top drop banner guides drag-and-drop even over populated lists.
-- **Elevated Glass File Tiles**: Stashed items rest on translucent frosted glass tiles with continuous squircle corners, 3D hover elevation, and crystal micro-action buttons.
-- **Bidirectional Shake-to-Summon Gesture**: Wiggle or shake the mouse cursor horizontally or vertically while dragging any file, photo, or snippet to immediately summon the Stash Shelf at your cursor with tactile mechanical detents.
-- **1-Click Launch from Edge Peek Handle**: Hover or click the subtle 44pt left-edge indicator to slide out the shelf without delay, with full protection against edge jitter or accidental collapse.
-- **Double-Click to Launch**: Double-clicking any file, image, or link on Stash Shelf immediately launches it with the default macOS system app.
-- **Zero-Footprint Background Pass-Through**: Floating edge panels strictly ignore mouse events when idle and center resting peek handles on a slim strip, guaranteeing 100% unimpeded clicks in underlying macOS apps (Finder sidebar, Safari tabs, Xcode editor, Terminal).
-- **Outside-Click & Mouse-Exit Auto-Dismiss**: Moving the mouse out of the drawer area into the workspace automatically schedules a smooth auto-dismiss timer, while clicking outside collapses the shelf immediately and returns window focus cleanly to your active application. Drop operations stay safely active during drag sessions.
-- **Immediate First-Mouse Interaction**: Every button (Clear All, Copy Path, Reveal in Finder, Remove, Close) triggers on the very first mouse-up with zero swallowed clicks.
-- **Quick Drag Export & Copy All**: Drag stashed items back out to any application, email, or Finder folder anytime, or click "Copy All" to copy all file references to the clipboard at once.
-- **Quick Scratchpad Drawer**: Ephemeral liquid glass writing slate with dynamic key window keyboard focus for immediate typing, glowing emerald rim, live word and character counters, automatic local persistence, and standard macOS keyboard shortcuts (`Cmd+A`, `Cmd+C`, `Cmd+V`, `Cmd+X`, `Cmd+Z`, `Esc`).
-
-### 6. Keep Awake (Caffeine) Radial Dial
+### 5. Keep Awake (Caffeine) Radial Dial
 - Hardware-level macOS I/O Kit power assertions (`IOPMAssertionCreateWithName`) prevent display and system sleep during video exports, large downloads, or presentations.
 - Radial presets: 15m, 30m, 1h, 2h, and Indefinite (∞) with tactile mechanical detent feedback.
 - Quick status badge and one-click toggle in the macOS menu bar companion.
 
-### 7. Cursor Radial Palette (for Ultrawide Displays)
+### 6. Cursor Radial Palette (for Ultrawide Displays)
 - Press `Option + Space` to summon the 4-quadrant radial dials with per-sector progress rings directly centered at your mouse cursor.
 - Hover any sector (Display Brightness, Master Volume, Focus Timer, Keep Awake) and **scroll two fingers** to adjust smoothly, click to toggle, or click outside / press `Esc` to dismiss.
 
-### 8. Dual Edge Bars (Left &amp; Right) &amp; Dynamic Island Media Controller
+### 7. Dual Edge Bars (Left &amp; Right) &amp; Dynamic Island Media Controller
 - **Simultaneous Dual Edge Bars**: Enable and configure both Left and Right edge bars simultaneously (default: Both Sides), each with independent actions (e.g., Left for Brightness / Media Playback, Right for Volume).
 - **Dynamic Island Horizontal Audio Expansion**: Hovering over the compact artwork capsule smoothly morphs it outward horizontally into a Dynamic Island widget featuring song title, artist, live audio visualizer, interactive scrubber bar, and 5-button transport controls, keeping the vertical Edge Bar height permanently compact.
 - **Dedicated Media Player &amp; Audio Scrubber**: Standalone `mediaPlayback` action transforms the Edge Bar into a high-precision vertical audio scrubber and the Corner Dial into a tactile media jog wheel.
-- Rides flush against your screen border with configurable actions in Settings (`Volume`, `Brightness`, `Keyboard Backlight`, `Pomodoro Timer`, `Keep Awake`, `Stash Shelf`, `Scratchpad`, `Media Player & Audio Scrubber`) and 120Hz ProMotion vertical drag/scroll smoothness.
+- Rides flush against your screen border with configurable actions in Settings (`Volume`, `Brightness`, `Keyboard Backlight`, `Pomodoro Timer`, `Keep Awake`, `Media Player & Audio Scrubber`) and 120Hz ProMotion vertical drag/scroll smoothness.
 - **Extreme Edge &amp; Dwell Triggering**: Requires moving cursor cleanly to the physical edge (`minX` or `maxX`) with an intentional dwell delay, preventing accidental triggers near app scrollbars.
 - **Universal Now Playing Media Controller**: When configured for Volume, reveals an integrated vertical media controller right below the slider with live album artwork, a 5-bar rhythm audio visualizer (automatically idle-gated when overlays are hidden), and vertical transport controls across browsers and native players.
 - **Two-Finger Edge Scrubbing**: Seamlessly scrub audio playback (up/right = forward, down/left = backward) inside the expanded Dynamic Island, or hover the outer-edge Volume icon to switch both vertical and horizontal two-finger swipes to system volume adjustment.
 
-### 9. Tactile Detents &amp; Mechanical Acoustics
+### 8. Tactile Detents &amp; Mechanical Acoustics
 - **Trackpad Detents**: Emits crisp physical ticks via `NSHapticFeedbackManager` with configurable Light / Medium / Strong intensity as the rotary dial steps through values.
 - **Acoustic Feedback**: Low-latency mechanical click sound effects mimicking high-end rotary hardware dials.
 
@@ -176,7 +158,7 @@ Because the macOS mouse cursor cannot travel beyond the physical boundary of the
 ## Installation
 
 ### Method 1: Direct DMG Download (Recommended)
-1. Download the latest universal disk image: **[MacStash-v2.18.1.dmg](https://github.com/xt2201/macstash/releases/latest)**.
+1. Download the latest universal disk image: **[MacStash-v2.19.0.dmg](https://github.com/xt2201/macstash/releases/latest)**.
 2. Open the disk image and drag **MacStash** into your `Applications` folder.
 3. Launch MacStash from Launchpad, Spotlight, or `Applications`.
 
@@ -211,18 +193,16 @@ MacStash is committed to absolute user privacy. It operates **100% locally and o
 | Shortcut | Action | Scope |
 |---|---|---|
 | `Option + Space` | Bloom Cursor Radial Palette | Global |
-| `Control + Option + S` | Toggle Stash Drop Shelf | Global |
 | `Control + Option + D` | Toggle Second Dock | Global |
 | `Control + Option + L` | Open Fullscreen Launchpad | Global |
 | `Option + Tab` | Open Live Window Switcher | Global |
 | `Command + 1..8` | Switch Active Second Dock Profile | Global |
-| `Control + Option + N` | Toggle Quick Scratchpad | Global |
 | `Option + S` | Toggle Screen Hot Corner Dials | Global |
 | `Command + ,` | Open MacStash Settings Window | Global / In-App |
 | `Command + W` | Close Active Settings or Guide Window | In-App |
 | `Command + ?` | Open In-App Markdown User Guide | Global / In-App |
 | `Command + Q` | Quit MacStash completely | In-App |
-| `Esc` | Dismiss Open Cursor Palette, Shelf, or Scratchpad | Overlay |
+| `Esc` | Dismiss Open Cursor Palette, Corner Dial, or Edge Slider | Overlay |
 
 Record custom global hotkeys with live `ShortcutValidator` conflict detection, adjust dwell delays, pick appearance themes, and explore the Interactive Screen Map anytime in **Settings &gt; Shortcuts / Hot Corners**.
 

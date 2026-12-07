@@ -240,20 +240,4 @@ public enum CornerGeometry {
         let maxLocalY: CGFloat = hasMedia ? 394.0 : 344.0
         return withinEdgeX(barHitWidth) && localY >= minLocalY && localY <= maxLocalY
     }
-
-    /// Returns the interactive hit rectangle for the Stash Shelf or Scratchpad drawer attached to either left or right edge.
-    public static func edgeDrawerHitRect(
-        screenFrame: CGRect,
-        drawerPanelRect: CGRect,
-        edge: EdgePosition,
-        drawerWidth: CGFloat,
-        drawerHeight: CGFloat,
-        margin: CGFloat = 0.0
-    ) -> CGRect {
-        let totalW = drawerWidth + margin
-        let totalH = drawerHeight + margin
-        let y = drawerPanelRect.minY + (drawerPanelRect.height - totalH) / 2.0
-        let x = (edge == .right) ? (screenFrame.maxX - totalW) : screenFrame.minX
-        return CGRect(x: x, y: y, width: totalW, height: totalH)
-    }
 }

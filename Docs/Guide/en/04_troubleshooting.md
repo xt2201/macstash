@@ -30,11 +30,11 @@ You can switch language or visual glass theme anytime without restarting:
 - **Language**: Open Settings (`Command+,`) > **General** > **Interface Language** (System Default, Tiếng Việt, or English).
 - **Theme**: Open Settings > **Appearance** > **Appearance Theme** (`Match System`, `Light`, or `Dark`) to synchronize Liquid Glass overlays, Dock, Settings, and Menu Bar contrast.
 
-## Edge Slider or Drawer Not Appearing on Left / Right Edge
+## Edge Slider Not Appearing on Left / Right Edge
 
-- Verify that **Edge Slider Position** (`Left Edge` or `Right Edge`) and **Attached Edge** for Drawers match the physical screen boundary you hover over in Settings > Hot Corners.
+- Verify that **Slider Placement** (`Left Edge`, `Right Edge`, or `Both`) matches the physical screen boundary you hover over in Settings > Hot Corners.
 - Ensure you hold the cursor flush at the outer screen border (`x = minX` for Left Edge, `x = maxX` for Right Edge) for the dwell interval, and check that no adjacent monitor is attached to that seam if **Trigger only outer desktop corners** is enabled.
-- Notice clicking outside an open Cursor Palette, Edge Slider, or unpinned Stash/Scratchpad dismisses it cleanly.
+- Notice clicking outside an open Cursor Palette or Edge Slider dismisses it cleanly.
 
 ## Menu Bar Icon Visibility
 

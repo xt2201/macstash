@@ -5,6 +5,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [2.19.0] - 2026-12-07
+
+### Removed
+- **Stash Shelf & Quick Scratchpad Removal**: Completely removed the legacy Stash Shelf (`StashShelfView`, `StashShelfManager`, `StashShelfStorage`, `StashItem`, `StashIconCache`) and Quick Scratchpad (`ScratchpadView`, `ScratchpadManager`, `ScratchpadStorage`) edge drawer features, along with `LeftEdgeContainerView`, `StashShelfHostingView`, drag-shake detection, drawer dwell/hide timers, and associated Settings, Corner Dial, Edge Slider, Menu Bar, and Shortcut controls.
+
+### Changed
+- **Focused Core Architecture & Backward-Compatible Settings**: Streamlined `AppState`, `ScreenManager`, `ScreenOverlayInstance`, `Defaults`, `ControlAction`, and `LocalizationService` around Corner Dials, Edge Sliders, Cursor Palette, and Second Dock. Added safe `ControlAction` JSON decoding fallback so legacy `settings.json` entries referencing `stashShelf` or `scratchpad` decode cleanly as `.none`.
+
+---
+
 ## [2.18.1] - 2026-12-01
 
 ### Fixed

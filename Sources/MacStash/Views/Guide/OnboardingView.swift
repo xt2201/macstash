@@ -201,7 +201,7 @@ public struct OnboardingView: View {
                 }
                 .padding(10)
 
-                // Edge Slider & Stash Shelf indicators
+                // Edge Slider indicators
                 HStack {
                     RoundedRectangle(cornerRadius: 4)
                         .fill(Color.purple.opacity(0.8))

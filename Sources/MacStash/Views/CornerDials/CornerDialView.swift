@@ -63,8 +63,6 @@ public struct CornerDialView: View {
                 let hasVisibleSatellites = isExpanded && (
                     action == .timer
                     || action == .keepAwake
-                    || action == .stashShelf
-                    || action == .scratchpad
                     || action == .mediaPlayback
                     || (action == .volume && appState.nowPlaying.hasMedia)
                 )
@@ -113,7 +111,6 @@ public struct CornerDialView: View {
                             isMuted: appState.audio.isMuted,
                             isKeyboardSupported: appState.keyboard.isSupported,
                             formattedKeepAwake: appState.keepAwake.formattedRemaining,
-                            stashItemCount: appState.stashShelf.items.count,
                             tint: actionColors.first ?? .clear,
                             gradientColors: actionColors,
                             mediaTimeText: (action == .mediaPlayback && appState.nowPlaying.hasMedia)
@@ -211,36 +208,6 @@ public struct CornerDialView: View {
             }
         }
         .frame(width: totalSize, height: totalSize, alignment: alignment(for: corner))
-        .onDrop(of: ["public.file-url"], isTargeted: nil) { providers in
-            guard action == .stashShelf else { return false }
-            final class Collector: @unchecked Sendable {
-                let lock = NSLock()
-                var urls: [URL] = []
-                func add(_ u: URL) {
-                    lock.lock()
-                    urls.append(u)
-                    lock.unlock()
-                }
-            }
-            let collector = Collector()
-            let group = DispatchGroup()
-            for provider in providers {
-                group.enter()
-                _ = provider.loadObject(ofClass: URL.self) { url, _ in
-                    if let u = url { collector.add(u) }
-                    group.leave()
-                }
-            }
-            group.notify(queue: .main) {
-                let result = collector.urls
-                if !result.isEmpty {
-                    appState.stashShelf.addFileURLs(result)
-                    appState.haptics.performBoundaryClick(intensity: appState.effectiveHapticIntensity)
-                    appState.sound.playAccent(enabled: appState.isSoundEnabled)
-                }
-            }
-            return true
-        }
     }
 
     private func alignment(for corner: CornerPosition) -> Alignment {

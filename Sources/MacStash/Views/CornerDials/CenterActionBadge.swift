@@ -19,7 +19,6 @@ public struct CenterActionBadge: View {
     public let isMuted: Bool
     public let isKeyboardSupported: Bool
     public let formattedKeepAwake: String
-    public let stashItemCount: Int
     public let tint: Color
     public let gradientColors: [Color]?
     public let mediaTimeText: String?
@@ -41,7 +40,6 @@ public struct CenterActionBadge: View {
         isMuted: Bool,
         isKeyboardSupported: Bool,
         formattedKeepAwake: String,
-        stashItemCount: Int,
         tint: Color,
         gradientColors: [Color]? = nil,
         mediaTimeText: String? = nil
@@ -60,7 +58,6 @@ public struct CenterActionBadge: View {
         self.isMuted = isMuted
         self.isKeyboardSupported = isKeyboardSupported
         self.formattedKeepAwake = formattedKeepAwake
-        self.stashItemCount = stashItemCount
         self.tint = tint
         self.gradientColors = gradientColors
         self.mediaTimeText = mediaTimeText
@@ -78,8 +75,6 @@ public struct CenterActionBadge: View {
             return "\(actionName): \(LocalizationService.shared.localized("dial.mute"))"
         } else if action == .keepAwake {
             return "\(actionName): \(formattedKeepAwake)"
-        } else if action == .stashShelf {
-            return "\(actionName): \(stashItemCount) \(LocalizationService.shared.localized("dial.items"))"
         } else {
             return "\(actionName): \(Int(round(value * 100))) percent"
         }
@@ -210,28 +205,6 @@ public struct CenterActionBadge: View {
                         endPoint: .bottom
                     )
                 )
-        } else if action == .stashShelf {
-            Image(systemName: "tray.2.fill")
-                .font(.system(size: iconSize, weight: .bold))
-                .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(
-                    LinearGradient(
-                        colors: [Color(red: 0.2, green: 0.85, blue: 1.0), Color(red: 0.0, green: 0.55, blue: 0.95)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                )
-        } else if action == .scratchpad {
-            Image(systemName: "note.text")
-                .font(.system(size: iconSize, weight: .bold))
-                .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(
-                    LinearGradient(
-                        colors: [Color(red: 0.3, green: 0.9, blue: 0.55), Color(red: 0.1, green: 0.65, blue: 0.35)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                )
         } else if action == .volume {
             Image(systemName: isMuted ? "speaker.slash.fill" : (value > 0.66 ? "speaker.wave.3.fill" : (value > 0.33 ? "speaker.wave.2.fill" : (value > 0.01 ? "speaker.wave.1.fill" : "speaker.fill"))))
                 .font(.system(size: iconSize, weight: .bold))
@@ -303,20 +276,6 @@ public struct CenterActionBadge: View {
             Text(formattedKeepAwake)
                 .font(.system(size: 10.0 * scale, weight: .heavy, design: .rounded))
                 .foregroundColor(value > 0 ? .primary : .secondary)
-        } else if action == .stashShelf {
-            HStack(alignment: .firstTextBaseline, spacing: 2 * scale) {
-                Text("\(stashItemCount)")
-                    .font(.system(size: 12.5 * scale, weight: .heavy, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundColor(.primary)
-                Text(LocalizationService.shared.localized("dial.items"))
-                    .font(.system(size: 7.5 * scale, weight: .semibold, design: .rounded))
-                    .foregroundColor(.secondary)
-            }
-        } else if action == .scratchpad {
-            Text(LocalizationService.shared.localized("dial.notes"))
-                .font(.system(size: 9.5 * scale, weight: .heavy, design: .rounded))
-                .foregroundColor(.primary)
         } else if action == .volume && isMuted {
             Text(LocalizationService.shared.localized("dial.mute"))
                 .font(.system(size: 9.5 * scale, weight: .heavy, design: .rounded))

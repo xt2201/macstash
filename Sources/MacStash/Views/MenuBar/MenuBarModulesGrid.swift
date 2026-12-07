@@ -44,42 +44,6 @@ public struct MenuBarModulesGrid: View {
 
                 KeepAwakeTile(keepAwake: appState.keepAwake)
             }
-
-            if appState.settings.isStashShelfEnabled || appState.settings.isScratchpadEnabled {
-                HStack(spacing: 6) {
-                    if appState.settings.isStashShelfEnabled {
-                        quickToggleTile(
-                            title: "\(appState.localized("menubar.stash")) (\(appState.stashShelf.items.count))",
-                            icon: "tray.2.fill",
-                            tint: .cyan,
-                            isActive: appState.stashShelf.isShelfOpen
-                        ) {
-                            if appState.stashShelf.isShelfOpen {
-                                appState.stashShelf.closeShelf()
-                            } else {
-                                appState.scratchpad.isScratchpadOpen = false
-                                appState.stashShelf.openShelf()
-                            }
-                        }
-                    }
-
-                    if appState.settings.isScratchpadEnabled {
-                        quickToggleTile(
-                            title: appState.localized("menubar.notes"),
-                            icon: "note.text",
-                            tint: .green,
-                            isActive: appState.scratchpad.isScratchpadOpen
-                        ) {
-                            if appState.scratchpad.isScratchpadOpen {
-                                appState.scratchpad.isScratchpadOpen = false
-                            } else {
-                                appState.stashShelf.closeShelf()
-                                appState.scratchpad.isScratchpadOpen = true
-                            }
-                        }
-                    }
-                }
-            }
         }
     }
 

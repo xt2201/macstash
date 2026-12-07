@@ -30,11 +30,11 @@ Bạn có thể đổi ngôn ngữ hoặc giao diện Sáng/Tối bất kỳ lú
 - **Ngôn ngữ**: Vào Cài đặt (`Command+,`) > **Tổng quan (General)** > **Ngôn ngữ giao diện** (Theo hệ thống, Tiếng Việt hoặc English).
 - **Chủ đề kính**: Vào Cài đặt > **Giao diện (Appearance)** > **Chủ đề giao diện** (`Theo hệ thống`, `Sáng`, hoặc `Tối`) để đồng bộ độ tương phản Liquid Glass trên toàn bộ ứng dụng.
 
-## Thanh Trượt Cạnh Hoặc Ngăn Kéo Không Hiện Ở Mép Trái / Phải
+## Thanh Trượt Cạnh Không Hiện Ở Mép Trái / Phải
 
-- Kiểm tra mục **Cạnh hiển thị** của Thanh trượt cạnh và **Cạnh neo** của Ngăn kéo trong Cài đặt > Góc nóng xem đã đặt đúng **Cạnh trái** hay **Cạnh phải** bạn đang rê chuột tới hay chưa.
+- Kiểm tra mục **Vị trí thanh trượt** của Thanh trượt cạnh trong Cài đặt > Góc nóng xem đã đặt đúng **Cạnh trái**, **Cạnh phải** hay **Cả hai** chưa.
 - Đưa con trỏ chuột chạm sát mép vật lý ngoài cùng của màn hình trong khoảng thời gian chờ và kiểm tra lại tùy chọn **Chỉ kích hoạt góc biên ngoài** nếu bạn nối hai màn hình tại mép đó.
-- Nhấp chuột ra ngoài vòng xoay con trỏ, thanh trượt cạnh hoặc kệ tệp chưa ghim sẽ tự động đóng gọn lớp phủ đó.
+- Nhấp chuột ra ngoài vòng xoay con trỏ hoặc thanh trượt cạnh sẽ tự động đóng gọn lớp phủ đó.
 
 ## Khi Ẩn Biểu Tượng Menu Bar
 

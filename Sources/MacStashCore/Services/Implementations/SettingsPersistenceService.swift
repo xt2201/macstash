@@ -52,16 +52,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var isKeepAwakeEnabled: Bool
     public var keepAwakeDefaultMinutes: Int
 
-    // Stash Shelf
-    public var isStashShelfEnabled: Bool
-
-    // Scratchpad
-    public var isScratchpadEnabled: Bool
-
-    // Edge & Drawer Placements
+    // Edge Slider Placement
     public var edgeSliderPlacement: EdgeSliderPlacement
     public var edgeSliderPosition: EdgePosition
-    public var drawerEdgePosition: EdgePosition
 
     // Cursor Palette
     public var isCursorPaletteEnabled: Bool
@@ -75,8 +68,6 @@ public struct AppSettings: Codable, Equatable, Sendable {
     // Shortcuts
     public var globalToggleDialsShortcut: String
     public var cursorPaletteShortcut: String
-    public var stashShelfShortcut: String
-    public var scratchpadShortcut: String
 
     // Advanced
     public var debugLoggingEnabled: Bool
@@ -129,11 +120,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         pomodoroSoundEnabled: Bool = true,
         isKeepAwakeEnabled: Bool = true,
         keepAwakeDefaultMinutes: Int = Defaults.KeepAwake.defaultDurationMinutes,
-        isStashShelfEnabled: Bool = Defaults.StashShelf.defaultEnabled,
-        isScratchpadEnabled: Bool = Defaults.Scratchpad.defaultEnabled,
         edgeSliderPlacement: EdgeSliderPlacement = .both,
         edgeSliderPosition: EdgePosition = Defaults.EdgeSliders.defaultPosition,
-        drawerEdgePosition: EdgePosition = Defaults.LeftEdgeDrawer.defaultPosition,
         isCursorPaletteEnabled: Bool = true,
         isSoundEnabled: Bool = true,
         soundVolume: Float = Defaults.Audio.defaultSoundVolume,
@@ -141,8 +129,6 @@ public struct AppSettings: Codable, Equatable, Sendable {
         hapticIntensity: String = "medium",
         globalToggleDialsShortcut: String = "Option+S",
         cursorPaletteShortcut: String = "Option+Space",
-        stashShelfShortcut: String = "Control+Option+S",
-        scratchpadShortcut: String = "Control+Option+N",
         debugLoggingEnabled: Bool = false
     ) {
         self.schemaVersion = schemaVersion
@@ -182,11 +168,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.pomodoroSoundEnabled = pomodoroSoundEnabled
         self.isKeepAwakeEnabled = isKeepAwakeEnabled
         self.keepAwakeDefaultMinutes = keepAwakeDefaultMinutes
-        self.isStashShelfEnabled = isStashShelfEnabled
-        self.isScratchpadEnabled = isScratchpadEnabled
         self.edgeSliderPlacement = edgeSliderPlacement
         self.edgeSliderPosition = edgeSliderPosition
-        self.drawerEdgePosition = drawerEdgePosition
         self.isCursorPaletteEnabled = isCursorPaletteEnabled
         self.isSoundEnabled = isSoundEnabled
         self.soundVolume = max(0.0, min(1.0, soundVolume))
@@ -194,8 +177,6 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.hapticIntensity = hapticIntensity
         self.globalToggleDialsShortcut = globalToggleDialsShortcut
         self.cursorPaletteShortcut = cursorPaletteShortcut
-        self.stashShelfShortcut = stashShelfShortcut
-        self.scratchpadShortcut = scratchpadShortcut
         self.debugLoggingEnabled = debugLoggingEnabled
     }
 
@@ -240,8 +221,6 @@ public struct AppSettings: Codable, Equatable, Sendable {
         let pomodoroSoundEnabled = try container.decodeIfPresent(Bool.self, forKey: .pomodoroSoundEnabled) ?? def.pomodoroSoundEnabled
         let isKeepAwakeEnabled = try container.decodeIfPresent(Bool.self, forKey: .isKeepAwakeEnabled) ?? def.isKeepAwakeEnabled
         let keepAwakeDefaultMinutes = try container.decodeIfPresent(Int.self, forKey: .keepAwakeDefaultMinutes) ?? def.keepAwakeDefaultMinutes
-        let isStashShelfEnabled = try container.decodeIfPresent(Bool.self, forKey: .isStashShelfEnabled) ?? def.isStashShelfEnabled
-        let isScratchpadEnabled = try container.decodeIfPresent(Bool.self, forKey: .isScratchpadEnabled) ?? def.isScratchpadEnabled
         let decodedPlacement = try container.decodeIfPresent(EdgeSliderPlacement.self, forKey: .edgeSliderPlacement)
         let edgeSliderPosition = try container.decodeIfPresent(EdgePosition.self, forKey: .edgeSliderPosition) ?? def.edgeSliderPosition
         let edgeSliderPlacement: EdgeSliderPlacement
@@ -252,7 +231,6 @@ public struct AppSettings: Codable, Equatable, Sendable {
         } else {
             edgeSliderPlacement = .both
         }
-        let drawerEdgePosition = try container.decodeIfPresent(EdgePosition.self, forKey: .drawerEdgePosition) ?? def.drawerEdgePosition
         let isCursorPaletteEnabled = try container.decodeIfPresent(Bool.self, forKey: .isCursorPaletteEnabled) ?? def.isCursorPaletteEnabled
         let isSoundEnabled = try container.decodeIfPresent(Bool.self, forKey: .isSoundEnabled) ?? def.isSoundEnabled
         let soundVolume = try container.decodeIfPresent(Float.self, forKey: .soundVolume) ?? def.soundVolume
@@ -260,8 +238,6 @@ public struct AppSettings: Codable, Equatable, Sendable {
         let hapticIntensity = try container.decodeIfPresent(String.self, forKey: .hapticIntensity) ?? def.hapticIntensity
         let globalToggleDialsShortcut = try container.decodeIfPresent(String.self, forKey: .globalToggleDialsShortcut) ?? def.globalToggleDialsShortcut
         let cursorPaletteShortcut = try container.decodeIfPresent(String.self, forKey: .cursorPaletteShortcut) ?? def.cursorPaletteShortcut
-        let stashShelfShortcut = try container.decodeIfPresent(String.self, forKey: .stashShelfShortcut) ?? def.stashShelfShortcut
-        let scratchpadShortcut = try container.decodeIfPresent(String.self, forKey: .scratchpadShortcut) ?? def.scratchpadShortcut
         let debugLoggingEnabled = try container.decodeIfPresent(Bool.self, forKey: .debugLoggingEnabled) ?? def.debugLoggingEnabled
 
         self.init(
@@ -302,11 +278,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
             pomodoroSoundEnabled: pomodoroSoundEnabled,
             isKeepAwakeEnabled: isKeepAwakeEnabled,
             keepAwakeDefaultMinutes: keepAwakeDefaultMinutes,
-            isStashShelfEnabled: isStashShelfEnabled,
-            isScratchpadEnabled: isScratchpadEnabled,
             edgeSliderPlacement: edgeSliderPlacement,
             edgeSliderPosition: edgeSliderPosition,
-            drawerEdgePosition: drawerEdgePosition,
             isCursorPaletteEnabled: isCursorPaletteEnabled,
             isSoundEnabled: isSoundEnabled,
             soundVolume: soundVolume,
@@ -314,8 +287,6 @@ public struct AppSettings: Codable, Equatable, Sendable {
             hapticIntensity: hapticIntensity,
             globalToggleDialsShortcut: globalToggleDialsShortcut,
             cursorPaletteShortcut: cursorPaletteShortcut,
-            stashShelfShortcut: stashShelfShortcut,
-            scratchpadShortcut: scratchpadShortcut,
             debugLoggingEnabled: debugLoggingEnabled
         )
     }

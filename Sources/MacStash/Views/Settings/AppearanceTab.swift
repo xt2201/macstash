@@ -299,7 +299,6 @@ public struct AppearanceTab: View {
                     isMuted: previewAction == .volume && previewValue <= 0.01,
                     isKeyboardSupported: true,
                     formattedKeepAwake: "30m",
-                    stashItemCount: 3,
                     tint: tint,
                     gradientColors: previewAction.accentColors
                 )

@@ -230,23 +230,11 @@ public struct EdgeSliderView: View {
             topActionButton(for: action, tint: tint, isMuted: isMuted)
                 .padding(.top, 6)
 
-            // Slider Track / Drawer Card
-            if action == .scratchpad {
-                scratchpadCard
-                    .padding(.horizontal, 4)
-                readoutLabel(for: action, isMuted: isMuted, tint: tint)
-                    .padding(.bottom, 8)
-            } else if action == .stashShelf {
-                stashShelfCard
-                    .padding(.horizontal, 4)
-                readoutLabel(for: action, isMuted: isMuted, tint: tint)
-                    .padding(.bottom, 8)
-            } else {
-                verticalSliderTrack(for: action, tint: tint, secondaryTint: secondaryTint, isMuted: isMuted, height: (shouldShowMediaIsland && nowPlaying.hasMedia) ? 110 : 138)
-                    .padding(.horizontal, 4)
-                readoutLabel(for: action, isMuted: isMuted, tint: tint)
-                    .padding(.bottom, (shouldShowMediaIsland && nowPlaying.hasMedia) ? 2 : 8)
-            }
+            // Slider Track
+            verticalSliderTrack(for: action, tint: tint, secondaryTint: secondaryTint, isMuted: isMuted, height: (shouldShowMediaIsland && nowPlaying.hasMedia) ? 110 : 138)
+                .padding(.horizontal, 4)
+            readoutLabel(for: action, isMuted: isMuted, tint: tint)
+                .padding(.bottom, (shouldShowMediaIsland && nowPlaying.hasMedia) ? 2 : 8)
 
             // Vertical Media Controls & Artwork (Shown when media is active)
             if shouldShowMediaIsland && nowPlaying.hasMedia {
@@ -567,60 +555,6 @@ public struct EdgeSliderView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.22, execute: item)
     }
 
-    // MARK: - Utility Drawer Cards
-
-    @ViewBuilder
-    private var scratchpadCard: some View {
-        Button(action: {
-            appState.toggleAction(.scratchpad, displayID: displayID)
-        }) {
-            VStack(spacing: 8) {
-                Image(systemName: "note.text")
-                    .font(.system(size: 22, weight: .semibold))
-                    .foregroundStyle(LinearGradient(colors: action.accentColors, startPoint: .top, endPoint: .bottom))
-                Text(appState.scratchpad.text.isEmpty ? appState.localized("dial.notes") : "\(appState.scratchpad.wordCount)w")
-                    .font(.system(size: 11, weight: .bold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundColor(.primary)
-                Text(appState.localized("corners.action.openScratchpad"))
-                    .font(.system(size: 8.5, weight: .medium))
-                    .foregroundColor(.secondary)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-            }
-            .frame(width: 48, height: 144)
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.primary.opacity(0.06)))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(appState.localized("corners.action.openScratchpad"))
-    }
-
-    @ViewBuilder
-    private var stashShelfCard: some View {
-        Button(action: {
-            appState.toggleAction(.stashShelf, displayID: displayID)
-        }) {
-            VStack(spacing: 8) {
-                Image(systemName: "tray.2.fill")
-                    .font(.system(size: 22, weight: .semibold))
-                    .foregroundStyle(LinearGradient(colors: action.accentColors, startPoint: .top, endPoint: .bottom))
-                Text("\(appState.stashShelf.items.count)")
-                    .font(.system(size: 14, weight: .heavy, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundColor(.primary)
-                Text(appState.localized("corners.action.openShelf"))
-                    .font(.system(size: 8.5, weight: .medium))
-                    .foregroundColor(.secondary)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-            }
-            .frame(width: 48, height: 144)
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.primary.opacity(0.06)))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(appState.localized("corners.action.openShelf"))
-    }
-
     // MARK: - Readout & Metadata Helpers
 
     @ViewBuilder
@@ -639,15 +573,6 @@ public struct EdgeSliderView: View {
                 .font(.system(size: 10, weight: .bold, design: .rounded))
                 .monospacedDigit()
                 .foregroundColor(appState.keepAwake.isActive ? .orange : .secondary)
-        } else if targetAction == .stashShelf {
-            Text("\(appState.stashShelf.items.count)")
-                .font(.system(size: 11, weight: .bold, design: .monospaced))
-                .monospacedDigit()
-                .foregroundColor(.primary)
-        } else if targetAction == .scratchpad {
-            Text(appState.localized("dial.notes"))
-                .font(.system(size: 9.5, weight: .bold, design: .rounded))
-                .foregroundColor(.primary)
         } else if targetAction == .mediaPlayback {
             Text(nowPlaying.formattedElapsedTime)
                 .font(.system(size: 10, weight: .bold, design: .monospaced))

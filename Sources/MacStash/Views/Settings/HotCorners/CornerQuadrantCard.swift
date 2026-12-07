@@ -88,39 +88,15 @@ public struct CornerQuadrantCard: View {
             }
             .overlay(highlightOverlay(for: .edgeSlider, color: .blue))
 
-            // Utility Drawers & Cursor Palette
+            // Cursor Palette
             SettingsCard(
-                title: appState.localized("corners.drawerSection"),
-                systemImage: "tray.2.fill",
+                title: appState.localized("general.cursorPalette"),
+                systemImage: "dial.medium.fill",
                 accentColor: .purple
             ) {
-                Toggle(appState.localized("corners.stashShelfToggle"), isOn: $appState.settings.isStashShelfEnabled)
-                    .font(.system(size: 12.5, weight: .medium))
-
-                Toggle(appState.localized("corners.scratchpadToggle"), isOn: $appState.settings.isScratchpadEnabled)
-                    .font(.system(size: 12.5, weight: .medium))
-
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(appState.localized("corners.drawerPosition"))
-                        .font(.system(size: 12.5, weight: .medium))
-                    Picker("", selection: $appState.drawerEdgePosition) {
-                        Text(appState.localized("corners.edgeLeft")).tag(EdgePosition.left)
-                        Text(appState.localized("corners.edgeRight")).tag(EdgePosition.right)
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                }
-
-                Divider()
-
                 Toggle(appState.localized("corners.cursorPaletteToggle"), isOn: $appState.settings.isCursorPaletteEnabled)
                     .font(.system(size: 12.5, weight: .medium))
-
-                Text(appState.localized("corners.drawerTip"))
-                    .font(.system(size: 11))
-                    .foregroundColor(.secondary)
             }
-            .overlay(highlightOverlay(for: .drawer, color: .purple))
         }
     }
 
@@ -364,8 +340,6 @@ public struct CornerQuadrantCard: View {
         case .timer: return appState.localized("corners.action.timer")
         case .keepAwake: return appState.localized("corners.action.keepAwake")
         case .mediaPlayback: return appState.localized("corners.action.mediaPlayback")
-        case .stashShelf: return appState.localized("general.stashShelf")
-        case .scratchpad: return appState.localized("general.scratchpad")
         case .none: return appState.localized("corners.action.none")
         @unknown default: return action.displayName
         }

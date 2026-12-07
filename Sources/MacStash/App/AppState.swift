@@ -15,8 +15,6 @@ public final class AppState: ObservableObject {
     public let nowPlaying = NowPlayingManager.shared
     public let keyboard = KeyboardBrightnessManager.shared
     public let keepAwake = KeepAwakeManager.shared
-    public let stashShelf = StashShelfManager.shared
-    public let scratchpad = ScratchpadManager.shared
     public let updater = AutoUpdateManager.shared
     public let profiles = AppProfileManager.shared
     public let haptics = HapticManager.shared
@@ -63,7 +61,6 @@ public final class AppState: ObservableObject {
         if cornerDwellDelay != settings.cornerDwellDelaySeconds { cornerDwellDelay = settings.cornerDwellDelaySeconds }
         if edgeSliderPlacement != settings.edgeSliderPlacement { edgeSliderPlacement = settings.edgeSliderPlacement }
         if edgeSliderPosition != settings.edgeSliderPosition { edgeSliderPosition = settings.edgeSliderPosition }
-        if drawerEdgePosition != settings.drawerEdgePosition { drawerEdgePosition = settings.drawerEdgePosition }
         if isSoundEnabled != settings.isSoundEnabled { isSoundEnabled = settings.isSoundEnabled }
         if soundVolume != settings.soundVolume { soundVolume = settings.soundVolume }
         let parsedHaptic = HapticIntensity(rawValue: settings.hapticIntensity.capitalized) ?? .medium
@@ -71,12 +68,9 @@ public final class AppState: ObservableObject {
 
         let overlayLayoutChanged = old.dialRadiusPoints != settings.dialRadiusPoints
             || old.isEdgeSlidersEnabled != settings.isEdgeSlidersEnabled
-            || old.isStashShelfEnabled != settings.isStashShelfEnabled
-            || old.isScratchpadEnabled != settings.isScratchpadEnabled
             || old.onlyOuterCorners != settings.onlyOuterCorners
             || old.edgeSliderPlacement != settings.edgeSliderPlacement
             || old.edgeSliderPosition != settings.edgeSliderPosition
-            || old.drawerEdgePosition != settings.drawerEdgePosition
 
         if overlayLayoutChanged {
             ScreenManager.shared.reconfigureOverlays()
@@ -93,20 +87,6 @@ public final class AppState: ObservableObject {
 
     public var effectiveHapticIntensity: HapticIntensity {
         settings.hapticFeedbackEnabled ? hapticIntensity : .off
-    }
-
-    public var hasDrawerFeatureActive: Bool {
-        settings.isStashShelfEnabled || settings.isScratchpadEnabled
-            || settings.cornerActions.values.contains(.stashShelf)
-            || settings.cornerActions.values.contains(.scratchpad)
-            || activeProfile.cornerActions.values.contains(.stashShelf)
-            || activeProfile.cornerActions.values.contains(.scratchpad)
-            || activeProfile.leftEdgeAction == .stashShelf
-            || activeProfile.leftEdgeAction == .scratchpad
-            || activeProfile.rightEdgeAction == .stashShelf
-            || activeProfile.rightEdgeAction == .scratchpad
-            || stashShelf.isShelfOpen
-            || scratchpad.isScratchpadOpen
     }
 
     private func scheduleSaveSettings() {
@@ -173,13 +153,6 @@ public final class AppState: ObservableObject {
         didSet {
             if !isSyncingSettings {
                 settings.edgeSliderPosition = edgeSliderPosition
-            }
-        }
-    }
-    @Published public var drawerEdgePosition: EdgePosition = Defaults.LeftEdgeDrawer.defaultPosition {
-        didSet {
-            if !isSyncingSettings {
-                settings.drawerEdgePosition = drawerEdgePosition
             }
         }
     }
@@ -254,7 +227,6 @@ public final class AppState: ObservableObject {
         self.soundVolume = loaded.soundVolume
         self.edgeSliderPlacement = loaded.edgeSliderPlacement
         self.edgeSliderPosition = loaded.edgeSliderPosition
-        self.drawerEdgePosition = loaded.drawerEdgePosition
         self.hapticIntensity = HapticIntensity(rawValue: loaded.hapticIntensity.capitalized) ?? .medium
 
         let defaults = UserDefaults.standard
@@ -547,10 +519,6 @@ public final class AppState: ObservableObject {
             }
         case .keepAwake:
             return keepAwake.dialProgress
-        case .stashShelf:
-            return min(1.0, Double(stashShelf.items.count) / 10.0)
-        case .scratchpad:
-            return scratchpad.text.isEmpty ? 0.0 : 1.0
         case .mediaPlayback:
             return Double(nowPlaying.progressFraction)
         case .none:
@@ -603,7 +571,7 @@ public final class AppState: ObservableObject {
             keepAwake.setFromDialProgress(Double(clamped))
         case .mediaPlayback:
             nowPlaying.seekToProgress(fraction: Double(clamped))
-        case .stashShelf, .scratchpad, .none:
+        case .none:
             break
         }
 
@@ -637,28 +605,6 @@ public final class AppState: ObservableObject {
             sound.playAccent(enabled: isSoundEnabled)
         case .keepAwake:
             keepAwake.toggle(defaultMinutes: settings.keepAwakeDefaultMinutes)
-            haptics.performBoundaryClick(intensity: effectiveHapticIntensity)
-            sound.playAccent(enabled: isSoundEnabled)
-        case .stashShelf:
-            if !settings.isStashShelfEnabled {
-                settings.isStashShelfEnabled = true
-                ScreenManager.shared.reconfigureOverlays()
-            }
-            stashShelf.isShelfOpen.toggle()
-            if stashShelf.isShelfOpen {
-                scratchpad.isScratchpadOpen = false
-            }
-            haptics.performBoundaryClick(intensity: effectiveHapticIntensity)
-            sound.playAccent(enabled: isSoundEnabled)
-        case .scratchpad:
-            if !settings.isScratchpadEnabled {
-                settings.isScratchpadEnabled = true
-                ScreenManager.shared.reconfigureOverlays()
-            }
-            scratchpad.isScratchpadOpen.toggle()
-            if scratchpad.isScratchpadOpen {
-                stashShelf.closeShelf()
-            }
             haptics.performBoundaryClick(intensity: effectiveHapticIntensity)
             sound.playAccent(enabled: isSoundEnabled)
         case .mediaPlayback:

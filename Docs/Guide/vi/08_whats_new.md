@@ -1,5 +1,15 @@
 # Lịch Sử Phiên Bản & Tính Năng Mới
 
+## Phiên bản 2.19.0 (2026-12-07)
+
+### Tinh Gọn Kiến Trúc & Loại Bỏ Ngăn Kéo Cạnh
+
+- **Loại Bỏ Hoàn Toàn Stash Shelf & Quick Scratchpad**: Gỡ bỏ triệt để tính năng Kệ thả tệp (Stash Shelf), Ghi chú nhanh (Scratchpad), cử chỉ lắc chuột khi kéo tệp và các phím tắt, cấu hình liên quan để giữ MacStash gọn nhẹ và tập trung.
+- **Giao Diện Điều Khiển Tinh Gọn**: Tối giản các mục Cài đặt (General, Hot Corners, Shortcuts), Vòng xoay góc, Thanh trượt cạnh và Trung tâm điều khiển Menu Bar xoay quanh 4 trụ cột: Corner Dials, Edge Sliders, Cursor Palette và Second Dock.
+- **Tương Thích Cấu Hình Cũ An Toàn**: Các tệp `settings.json` cũ từng gán `stashShelf` hoặc `scratchpad` được tự động chuyển về trạng thái tắt (`.none`) mà không làm mất cài đặt khác.
+
+---
+
 ## Phiên bản 2.18.1 (2026-12-01)
 
 ### Khôi Phục Dock macOS Gốc Tin Cậy & Cài Đặt Hợp Nhất

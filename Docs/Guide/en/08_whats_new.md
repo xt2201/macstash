@@ -1,5 +1,15 @@
 # Release Notes & Changelog
 
+## Version 2.19.0 (2026-12-07)
+
+### Streamlined Architecture & Edge Drawer Removal
+
+- **Removed Stash Shelf & Quick Scratchpad**: Completely removed the Stash Drop Shelf and Quick Scratchpad edge drawer features, shake-to-summon gesture, and associated hotkeys and settings to keep MacStash focused, lightweight, and distraction-free.
+- **Focused Control Surface**: Streamlined General, Hot Corners, and Shortcuts settings, Corner Dials, Edge Sliders, and Menu Bar Control Center around Corner Dials, Edge Sliders, Cursor Palette, and Second Dock.
+- **Safe Settings Migration**: Existing `settings.json` configurations referencing legacy shelf or scratchpad actions automatically migrate to `Disabled` (`.none`) without affecting other preferences.
+
+---
+
 ## Version 2.18.1 (2026-12-01)
 
 ### Reliability, Native Dock Restoration & Unified Settings

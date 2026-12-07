@@ -89,18 +89,6 @@ public struct CornerDesktopMapView: View {
                 }
             }
 
-            // Drawer Node (Left or Right)
-            if appState.settings.isStashShelfEnabled || appState.settings.isScratchpadEnabled {
-                let sameEdgeAsSlider = appState.isEdgeSlidersEnabled && (appState.drawerEdgePosition == appState.edgeSliderPosition)
-                HStack {
-                    if appState.drawerEdgePosition == .right { Spacer() }
-                    mapDrawerNode
-                        .padding(.leading, appState.drawerEdgePosition == .left ? (sameEdgeAsSlider ? 38 : 6) : 0)
-                        .padding(.trailing, appState.drawerEdgePosition == .right ? (sameEdgeAsSlider ? 38 : 6) : 0)
-                    if appState.drawerEdgePosition == .left { Spacer() }
-                }
-            }
-
             // Center Dock + Cursor Palette Pill Summary
             VStack(spacing: 6) {
                 if appState.settings.isCursorPaletteEnabled {
@@ -198,37 +186,6 @@ public struct CornerDesktopMapView: View {
         .buttonStyle(.plain)
     }
 
-    private var mapDrawerNode: some View {
-        Button {
-            withAnimation(.easeInOut(duration: 0.16)) {
-                focusedCorner = nil
-                focusedEdge = nil
-                highlightTarget = .drawer
-            }
-        } label: {
-            VStack(spacing: 4) {
-                if appState.settings.isStashShelfEnabled {
-                    Image(systemName: "tray.2.fill")
-                        .font(.system(size: 9, weight: .bold))
-                        .foregroundColor(.orange)
-                }
-                if appState.settings.isScratchpadEnabled {
-                    Image(systemName: "note.text")
-                        .font(.system(size: 9, weight: .bold))
-                        .foregroundColor(.yellow)
-                }
-            }
-            .padding(.horizontal, 6)
-            .padding(.vertical, 8)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.ultraThinMaterial))
-            .overlay(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(Color.purple.opacity(highlightTarget == .drawer ? 0.9 : 0.35), lineWidth: 1.0)
-            )
-        }
-        .buttonStyle(.plain)
-    }
-
     private func effectiveAction(for corner: CornerPosition) -> ControlAction {
         if let profAction = selectedProfile.cornerActions[corner] {
             return profAction
@@ -253,8 +210,6 @@ public struct CornerDesktopMapView: View {
         case .timer: return appState.localized("palette.timer")
         case .keepAwake: return appState.localized("corners.action.keepAwake")
         case .mediaPlayback: return appState.localized("corners.action.mediaPlayback")
-        case .stashShelf: return appState.localized("general.stashShelf")
-        case .scratchpad: return appState.localized("general.scratchpad")
         case .none: return appState.localized("corners.action.none")
         @unknown default: return action.displayName
         }

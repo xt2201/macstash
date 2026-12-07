@@ -121,22 +121,6 @@ public struct GeneralTab: View {
                     )
 
                     moduleTile(
-                        title: appState.localized("general.stashShelf"),
-                        systemImage: "tray.2.fill",
-                        tint: .orange,
-                        isOn: $appState.settings.isStashShelfEnabled,
-                        targetTab: "Hot Corners"
-                    )
-
-                    moduleTile(
-                        title: appState.localized("general.scratchpad"),
-                        systemImage: "note.text",
-                        tint: .yellow,
-                        isOn: $appState.settings.isScratchpadEnabled,
-                        targetTab: "Hot Corners"
-                    )
-
-                    moduleTile(
                         title: appState.localized("general.cursorPalette"),
                         systemImage: "dial.medium.fill",
                         tint: .purple,

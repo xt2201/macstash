@@ -9,6 +9,8 @@ public struct RadialLauncherView: View {
     @ObservedObject private var launcher = RadialLauncherManager.shared
     @Environment(\.colorScheme) private var colorScheme
 
+    @State private var wedgeRotationDeg: Double = 0.0
+
     public init(appState: AppState) {
         self.appState = appState
     }
@@ -23,7 +25,7 @@ public struct RadialLauncherView: View {
         let activeTint: Color = launcher.activeMode == .runningApps ? .mint : .cyan
 
         ZStack {
-            // 1. Liquid Glass Wheel Backdrop
+            // 1. Liquid Glass Wheel Backdrop (tapping highlighted wedge launches selected item)
             Circle()
                 .fill(.clear)
                 .frame(width: diameter, height: diameter)
@@ -33,6 +35,10 @@ public struct RadialLauncherView: View {
                     causticOpacity: 0.22,
                     isHighlighted: launcher.selectedIndex != nil
                 )
+                .contentShape(Circle())
+                .onTapGesture {
+                    activateCurrentSelection()
+                }
 
             // 2. Subtle Radial Dividers
             if items.count > 1 {
@@ -53,29 +59,26 @@ public struct RadialLauncherView: View {
                 .allowsHitTesting(false)
             }
 
-            // 3. Wedge Highlight Sector for Selected Slot
+            // 3. GPU-Accelerated Rotating Wedge Highlight Sector
             if let sel = launcher.selectedIndex, items.indices.contains(sel) {
-                let bounds = RadialWheelGeometry.wedgeAngles(index: sel, count: items.count)
+                let halfStep = items.count > 1 ? (.pi / Double(items.count)) : .pi
                 RadialWedgeShape(
-                    startAngle: .radians(bounds.start),
-                    endAngle: .radians(bounds.end),
+                    startAngle: .radians(-.pi / 2.0 - halfStep),
+                    endAngle: .radians(-.pi / 2.0 + halfStep),
                     innerRadius: cfg.deadZoneRadiusPoints + 2.0,
                     outerRadius: radius - 4.0
                 )
                 .fill(
                     RadialGradient(
-                        colors: [activeTint.opacity(0.28), activeTint.opacity(0.08)],
+                        colors: [activeTint.opacity(0.30), activeTint.opacity(0.09)],
                         center: .center,
                         startRadius: cfg.deadZoneRadiusPoints,
                         endRadius: radius
                     )
                 )
                 .frame(width: diameter, height: diameter)
+                .rotationEffect(.degrees(wedgeRotationDeg))
                 .allowsHitTesting(false)
-                .animation(
-                    shouldReduceMotion ? .easeInOut(duration: 0.1) : .spring(response: 0.2, dampingFraction: 0.8),
-                    value: sel
-                )
             }
 
             // 4. Radial App / File / Folder Slots
@@ -106,14 +109,7 @@ public struct RadialLauncherView: View {
                         tint: activeTint,
                         reduceMotion: shouldReduceMotion
                     ) {
-                        let opt = NSEvent.modifierFlags.contains(.option)
-                        if launcher.activateItem(item, optionHeld: opt) {
-                            appState.haptics.performBoundaryClick(intensity: appState.effectiveHapticIntensity)
-                            appState.sound.playAccent(enabled: appState.isSoundEnabled)
-                            if cfg.hideAfterLaunch {
-                                ScreenManager.shared.dismissRadialLauncher()
-                            }
-                        }
+                        activate(item: item)
                     }
                     .offset(x: offset.x, y: offset.y)
                 }
@@ -122,8 +118,55 @@ public struct RadialLauncherView: View {
             // 5. Center Hub Jewel (Mode Switcher & Selected Item Readout)
             centerHub(items: items, deadZoneRadius: cfg.deadZoneRadiusPoints, tint: activeTint, showLabels: cfg.showLabelsOnHover)
         }
+        .scaleEffect(launcher.isPresented ? 1.0 : (shouldReduceMotion ? 1.0 : 0.88))
+        .opacity(launcher.isPresented ? 1.0 : 0.0)
+        .animation(shouldReduceMotion ? .easeInOut(duration: 0.1) : .spring(response: 0.18, dampingFraction: 0.78), value: launcher.isPresented)
         .frame(width: launcher.panelDiameter, height: launcher.panelDiameter)
         .macStashTheme(appState.resolvedColorScheme)
+        .onChange(of: launcher.selectedIndex) { _, newSel in
+            updateWedgeRotation(selectedIndex: newSel, count: items.count, reduceMotion: shouldReduceMotion)
+        }
+    }
+
+    private func updateWedgeRotation(selectedIndex: Int?, count: Int, reduceMotion: Bool) {
+        guard let sel = selectedIndex, count > 0 else { return }
+        let stepDeg = 360.0 / Double(count)
+        let targetMod = Double(sel) * stepDeg
+
+        // Shortest-path angular delta so wrap-around (e.g., slot 7 -> 0) never spins backwards.
+        var delta = (targetMod - wedgeRotationDeg).truncatingRemainder(dividingBy: 360.0)
+        if delta > 180.0 { delta -= 360.0 }
+        if delta < -180.0 { delta += 360.0 }
+
+        if reduceMotion {
+            wedgeRotationDeg += delta
+        } else {
+            withAnimation(.spring(response: 0.16, dampingFraction: 0.82)) {
+                wedgeRotationDeg += delta
+            }
+        }
+    }
+
+    private func activateCurrentSelection() {
+        let reveal = NSEvent.modifierFlags.contains(.command)
+        if launcher.activateSelected(revealInFinder: reveal) {
+            appState.haptics.performBoundaryClick(intensity: appState.effectiveHapticIntensity)
+            appState.sound.playAccent(enabled: appState.isSoundEnabled)
+            if launcher.config.hideAfterLaunch {
+                ScreenManager.shared.dismissRadialLauncher()
+            }
+        }
+    }
+
+    private func activate(item: RadialLauncherItem) {
+        let reveal = NSEvent.modifierFlags.contains(.command)
+        if launcher.activateItem(item, revealInFinder: reveal) {
+            appState.haptics.performBoundaryClick(intensity: appState.effectiveHapticIntensity)
+            appState.sound.playAccent(enabled: appState.isSoundEnabled)
+            if launcher.config.hideAfterLaunch {
+                ScreenManager.shared.dismissRadialLauncher()
+            }
+        }
     }
 
     @ViewBuilder
@@ -144,7 +187,7 @@ public struct RadialLauncherView: View {
                         .foregroundColor(.primary)
                         .lineLimit(2)
                         .multilineTextAlignment(.center)
-                        .minimumScaleFactor(0.75)
+                        .minimumScaleFactor(0.72)
 
                     if launcher.isRunning(item) || launcher.activeMode == .runningApps {
                         Text(appState.localized("launcher.runningBadge"))
@@ -200,43 +243,43 @@ private struct RadialLauncherSlotView: View {
 
     var body: some View {
         Button(action: onActivate) {
-            ZStack(alignment: .bottomTrailing) {
-                Image(nsImage: icon)
-                    .resizable()
-                    .interpolation(.high)
-                    .aspectRatio(contentMode: .fit)
-                    .frame(width: iconSize, height: iconSize)
-                    .clipShape(RoundedRectangle(cornerRadius: iconSize * 0.22, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: iconSize * 0.22, style: .continuous)
-                            .strokeBorder(isFrontmost ? tint.opacity(0.85) : Color.clear, lineWidth: 1.5)
-                    )
-                    .shadow(color: Color.black.opacity(isSelected ? 0.30 : 0.16), radius: isSelected ? 8 : 3, y: 2)
-
-                if let badge = badgeText {
-                    Text(badge)
-                        .font(.system(size: 8.5, weight: .bold, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundColor(isSelected ? .black : .primary)
-                        .padding(.horizontal, 4)
-                        .padding(.vertical, 1)
-                        .background(
-                            Capsule(style: .continuous)
-                                .fill(isSelected ? tint : Color.primary.opacity(0.14))
-                        )
-                        .offset(x: 4, y: 4)
+            Image(nsImage: icon)
+                .resizable()
+                .interpolation(.high)
+                .aspectRatio(contentMode: .fit)
+                .frame(width: iconSize, height: iconSize)
+                .clipShape(RoundedRectangle(cornerRadius: iconSize * 0.22, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: iconSize * 0.22, style: .continuous)
+                        .strokeBorder(isFrontmost ? tint.opacity(0.85) : Color.clear, lineWidth: 1.5)
+                )
+                .overlay(alignment: .bottomTrailing) {
+                    if let badge = badgeText {
+                        Text(badge)
+                            .font(.system(size: 8.5, weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundColor(isSelected ? .black : .primary)
+                            .padding(.horizontal, 4)
+                            .padding(.vertical, 1)
+                            .background(
+                                Capsule(style: .continuous)
+                                    .fill(isSelected ? tint : Color.primary.opacity(0.14))
+                            )
+                            .offset(x: 4, y: 4)
+                    }
                 }
-
-                if isRunning {
-                    Circle()
-                        .fill(Color.mint)
-                        .frame(width: 6, height: 6)
-                        .overlay(Circle().strokeBorder(Color.black.opacity(0.35), lineWidth: 0.6))
-                        .offset(x: -iconSize * 0.42, y: 5)
+                .overlay(alignment: .bottom) {
+                    if isRunning {
+                        Circle()
+                            .fill(Color.mint)
+                            .frame(width: 6, height: 6)
+                            .overlay(Circle().strokeBorder(Color.black.opacity(0.35), lineWidth: 0.6))
+                            .offset(y: 7)
+                    }
                 }
-            }
-            .scaleEffect(isSelected ? 1.18 : 1.0)
-            .animation(reduceMotion ? .easeInOut(duration: 0.1) : .spring(response: 0.18, dampingFraction: 0.72), value: isSelected)
+                .shadow(color: Color.black.opacity(isSelected ? 0.30 : 0.16), radius: isSelected ? 8 : 3, y: 2)
+                .scaleEffect(isSelected ? 1.18 : 1.0)
+                .animation(reduceMotion ? .easeInOut(duration: 0.1) : .spring(response: 0.16, dampingFraction: 0.72), value: isSelected)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(item.displayName)

@@ -237,7 +237,7 @@ public final class ScreenManager: ObservableObject {
         }
 
         let now = ProcessInfo.processInfo.systemUptime
-        if !isClick {
+        if !isClick && !appState.radialLauncher.isPresented {
             if now - lastMouseEvalTime < 0.012 {
                 return
             }
@@ -247,17 +247,14 @@ public final class ScreenManager: ObservableObject {
         let isDragging = (NSEvent.pressedMouseButtons != 0 && !isClick)
 
         if appState.radialLauncher.isPresented, let launcherFrame = radialLauncherPanel?.frame {
-            let offset = CGPoint(x: mouseLoc.x - launcherFrame.midX, y: launcherFrame.midY - mouseLoc.y)
-            let newSel = RadialWheelGeometry.selectedSlotIndex(
-                cursorOffset: offset,
-                count: appState.radialLauncher.activeItems.count,
-                deadZoneRadius: appState.radialLauncher.config.deadZoneRadiusPoints
-            )
-            if newSel != appState.radialLauncher.selectedIndex {
-                appState.radialLauncher.selectedIndex = newSel
-                if newSel != nil {
-                    HapticManager.shared.performDetentTick(intensity: appState.effectiveHapticIntensity)
-                }
+            let movedEnough: Bool = {
+                guard let last = lastLauncherMouseLocation else { return true }
+                return hypot(mouseLoc.x - last.x, mouseLoc.y - last.y) >= 1.5
+            }()
+            if movedEnough {
+                lastLauncherMouseLocation = mouseLoc
+                isLauncherKeyboardDriving = false
+                updateRadialLauncherSelection(for: mouseLoc, launcherFrame: launcherFrame, emitHaptics: true)
             }
         }
 
@@ -1012,6 +1009,23 @@ public final class ScreenManager: ObservableObject {
     private var isRadialLauncherHoldActive: Bool = false
     private var wasLauncherModifierComboHeld: Bool = false
     private var launcherModifierCooldownSuppress: Bool = false
+    private var lastLauncherMouseLocation: NSPoint? = nil
+    private var isLauncherKeyboardDriving: Bool = false
+
+    private func updateRadialLauncherSelection(for mouseLoc: NSPoint, launcherFrame: NSRect, emitHaptics: Bool) {
+        let offset = CGPoint(x: mouseLoc.x - launcherFrame.midX, y: launcherFrame.midY - mouseLoc.y)
+        let newSel = RadialWheelGeometry.selectedSlotIndex(
+            cursorOffset: offset,
+            count: appState.radialLauncher.activeItems.count,
+            deadZoneRadius: appState.radialLauncher.config.deadZoneRadiusPoints
+        )
+        if newSel != appState.radialLauncher.selectedIndex {
+            appState.radialLauncher.selectedIndex = newSel
+            if emitHaptics && newSel != nil {
+                HapticManager.shared.performDetentTick(intensity: appState.effectiveHapticIntensity)
+            }
+        }
+    }
 
     private func handleModifierOnlyLauncherTrigger(_ event: NSEvent) {
         let s = appState.settings
@@ -1085,15 +1099,20 @@ public final class ScreenManager: ObservableObject {
         }
 
         isRadialLauncherHoldActive = (launcher.config.triggerStyle == .holdAndRelease)
+        lastLauncherMouseLocation = mouse
+        isLauncherKeyboardDriving = false
         radialLauncherPanel?.ignoresMouseEvents = false
         radialLauncherPanel?.setFrame(rect, display: true)
         radialLauncherPanel?.orderFrontRegardless()
         launcher.isPresented = true
+        updateRadialLauncherSelection(for: mouse, launcherFrame: rect, emitHaptics: false)
         HapticManager.shared.performDetentTick(intensity: appState.effectiveHapticIntensity)
     }
 
     public func dismissRadialLauncher() {
         isRadialLauncherHoldActive = false
+        lastLauncherMouseLocation = nil
+        isLauncherKeyboardDriving = false
         radialLauncherPanel?.orderOut(nil)
         radialLauncherPanel?.ignoresMouseEvents = true
         appState.radialLauncher.isPresented = false
@@ -1114,8 +1133,11 @@ public final class ScreenManager: ObservableObject {
         }()
 
         if modifierReleased || triggerKeyReleased {
-            let optionHeld = currentFlags.contains(.option)
-            _ = appState.radialLauncher.activateSelected(optionHeld: optionHeld)
+            if !isLauncherKeyboardDriving, let launcherFrame = radialLauncherPanel?.frame {
+                updateRadialLauncherSelection(for: NSEvent.mouseLocation, launcherFrame: launcherFrame, emitHaptics: false)
+            }
+            let revealInFinder = currentFlags.contains(.command)
+            _ = appState.radialLauncher.activateSelected(revealInFinder: revealInFinder)
             dismissRadialLauncher()
             HapticManager.shared.performBoundaryClick(intensity: appState.effectiveHapticIntensity)
         }
@@ -1123,26 +1145,29 @@ public final class ScreenManager: ObservableObject {
 
     private func handleRadialLauncherKeyDown(_ event: NSEvent) -> Bool {
         let launcher = appState.radialLauncher
-        let optionHeld = event.modifierFlags.contains(.option)
+        let revealInFinder = event.modifierFlags.contains(.command)
 
         switch event.keyCode {
         case 48: // Tab
+            isLauncherKeyboardDriving = true
             launcher.toggleMode()
             HapticManager.shared.performDetentTick(intensity: appState.effectiveHapticIntensity)
             return true
         case 36, 49: // Return or Space
-            if launcher.activateSelected(optionHeld: optionHeld) {
+            if launcher.activateSelected(revealInFinder: revealInFinder) {
                 HapticManager.shared.performBoundaryClick(intensity: appState.effectiveHapticIntensity)
-                if launcher.config.hideAfterLaunch {
+                if launcher.config.hideAfterLaunch || isRadialLauncherHoldActive {
                     dismissRadialLauncher()
                 }
             }
             return true
         case 123, 126: // Left / Up
+            isLauncherKeyboardDriving = true
             launcher.selectPrevious()
             HapticManager.shared.performDetentTick(intensity: appState.effectiveHapticIntensity)
             return true
         case 124, 125: // Right / Down
+            isLauncherKeyboardDriving = true
             launcher.selectNext()
             HapticManager.shared.performDetentTick(intensity: appState.effectiveHapticIntensity)
             return true
@@ -1159,7 +1184,7 @@ public final class ScreenManager: ObservableObject {
 
         let digitMap: [UInt16: Int] = [18: 0, 19: 1, 20: 2, 21: 3, 23: 4, 22: 5, 26: 6, 28: 7, 25: 8]
         if let idx = digitMap[event.keyCode], isCleanOrHoldModifier {
-            if launcher.activateItem(at: idx, optionHeld: optionHeld) {
+            if launcher.activateItem(at: idx, revealInFinder: revealInFinder) {
                 HapticManager.shared.performBoundaryClick(intensity: appState.effectiveHapticIntensity)
                 if launcher.config.hideAfterLaunch || isRadialLauncherHoldActive {
                     dismissRadialLauncher()
@@ -1169,6 +1194,7 @@ public final class ScreenManager: ObservableObject {
         }
 
         if isCleanOrHoldModifier, let letter = letterForKeyCode(event.keyCode) {
+            isLauncherKeyboardDriving = true
             if launcher.selectByLetter(letter) {
                 HapticManager.shared.performDetentTick(intensity: appState.effectiveHapticIntensity)
             }

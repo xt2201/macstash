@@ -1,5 +1,15 @@
 # Lịch Sử Phiên Bản & Tính Năng Mới
 
+## Phiên bản 2.20.1 (2026-12-07)
+
+### Tối Ưu Độ Chính Xác, Độ Mượt 120Hz & Logic Mở App
+
+- **Bắt Điểm Flick & Thả Phím Chính Xác Tuyệt Đối**: Tính lại góc con trỏ ngay tại thời điểm thả phím `Control+Option` và tách biệt điều hướng bàn phím (`Mũi tên`, `A–Z`) khỏi timer chuột đứng yên.
+- **Xoay Ô Sáng 120Hz & Hiệu Ứng Bloom**: Chuyển động xoay ô chọn mượt mà theo đường ngắn nhất trên GPU, hiệu ứng mở bánh xe, chấm báo chạy căn giữa chuẩn xác và bấm được toàn bộ vùng ô chọn.
+- **Mở App/Tệp Tin Tin Cậy**: Khắc phục xung đột phím `Option` khi mở tệp/thư mục (`Command+Click` để hiện trong Finder) và cải thiện việc phục hồi cửa sổ đang thu nhỏ.
+
+---
+
 ## Phiên bản 2.20.0 (2026-12-07)
 
 ### Bánh Xe Khởi Chạy Ứng Dụng (Kiểu Launchy)

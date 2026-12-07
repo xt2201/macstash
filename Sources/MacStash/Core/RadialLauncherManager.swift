@@ -72,13 +72,16 @@ public final class RadialLauncherManager: ObservableObject {
         runningBundleIDs = Set(regularApps.compactMap(\.bundleIdentifier))
 
         let selfBundleID = Bundle.main.bundleIdentifier
+        let existingByKey = Dictionary(uniqueKeysWithValues: runningAppItems.map { ($0.bundleIdentifier ?? $0.path, $0.id) })
         runningAppItems = regularApps
             .filter { $0.bundleIdentifier != selfBundleID }
             .prefix(Defaults.RadialLauncher.maxItems)
             .compactMap { app in
                 guard let url = app.bundleURL else { return nil }
                 let name = app.localizedName ?? url.deletingPathExtension().lastPathComponent
+                let key = app.bundleIdentifier ?? url.path
                 return RadialLauncherItem(
+                    id: existingByKey[key] ?? UUID(),
                     kind: .app,
                     path: url.path,
                     bundleIdentifier: app.bundleIdentifier,
@@ -146,29 +149,37 @@ public final class RadialLauncherManager: ObservableObject {
     // MARK: - Activation
 
     @discardableResult
-    public func activateSelected(optionHeld: Bool = false) -> Bool {
+    public func activateSelected(revealInFinder: Bool = false) -> Bool {
         guard let index = selectedIndex, activeItems.indices.contains(index) else {
             return false
         }
-        return activateItem(activeItems[index], optionHeld: optionHeld)
+        return activateItem(activeItems[index], revealInFinder: revealInFinder)
     }
 
     @discardableResult
-    public func activateItem(at index: Int, optionHeld: Bool = false) -> Bool {
+    public func activateItem(at index: Int, revealInFinder: Bool = false) -> Bool {
         guard activeItems.indices.contains(index) else { return false }
-        return activateItem(activeItems[index], optionHeld: optionHeld)
+        return activateItem(activeItems[index], revealInFinder: revealInFinder)
     }
 
     @discardableResult
-    public func activateItem(_ item: RadialLauncherItem, optionHeld: Bool = false) -> Bool {
-        let url = URL(fileURLWithPath: item.path)
-        guard FileManager.default.fileExists(atPath: item.path) else {
+    public func activateItem(_ item: RadialLauncherItem, revealInFinder: Bool = false) -> Bool {
+        let resolvedURL: URL? = {
+            if FileManager.default.fileExists(atPath: item.path) {
+                return URL(fileURLWithPath: item.path)
+            }
+            if let bid = item.bundleIdentifier {
+                return NSWorkspace.shared.urlForApplication(withBundleIdentifier: bid)
+            }
+            return nil
+        }()
+        guard let url = resolvedURL else {
             AppLogger.lifecycle.warning("RadialLauncher item missing at path: \(item.path, privacy: .public)")
             return false
         }
 
         if item.kind != .app {
-            if optionHeld {
+            if revealInFinder {
                 NSWorkspace.shared.activateFileViewerSelecting([url])
             } else {
                 NSWorkspace.shared.open(url)
@@ -176,14 +187,19 @@ public final class RadialLauncherManager: ObservableObject {
             return true
         }
 
+        if revealInFinder {
+            NSWorkspace.shared.activateFileViewerSelecting([url])
+            return true
+        }
+
         let runningApp: NSRunningApplication? = {
             if let bid = item.bundleIdentifier {
                 return NSWorkspace.shared.runningApplications.first(where: { $0.bundleIdentifier == bid && !$0.isTerminated })
             }
-            return NSWorkspace.shared.runningApplications.first(where: { $0.bundleURL?.path == item.path && !$0.isTerminated })
+            return NSWorkspace.shared.runningApplications.first(where: { $0.bundleURL?.path == url.path && !$0.isTerminated })
         }()
 
-        if let app = runningApp {
+        if let app = runningApp, item.launchBehavior != .standard {
             if item.launchBehavior == .toggleHideIfActive && app.isActive {
                 app.hide()
                 return true

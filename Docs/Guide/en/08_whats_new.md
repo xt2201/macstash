@@ -1,5 +1,15 @@
 # Release Notes & Changelog
 
+## Version 2.20.1 (2026-12-07)
+
+### Radial Launcher Precision, Smoothness & Reliability
+
+- **Exact Flick-and-Release Accuracy**: Recomputes polar selection at the exact instant of key release and isolates keyboard navigation (`Arrows`, `A–Z`) from stationary mouse timer ticks.
+- **120Hz Rotating Wedge & Entrance Bloom**: GPU-accelerated shortest-path wedge rotation, smooth entrance bloom, centered running dots, and full-wedge click support.
+- **Reliable App/File Launching**: Fixed `Control+Option` modifier interference when opening files/folders (`Command`-click reveals in Finder) and improved window unminimization on activation.
+
+---
+
 ## Version 2.20.0 (2026-12-07)
 
 ### Radial App Launcher & Switcher (Launchy-Style)

@@ -5,6 +5,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [2.20.1] - 2026-12-07
+
+### Fixed
+- **Radial Launcher Release-Time Ray-Cast & Keyboard/Mouse Isolation**: Recomputes polar slot selection from `NSEvent.mouseLocation` at the exact instant of Hold & Release key-up, bypasses the 12ms mouse throttle while the wheel is open, and guards against the 40ms `cursorTrackingTimer` overwriting Arrow/`A–Z` keyboard selection when the mouse is stationary.
+- **File/Folder Activation vs Trigger Modifier Conflict**: Switched Reveal in Finder modifier to `Command` (`Cmd+Click` / `Cmd+Return`) so holding `Control+Option` never hijacks file/folder opening into Reveal in Finder.
+- **Reliable App Activation & Running Snapshot Stability**: Uses `NSWorkspace.shared.openApplication` for `.standard` items (reliably unminimizing windows and opening Finder windows), resolves moved apps by `bundleIdentifier` fallback, and preserves stable UUIDs across `Running Apps` snapshots.
+
+### Changed
+- **120Hz Rotating Wedge, Entrance Bloom & Full-Wedge Click**: Replaced snapping wedge redraws with GPU-accelerated shortest-path `rotationEffect`, added a `0.18s` Liquid Glass entrance bloom, centered running indicator dots cleanly below each icon, and made the entire highlighted wedge clickable.
+
+---
+
 ## [2.20.0] - 2026-12-07
 
 ### Added

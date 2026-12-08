@@ -34,6 +34,10 @@ public struct MenuBarNowPlayingCard: View {
             let secs = scrubFraction * nowPlaying.duration
             return String(format: "%d:%02d", Int(secs) / 60, Int(secs) % 60)
         }
+        if nowPlaying.isInteractiveScrubbing {
+            let secs = nowPlaying.liveScrubTime
+            return String(format: "%d:%02d", Int(secs) / 60, Int(secs) % 60)
+        }
         return nowPlaying.formattedElapsedTime
     }
 
@@ -104,7 +108,7 @@ public struct MenuBarNowPlayingCard: View {
                                         primaryTint: nowPlaying.artworkTint,
                                         secondaryTint: nowPlaying.artworkSecondaryTint
                                     )
-                                    .frame(width: 24, height: 16)
+                                    .frame(width: 26, height: 18)
                                 }
                             }
                         }
@@ -209,18 +213,18 @@ public struct MenuBarNowPlayingCard: View {
                                 .position(x: thumbCenterX, y: h * 0.5)
                         }
                         .frame(width: w, height: h, alignment: .leading)
-                        .contentShape(Rectangle())
-                        .gesture(
-                            DragGesture(minimumDistance: 0)
-                                .onChanged { value in
+                        .overlay(
+                            ScrubberInteractionOverlay(
+                                isEnabled: nowPlaying.duration > 0,
+                                thumbRadius: thumbRadius,
+                                onHoverChanged: { isScrubberHovered = $0 },
+                                onScrubChanged: { fraction in
                                     guard nowPlaying.duration > 0 else { return }
                                     isScrubbing = true
-                                    let fraction = max(0.0, min(1.0, (value.location.x - thumbRadius) / usableW))
                                     scrubFraction = fraction
                                     nowPlaying.previewInteractiveScrub(toFraction: fraction)
-                                }
-                                .onEnded { value in
-                                    let fraction = max(0.0, min(1.0, (value.location.x - thumbRadius) / usableW))
+                                },
+                                onScrubEnded: { fraction in
                                     scrubFraction = fraction
                                     isScrubbing = false
                                     if nowPlaying.duration > 0 {
@@ -228,10 +232,10 @@ public struct MenuBarNowPlayingCard: View {
                                         nowPlaying.commitInteractiveScrub()
                                     }
                                 }
+                            )
                         )
-                        .onHover { isScrubberHovered = $0 }
                     }
-                    .frame(height: 12)
+                    .frame(height: 16)
 
                     Text(nowPlaying.duration > 0 ? nowPlaying.formattedDuration : "--:--")
                         .font(.system(size: 9, weight: .medium, design: .monospaced))

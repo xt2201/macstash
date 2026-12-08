@@ -148,6 +148,10 @@ public struct EdgeMediaControlView: View {
         .frame(width: 56)
         .onAppear {
             nowPlaying.refreshNowPlaying()
+            nowPlaying.setVisualizerConsumer("edgeControl", active: true)
+        }
+        .onDisappear {
+            nowPlaying.setVisualizerConsumer("edgeControl", active: false)
         }
     }
 
@@ -192,17 +196,18 @@ public struct EdgeMediaControlView: View {
                         .position(x: thumbCenterX, y: h * 0.5)
                 }
                 .frame(width: w, height: h, alignment: .leading)
-                .contentShape(Rectangle())
-                .gesture(
-                    DragGesture(minimumDistance: 0)
-                        .onChanged { value in
+                .overlay(
+                    ScrubberInteractionOverlay(
+                        isEnabled: nowPlaying.duration > 0.0,
+                        thumbRadius: thumbRadius,
+                        onHoverChanged: { _ in },
+                        onScrubChanged: { fraction in
+                            guard nowPlaying.duration > 0.0 else { return }
                             isScrubbing = true
-                            let fraction = max(0.0, min(1.0, (value.location.x - thumbRadius) / usableW))
                             scrubFraction = fraction
                             nowPlaying.previewInteractiveScrub(toFraction: fraction)
-                        }
-                        .onEnded { value in
-                            let fraction = max(0.0, min(1.0, (value.location.x - thumbRadius) / usableW))
+                        },
+                        onScrubEnded: { fraction in
                             scrubFraction = fraction
                             isScrubbing = false
                             if nowPlaying.duration > 0.0 {
@@ -210,9 +215,10 @@ public struct EdgeMediaControlView: View {
                                 nowPlaying.commitInteractiveScrub()
                             }
                         }
+                    )
                 )
             }
-            .frame(width: 44, height: 12)
+            .frame(width: 44, height: 14)
 
             // Time readout
             Text(nowPlaying.duration > 0 ? "\(nowPlaying.formattedElapsedTime) / \(nowPlaying.formattedDuration)" : nowPlaying.formattedElapsedTime)

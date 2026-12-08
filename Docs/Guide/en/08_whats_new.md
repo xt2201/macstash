@@ -1,5 +1,14 @@
 # Release Notes & Changelog
 
+## Version 2.22.1 (2026-12-08)
+
+### Reliable Scrubber Tracking, Swipe Switching & Session Deduplication
+
+- **Native AppKit Audio Scrubber**: Upgraded horizontal scrubbers in the Menu Bar card and Edge Bar media views with native `mouseDown` / `trackEvents` tracking so click-to-seek and drag-scrubbing respond immediately inside popovers and non-activating panels.
+- **Rock-Solid Two-Finger Swipe & Session Auto-Focus**: Switched two-finger swipe detection to a transparent local scroll monitor, eliminated duplicate `com.apple.WebKit.GPU` ghost sessions, automatically switched focus when a newly active player starts playing, and sharpened 30fps equalizer bar animation.
+
+---
+
 ## Version 2.22.0 (2026-12-08)
 
 ### Multi-Audio Carousel, Two-Finger Swipe & Live Beat Fix

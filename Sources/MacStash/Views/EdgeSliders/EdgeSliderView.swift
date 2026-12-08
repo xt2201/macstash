@@ -148,7 +148,7 @@ public struct EdgeSliderView: View {
                     if hovering {
                         cancelCollapse()
                         ScreenManager.shared.cancelEdgeHideTimer(edge: edge)
-                    } else if !isDragging && isExpanded && !interactionState.isAudioOutputMenuOpen {
+                    } else if !isDragging && isExpanded && !interactionState.isAudioOutputMenuOpen && !nowPlaying.isInteractiveScrubbing {
                         scheduleCollapse()
                         scheduleVolumeClose()
                         ScreenManager.shared.scheduleEdgeHideTimer(edge: edge)

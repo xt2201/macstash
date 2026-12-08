@@ -319,9 +319,11 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
                 )
             }
 
-            // Also scan NSWorkspace.shared.runningApplications for active media/browser/WebKit GPU processes
+            // Also scan NSWorkspace.shared.runningApplications for active standalone media/browser apps.
+            // Omit `com.apple.WebKit.GPU` here because WebKit media players already register with
+            // MRMediaRemoteGetNowPlayingClients carrying their real parentBundleID; scanning arbitrary
+            // WebKit.GPU XPC helpers causes unrelated apps (e.g. Google Drive) to echo another tab's media.
             let candidatePrefixes = [
-                "com.apple.WebKit.GPU",
                 "com.apple.Music",
                 "com.spotify.client",
                 "com.pauldavis.crest",
@@ -446,9 +448,26 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
                 for snap in sorted where !snap.title.isEmpty || snap.isPlaying {
                     let effectiveID = !snap.parentBundleID.isEmpty ? snap.parentBundleID : snap.bundleID
                     let key = "\(snap.pid):\(effectiveID)"
-                    if seenKeys.insert(key).inserted {
-                        uniqueSessions.append(snap)
+                    guard seenKeys.insert(key).inserted else { continue }
+
+                    let isWebKit = snap.bundleID == "com.apple.WebKit.GPU" || snap.parentBundleID == "com.apple.WebKit.GPU"
+                    let cleanTitle = snap.title.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if isWebKit, !cleanTitle.isEmpty {
+                        let cleanArtist = snap.artist.trimmingCharacters(in: .whitespacesAndNewlines)
+                        let roundedDur = Int(round(snap.duration))
+                        let mirrorsExisting = uniqueSessions.contains { existing in
+                            (existing.bundleID == "com.apple.WebKit.GPU" || existing.parentBundleID == "com.apple.WebKit.GPU")
+                                && existing.title.trimmingCharacters(in: .whitespacesAndNewlines) == cleanTitle
+                                && existing.artist.trimmingCharacters(in: .whitespacesAndNewlines) == cleanArtist
+                                && Int(round(existing.duration)) == roundedDur
+                                && abs(existing.elapsedTime - snap.elapsedTime) < 1.25
+                        }
+                        if mirrorsExisting {
+                            continue
+                        }
                     }
+
+                    uniqueSessions.append(snap)
                 }
 
                 if let best = uniqueSessions.first {
@@ -748,6 +767,9 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
             self?.collectAndEmit(deduplicateArtwork: true)
         }
         queue.asyncAfter(deadline: .now() + 0.45) { [weak self] in
+            self?.collectAndEmit(deduplicateArtwork: true)
+        }
+        queue.asyncAfter(deadline: .now() + 0.95) { [weak self] in
             self?.collectAndEmit(deduplicateArtwork: true)
         }
     }

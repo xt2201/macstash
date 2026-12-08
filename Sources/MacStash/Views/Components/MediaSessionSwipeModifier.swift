@@ -42,11 +42,49 @@ public struct VerticalSwipePagerBackground: NSViewRepresentable {
         private var accumulatedDeltaY: Double = 0.0
         private var didTriggerThisGesture: Bool = false
         private var lastTriggerUptime: TimeInterval = 0.0
+        nonisolated(unsafe) private var scrollMonitor: Any?
 
-        public override func scrollWheel(with event: NSEvent) {
-            guard isSwipeEnabled else {
-                super.scrollWheel(with: event)
-                return
+        deinit {
+            if let monitor = scrollMonitor {
+                NSEvent.removeMonitor(monitor)
+                scrollMonitor = nil
+            }
+        }
+
+        // Remain invisible to mouse clicks, buttons, tooltips, and scrubbers
+        public override func hitTest(_ point: NSPoint) -> NSView? {
+            nil
+        }
+
+        public override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            removeScrollMonitor()
+            guard window != nil else { return }
+
+            scrollMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+                guard let self = self else { return event }
+                return self.handleScrollMonitorEvent(event)
+            }
+        }
+
+        private func removeScrollMonitor() {
+            if let monitor = scrollMonitor {
+                NSEvent.removeMonitor(monitor)
+                scrollMonitor = nil
+            }
+        }
+
+        private func handleScrollMonitorEvent(_ event: NSEvent) -> NSEvent? {
+            guard isSwipeEnabled,
+                  !isHiddenOrHasHiddenAncestor,
+                  let win = self.window,
+                  event.window === win else {
+                return event
+            }
+
+            let localPoint = convert(event.locationInWindow, from: nil)
+            guard bounds.contains(localPoint) else {
+                return event
             }
 
             if event.phase == .began || event.phase == .mayBegin {
@@ -55,19 +93,23 @@ public struct VerticalSwipePagerBackground: NSViewRepresentable {
             }
 
             if event.phase == .ended || event.phase == .cancelled {
+                let consumed = didTriggerThisGesture
                 accumulatedDeltaY = 0.0
                 didTriggerThisGesture = false
-                return
+                return consumed ? nil : event
             }
 
-            guard !didTriggerThisGesture else { return }
+            if event.hasPreciseScrollingDeltas && !event.momentumPhase.isEmpty {
+                return didTriggerThisGesture ? nil : event
+            }
 
             let rawY = event.hasPreciseScrollingDeltas ? Double(event.scrollingDeltaY) : Double(event.deltaY * 10.0)
             let rawX = event.hasPreciseScrollingDeltas ? Double(event.scrollingDeltaX) : Double(event.deltaX * 10.0)
-            guard abs(rawY) >= abs(rawX) else {
-                super.scrollWheel(with: event)
-                return
+            guard abs(rawY) >= abs(rawX), abs(rawY) > 0.01 else {
+                return didTriggerThisGesture ? nil : event
             }
+
+            guard !didTriggerThisGesture else { return nil }
 
             let normalized = ScrollInputPolicy.normalize(
                 rawDeltaX: rawX,
@@ -83,14 +125,13 @@ public struct VerticalSwipePagerBackground: NSViewRepresentable {
                 lastTriggerUptime = now
                 let goNext = accumulatedDeltaY > 0
                 accumulatedDeltaY = 0.0
-                Task { @MainActor [weak self] in
-                    if goNext {
-                        self?.onSwipeNext?()
-                    } else {
-                        self?.onSwipePrevious?()
-                    }
+                if goNext {
+                    onSwipeNext?()
+                } else {
+                    onSwipePrevious?()
                 }
             }
+            return nil
         }
     }
 }

@@ -55,6 +55,10 @@ public struct EdgeMediaIslandView: View {
         expandedIslandView
             .onAppear {
                 nowPlaying.pollLivePlaybackPosition()
+                nowPlaying.setVisualizerConsumer("edgeIsland", active: true)
+            }
+            .onDisappear {
+                nowPlaying.setVisualizerConsumer("edgeIsland", active: false)
             }
     }
 
@@ -137,7 +141,7 @@ public struct EdgeMediaIslandView: View {
                         primaryTint: nowPlaying.artworkTint,
                         secondaryTint: nowPlaying.artworkSecondaryTint
                     )
-                    .frame(width: 24, height: 16)
+                    .frame(width: 26, height: 18)
                 }
             }
             .background(
@@ -403,17 +407,18 @@ public struct EdgeMediaIslandView: View {
                     }
                 }
                 .frame(width: w, height: h, alignment: .leading)
-                .contentShape(Rectangle())
-                .gesture(
-                    DragGesture(minimumDistance: 0)
-                        .onChanged { value in
+                .overlay(
+                    ScrubberInteractionOverlay(
+                        isEnabled: nowPlaying.duration > 0.0,
+                        thumbRadius: thumbRadius,
+                        onHoverChanged: { _ in },
+                        onScrubChanged: { fraction in
+                            guard nowPlaying.duration > 0.0 else { return }
                             isScrubbing = true
-                            let fraction = max(0.0, min(1.0, (value.location.x - thumbRadius) / usableW))
                             scrubFraction = fraction
                             nowPlaying.previewInteractiveScrub(toFraction: fraction)
-                        }
-                        .onEnded { value in
-                            let fraction = max(0.0, min(1.0, (value.location.x - thumbRadius) / usableW))
+                        },
+                        onScrubEnded: { fraction in
                             scrubFraction = fraction
                             isScrubbing = false
                             if nowPlaying.duration > 0.0 {
@@ -421,9 +426,10 @@ public struct EdgeMediaIslandView: View {
                                 nowPlaying.commitInteractiveScrub()
                             }
                         }
+                    )
                 )
             }
-            .frame(height: 14)
+            .frame(height: 16)
 
             Text(nowPlaying.duration > 0 ? nowPlaying.formattedDuration : "--:--")
                 .font(.system(size: 10, weight: .bold, design: .monospaced))

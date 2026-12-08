@@ -5,6 +5,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [2.22.1] - 2026-12-08
+
+### Fixed
+- **AppKit Modal-Tracking Audio Scrubber (`ScrubberInteractionOverlay`)**: Replaced SwiftUI `DragGesture(minimumDistance: 0)` in `MenuBarNowPlayingCard`, `EdgeMediaIslandView`, and `EdgeMediaControlView` with a native AppKit `ScrubberTrackNSView` (`acceptsFirstMouse`, `window?.trackEvents` modal loop) so single clicks and continuous drags work reliably inside both `NSPopover` and `.nonactivatingPanel`.
+- **Two-Finger Swipe Session Switching (`SwipeScrollNSView`)**: Switched `VerticalSwipePagerBackground` to a hit-test-transparent (`hitTest -> nil`) local `scrollWheel` event monitor (`NSEvent.addLocalMonitorForEvents`) so vertical two-finger swipes work anywhere over the Now Playing card header without blocking buttons or conflicting with edge volume/scrub scrolling.
+- **Multi-Session Deduplication, Auto-Switch & Visualizer Responsiveness**: Stopped speculative `NSWorkspace` `com.apple.WebKit.GPU` helper scanning in `NowPlayingAdapter` and added `MediaSessionSelectionPolicy` in `MacStashCore` to collapse duplicate WebKit GPU mirrors, auto-switch away from paused tracks when another session starts playing, register `"edgeIsland"`/`"edgeControl"` visualizer consumers, and tighten 30fps equalizer curves (`easeOut(duration: 0.03)`).
+
+---
+
 ## [2.22.0] - 2026-12-08
 
 ### Added

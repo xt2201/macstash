@@ -1,5 +1,14 @@
 # Lịch Sử Phiên Bản & Tính Năng Mới
 
+## Phiên bản 2.22.1 (2026-12-08)
+
+### Sửa Dứt Điểm Tua Audio, Vuốt 2 Ngón & Lọc Trùng Phiên WebKit
+
+- **Thanh Tua Audio Chuẩn AppKit**: Nâng cấp thanh tua trong thẻ Đang phát ở Menu Bar và Edge Bar bằng `ScrubberInteractionOverlay` (`trackEvents`), giúp bấm để nhảy tới vị trí hoặc kéo tua mượt mà ngay cả trong popover và panel không chiếm tiêu điểm.
+- **Vuốt 2 Ngón & Chống Trùng Phiên WebKit.GPU**: Chuyển cơ chế bắt cử chỉ vuốt dọc 2 ngón sang local scroll monitor trong suốt (không che nút bấm), loại bỏ các phiên `com.apple.WebKit.GPU` bị nhân bản từ tiến trình phụ khác, tự động chuyển sang nguồn phát mới khi phiên cũ đang tạm dừng và tăng độ nảy sóng nhạc 30fps.
+
+---
+
 ## Phiên bản 2.22.0 (2026-12-08)
 
 ### Chuyển Đổi Đa Nguồn Audio Bằng Vuốt 2 Ngón & Sửa Sóng Nhạc 30fps

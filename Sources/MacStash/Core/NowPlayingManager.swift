@@ -37,6 +37,7 @@ public final class NowPlayingManager: ObservableObject {
     @Published public var liveScrubTime: Double = 0.0
 
     private var sessionArtworkCache: [String: (image: NSImage?, primary: Color, secondary: Color)] = [:]
+    private var lastKnownPlayingBySessionID: [String: Bool] = [:]
 
     private var scrubCommitDebounceWorkItem: DispatchWorkItem?
     private var lastHapticDetentSecond: Int = -1
@@ -274,18 +275,39 @@ public final class NowPlayingManager: ObservableObject {
             parsedSessions = [single]
         }
 
+        let summaries = parsedSessions.map {
+            MediaSessionSummary(
+                id: $0.id,
+                pid: $0.pid,
+                title: $0.title,
+                artist: $0.artist,
+                bundleID: $0.appBundleID,
+                duration: $0.duration,
+                elapsedTime: $0.elapsedTime,
+                isPlaying: $0.isPlaying
+            )
+        }
+        let dedupedIDs = Set(MediaSessionSelectionPolicy.deduplicate(summaries).map(\.id))
+        parsedSessions = parsedSessions.filter { dedupedIDs.contains($0.id) }
+
         let activeIDs = Set(parsedSessions.map(\.id))
         sessionArtworkCache = sessionArtworkCache.filter { activeIDs.contains($0.key) }
         self.sessions = parsedSessions
 
-        let chosen: NowPlayingSession?
-        if let currentID = selectedSessionID,
-           let matched = parsedSessions.first(where: { $0.id == currentID }) {
-            chosen = matched
-        } else {
-            chosen = parsedSessions.first
-            selectedSessionID = chosen?.id
+        let dedupedSummaries = MediaSessionSelectionPolicy.deduplicate(summaries)
+        let resolvedID = MediaSessionSelectionPolicy.resolveSelectedSessionID(
+            sessions: dedupedSummaries,
+            currentSelectedID: selectedSessionID,
+            previousPlayingByID: lastKnownPlayingBySessionID
+        )
+        var nextPlayingMap: [String: Bool] = [:]
+        for s in parsedSessions {
+            nextPlayingMap[s.id] = s.isPlaying
         }
+        lastKnownPlayingBySessionID = nextPlayingMap
+
+        selectedSessionID = resolvedID
+        let chosen = resolvedID.flatMap { id in parsedSessions.first(where: { $0.id == id }) } ?? parsedSessions.first
 
         if let session = chosen {
             applyActiveSession(session)
@@ -738,16 +760,17 @@ public final class NowPlayingManager: ObservableObject {
             0.25 * groove + 0.75 * offBeat
         ]
 
-        let volScale = Double(max(0.68, min(1.0, AudioManager.shared.volume)))
+        let volScale = Double(max(0.78, min(1.0, AudioManager.shared.volume)))
 
         for i in 0..<5 {
             let osc1 = (sin(beatPhase * bandFreqs[i] + bandPhases[i]) + 1.0) * 0.5
             let osc2 = (cos(beatPhase * (bandFreqs[i] * 0.67) - bandPhases[i] * 1.3) + 1.0) * 0.5
-            let rawEnergy = (osc1 * 0.48 + osc2 * 0.22 + bandWeights[i] * 0.30) * volScale
-            let target = max(0.18, min(1.0, 0.16 + rawEnergy * 0.88))
+            let rawEnergy = (osc1 * 0.45 + osc2 * 0.20 + bandWeights[i] * 0.35) * volScale
+            let shaped = pow(max(0.0, min(1.0, rawEnergy)), 0.82)
+            let target = max(0.18, min(1.0, 0.14 + shaped * 0.96))
 
-            // Fast attack (0.58), smooth natural decay (0.26)
-            let alpha = target > smoothedBands[i] ? 0.58 : 0.26
+            // Fast attack (0.64), smooth natural decay (0.28)
+            let alpha = target > smoothedBands[i] ? 0.64 : 0.28
             smoothedBands[i] += (target - smoothedBands[i]) * alpha
         }
 
@@ -982,7 +1005,7 @@ public final class NowPlayingManager: ObservableObject {
     public func seek(to seconds: Double) {
         let maxDuration = duration > 0 ? duration : 3600.0
         let clamped = max(0.0, min(maxDuration, seconds))
-        self.ignoreElapsedUpdatesUntil = ProcessInfo.processInfo.systemUptime + 0.85
+        self.ignoreElapsedUpdatesUntil = ProcessInfo.processInfo.systemUptime + 1.15
         self.elapsedTime = clamped
         self.lastElapsedUpdateTime = ProcessInfo.processInfo.systemUptime
 

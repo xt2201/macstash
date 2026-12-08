@@ -5,6 +5,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [2.21.4] - 2026-12-08
+
+### Fixed
+- **Menu Bar Live Beat Visualizer**: Added ref-counted `NowPlayingManager.setVisualizerConsumer(_:active:)` so `MenuBarNowPlayingCard` activates the 30fps rhythm engine while visible without conflicting with Edge Slider / Corner Dial overlays, expanded its `DancingVisualizerView` frame to `24x16`, and raised the beat volume floor (`0.68`).
+- **Menu Bar Interactive Audio Scrubber**: Replaced the read-only progress bar in `MenuBarNowPlayingCard` with a full click/drag scrubber (`previewInteractiveScrub` + `commitInteractiveScrub`) with live `MM:SS` time readouts.
+
+---
+
 ## [2.21.3] - 2026-12-07
 
 ### Changed

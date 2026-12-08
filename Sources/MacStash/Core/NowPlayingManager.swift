@@ -506,8 +506,19 @@ public final class NowPlayingManager: ObservableObject {
 
     // MARK: - Real-Time Rhythm & Beat Envelope Engine
 
+    private var activeVisualizerConsumers: Set<String> = []
+
     public func setVisualizerActive(_ active: Bool) {
-        isVisualizerActive = active
+        setVisualizerConsumer("overlay", active: active)
+    }
+
+    public func setVisualizerConsumer(_ id: String, active: Bool) {
+        if active {
+            activeVisualizerConsumers.insert(id)
+        } else {
+            activeVisualizerConsumers.remove(id)
+        }
+        isVisualizerActive = !activeVisualizerConsumers.isEmpty
         updateRhythmEngineState()
     }
 
@@ -609,7 +620,7 @@ public final class NowPlayingManager: ObservableObject {
             0.25 * groove + 0.75 * offBeat
         ]
 
-        let volScale = Double(max(0.45, min(1.0, AudioManager.shared.volume)))
+        let volScale = Double(max(0.68, min(1.0, AudioManager.shared.volume)))
 
         for i in 0..<5 {
             let osc1 = (sin(beatPhase * bandFreqs[i] + bandPhases[i]) + 1.0) * 0.5

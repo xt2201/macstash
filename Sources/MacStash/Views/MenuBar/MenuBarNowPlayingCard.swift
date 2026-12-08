@@ -4,18 +4,37 @@ import MacStashCore
 import MacStashDesignSystem
 
 /// Compact Now Playing mini-card rendered inside the Menu Bar popover when media is active.
+/// Features a live beat-reactive equalizer visualizer and an interactive click/drag scrubber.
 public struct MenuBarNowPlayingCard: View {
     @ObservedObject var appState: AppState
     @ObservedObject private var nowPlaying = NowPlayingManager.shared
     @ObservedObject private var audio = AudioManager.shared
+
+    @State private var isScrubbing: Bool = false
+    @State private var scrubFraction: Double = 0.0
+    @State private var isScrubberHovered: Bool = false
 
     public init(appState: AppState) {
         self.appState = appState
     }
 
     private var progressFraction: Double {
+        if isScrubbing {
+            return scrubFraction
+        }
+        if nowPlaying.isInteractiveScrubbing && nowPlaying.duration > 0 {
+            return max(0.0, min(1.0, nowPlaying.liveScrubTime / nowPlaying.duration))
+        }
         guard nowPlaying.duration > 0 else { return 0 }
         return max(0.0, min(1.0, nowPlaying.elapsedTime / nowPlaying.duration))
+    }
+
+    private var displayedElapsedText: String {
+        if isScrubbing && nowPlaying.duration > 0 {
+            let secs = scrubFraction * nowPlaying.duration
+            return String(format: "%d:%02d", Int(secs) / 60, Int(secs) % 60)
+        }
+        return nowPlaying.formattedElapsedTime
     }
 
     public var body: some View {
@@ -71,7 +90,7 @@ public struct MenuBarNowPlayingCard: View {
                                     primaryTint: nowPlaying.artworkTint,
                                     secondaryTint: nowPlaying.artworkSecondaryTint
                                 )
-                                .frame(width: 18, height: 11)
+                                .frame(width: 24, height: 16)
                             }
                         }
                     }
@@ -117,27 +136,85 @@ public struct MenuBarNowPlayingCard: View {
                     }
                 }
 
-                // Slim adaptive progress strip
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        Capsule()
-                            .fill(Color.primary.opacity(0.10))
-                            .frame(height: 3)
-                        Capsule()
-                            .fill(
-                                LinearGradient(
-                                    colors: [nowPlaying.artworkTint, nowPlaying.artworkSecondaryTint],
-                                    startPoint: .leading,
-                                    endPoint: .trailing
+                // Interactive Scrubber Strip with Time Readouts
+                HStack(spacing: 6) {
+                    Text(displayedElapsedText)
+                        .font(.system(size: 9, weight: isScrubbing ? .bold : .medium, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundColor(isScrubbing ? nowPlaying.artworkTint : .secondary)
+                        .frame(width: 30, alignment: .leading)
+
+                    GeometryReader { geo in
+                        let w = max(1.0, geo.size.width)
+                        let h = geo.size.height
+                        let thumbSize: CGFloat = (isScrubbing || isScrubberHovered) ? 10.0 : 6.0
+                        let thumbRadius = thumbSize * 0.5
+                        let usableW = max(1.0, w - thumbSize)
+                        let thumbCenterX = thumbRadius + usableW * CGFloat(progressFraction)
+                        let fillWidth = max(thumbRadius, thumbCenterX)
+
+                        ZStack(alignment: .leading) {
+                            Capsule(style: .continuous)
+                                .fill(Color.primary.opacity(0.12))
+                                .frame(width: w, height: (isScrubbing || isScrubberHovered) ? 5 : 3.5)
+
+                            Capsule(style: .continuous)
+                                .fill(
+                                    LinearGradient(
+                                        colors: [nowPlaying.artworkTint, nowPlaying.artworkSecondaryTint],
+                                        startPoint: .leading,
+                                        endPoint: .trailing
+                                    )
                                 )
-                            )
-                            .frame(width: max(3, geo.size.width * CGFloat(progressFraction)), height: 3)
+                                .frame(width: fillWidth, height: (isScrubbing || isScrubberHovered) ? 5 : 3.5)
+
+                            Circle()
+                                .fill(Color.white)
+                                .frame(width: thumbSize, height: thumbSize)
+                                .shadow(color: Color.black.opacity(0.28), radius: 2, y: 0.5)
+                                .scaleEffect(isScrubbing ? 1.15 : 1.0)
+                                .animation(.spring(response: 0.16, dampingFraction: 0.78), value: isScrubbing || isScrubberHovered)
+                                .position(x: thumbCenterX, y: h * 0.5)
+                        }
+                        .frame(width: w, height: h, alignment: .leading)
+                        .contentShape(Rectangle())
+                        .gesture(
+                            DragGesture(minimumDistance: 0)
+                                .onChanged { value in
+                                    guard nowPlaying.duration > 0 else { return }
+                                    isScrubbing = true
+                                    let fraction = max(0.0, min(1.0, (value.location.x - thumbRadius) / usableW))
+                                    scrubFraction = fraction
+                                    nowPlaying.previewInteractiveScrub(toFraction: fraction)
+                                }
+                                .onEnded { value in
+                                    let fraction = max(0.0, min(1.0, (value.location.x - thumbRadius) / usableW))
+                                    scrubFraction = fraction
+                                    isScrubbing = false
+                                    if nowPlaying.duration > 0 {
+                                        nowPlaying.previewInteractiveScrub(toFraction: fraction)
+                                        nowPlaying.commitInteractiveScrub()
+                                    }
+                                }
+                        )
+                        .onHover { isScrubberHovered = $0 }
                     }
+                    .frame(height: 12)
+
+                    Text(nowPlaying.duration > 0 ? nowPlaying.formattedDuration : "--:--")
+                        .font(.system(size: 9, weight: .medium, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundColor(.secondary)
+                        .frame(width: 30, alignment: .trailing)
                 }
-                .frame(height: 3)
+                .help(appState.localized("corners.media.scrubber"))
             }
             .onAppear {
                 nowPlaying.pollLivePlaybackPosition()
+                nowPlaying.setVisualizerConsumer("menubar", active: true)
+            }
+            .onDisappear {
+                nowPlaying.setVisualizerConsumer("menubar", active: false)
             }
             .padding(10)
             .background(

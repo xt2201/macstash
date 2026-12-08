@@ -1,5 +1,14 @@
 # Lịch Sử Phiên Bản & Tính Năng Mới
 
+## Phiên bản 2.21.4 (2026-12-08)
+
+### Tua Nhạc Trực Tiếp & Sóng Nhạc Nhảy Theo Beat Trên Menu Bar
+
+- **Tua Nhạc Trực Tiếp Trên Menu Bar**: Nâng cấp thanh tiến trình trong thẻ Đang phát thành thanh tua tương tác (bấm hoặc kéo để tua) kèm thời gian `MM:SS`.
+- **Sóng Nhạc Nhảy Theo Nhịp 30fps**: Kích hoạt rhythm engine theo cơ chế ref-counting khi mở popover Menu Bar, giúp 5 cột sóng nhạc nhảy sống động theo nhịp điệu.
+
+---
+
 ## Phiên bản 2.21.3 (2026-12-07)
 
 ### Tinh Gọn Menu Bar Control Center

@@ -1,5 +1,14 @@
 # Release Notes & Changelog
 
+## Version 2.21.4 (2026-12-08)
+
+### Menu Bar Interactive Scrubber & Live Beat Equalizer
+
+- **Interactive Audio Scrubbing**: Added click-and-drag scrubbing with live `MM:SS` readouts directly in the Menu Bar Now Playing card.
+- **Live 30fps Beat Visualizer**: Activated the rhythm engine via ref-counted visualizer consumers whenever the Menu Bar popover is open.
+
+---
+
 ## Version 2.21.3 (2026-12-07)
 
 ### Streamlined Menu Bar Control Center

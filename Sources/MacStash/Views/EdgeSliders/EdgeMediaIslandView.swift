@@ -38,12 +38,21 @@ public struct EdgeMediaIslandView: View {
     public var body: some View {
         expandedIslandView
             .onAppear {
-                nowPlaying.pollLivePlaybackPosition()
+                nowPlaying.syncNow()
                 nowPlaying.setVisualizerConsumer("edgeIsland", active: true)
             }
             .onDisappear {
                 nowPlaying.setVisualizerConsumer("edgeIsland", active: false)
             }
+    }
+
+    private var islandSubtitleText: String {
+        let baseArtist = nowPlaying.artist
+        let appLabel = nowPlaying.appName
+        if nowPlaying.sessions.count > 1, !appLabel.isEmpty {
+            return baseArtist.isEmpty ? appLabel : "\(appLabel) • \(baseArtist)"
+        }
+        return baseArtist.isEmpty ? (appLabel.isEmpty ? "MacStash" : appLabel) : baseArtist
     }
 
     // MARK: - Expanded Dynamic Island View (312x98)
@@ -98,7 +107,7 @@ public struct EdgeMediaIslandView: View {
                             .foregroundColor(.primary)
                             .lineLimit(1)
 
-                        Text(nowPlaying.artist.isEmpty ? (nowPlaying.appName.isEmpty ? "MacStash" : nowPlaying.appName) : nowPlaying.artist)
+                        Text(islandSubtitleText)
                             .font(.system(size: 9.5, weight: .medium))
                             .foregroundColor(.secondary)
                             .lineLimit(1)

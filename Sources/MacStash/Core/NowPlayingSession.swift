@@ -11,6 +11,9 @@ public struct NowPlayingSession: Identifiable, Equatable {
     public let album: String
     public let appName: String
     public let appBundleID: String
+    public let rawBundleID: String
+    public let parentBundleID: String
+    public let isPrimaryClient: Bool
     public let duration: Double
     public let elapsedTime: Double
     public let hasElapsedTime: Bool
@@ -27,6 +30,9 @@ public struct NowPlayingSession: Identifiable, Equatable {
         album: String,
         appName: String,
         appBundleID: String,
+        rawBundleID: String = "",
+        parentBundleID: String = "",
+        isPrimaryClient: Bool = false,
         duration: Double,
         elapsedTime: Double,
         hasElapsedTime: Bool,
@@ -42,6 +48,9 @@ public struct NowPlayingSession: Identifiable, Equatable {
         self.album = album
         self.appName = appName
         self.appBundleID = appBundleID
+        self.rawBundleID = rawBundleID
+        self.parentBundleID = parentBundleID
+        self.isPrimaryClient = isPrimaryClient
         self.duration = duration
         self.elapsedTime = elapsedTime
         self.hasElapsedTime = hasElapsedTime
@@ -59,6 +68,9 @@ public struct NowPlayingSession: Identifiable, Equatable {
             && lhs.album == rhs.album
             && lhs.appName == rhs.appName
             && lhs.appBundleID == rhs.appBundleID
+            && lhs.rawBundleID == rhs.rawBundleID
+            && lhs.parentBundleID == rhs.parentBundleID
+            && lhs.isPrimaryClient == rhs.isPrimaryClient
             && lhs.duration == rhs.duration
             && lhs.elapsedTime == rhs.elapsedTime
             && lhs.isPlaying == rhs.isPlaying

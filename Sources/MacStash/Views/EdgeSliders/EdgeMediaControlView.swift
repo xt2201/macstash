@@ -138,7 +138,7 @@ public struct EdgeMediaControlView: View {
         .padding(.horizontal, 3)
         .frame(width: 56)
         .onAppear {
-            nowPlaying.refreshNowPlaying()
+            nowPlaying.syncNow()
             nowPlaying.setVisualizerConsumer("edgeControl", active: true)
         }
         .onDisappear {

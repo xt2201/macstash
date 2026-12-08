@@ -7,8 +7,8 @@ import MacStashCore
 import SideDockEngine
 
 /// Manages system-wide audio media playback detection, track metadata, album artwork,
-/// dominant artwork color tint extraction (`artworkTint`), real-time audio rhythm levels,
-/// and transport controls (Play/Pause, Next, Previous) across all macOS applications and browsers.
+/// dominant artwork color tint extraction (`artworkTint`), live CoreAudio spectrum + rhythm levels,
+/// multi-session selection, and per-PID transport controls across macOS apps and browsers.
 @MainActor
 public final class NowPlayingManager: ObservableObject {
     public static let shared = NowPlayingManager()
@@ -38,6 +38,7 @@ public final class NowPlayingManager: ObservableObject {
 
     private var sessionArtworkCache: [String: (image: NSImage?, primary: Color, secondary: Color)] = [:]
     private var lastKnownPlayingBySessionID: [String: Bool] = [:]
+    private var manualPinnedSessionID: String?
 
     private var scrubCommitDebounceWorkItem: DispatchWorkItem?
     private var lastHapticDetentSecond: Int = -1
@@ -47,20 +48,16 @@ public final class NowPlayingManager: ObservableObject {
     private var pendingPlaybackToggleExpireUptime: TimeInterval = 0
     private var lastScrubDeltaDirection: Double = 0.0
 
-    private var helperProcess: Process?
-    private var stdinPipe: Pipe?
-    private var stdoutPipe: Pipe?
-    private var stdoutBuffer = Data()
-    private var restartWorkItem: DispatchWorkItem?
-    private var isShuttingDown = false
-    private var consecutiveRestartFailures = 0
-    private static let maxConsecutiveRestarts = 5
+    private let helperBridge = NowPlayingHelperBridge()
+    private let systemAudioTap = SystemAudioTapAnalyzer()
 
     // Beat / rhythm envelope generator state
     private var rhythmTimer: Timer?
     private var playbackProgressTimer: Timer?
+    private var progressTicksCount: Int = 0
     private var lastElapsedUpdateTime: TimeInterval = 0
     private var isVisualizerActive: Bool = false
+    private var activeVisualizerConsumers: Set<String> = []
     private var smoothedBands: [Double] = [0.18, 0.18, 0.18, 0.18, 0.18]
     private var beatPhase: Double = 0.0
     private var trackSeed: Double = 1.0
@@ -75,13 +72,22 @@ public final class NowPlayingManager: ObservableObject {
     private var getIsPlayingFunc: MRMediaRemoteGetIsPlayingFunction?
     private var sendCommandFunc: MRMediaRemoteSendCommandFunction?
     private var setElapsedTimeFunc: MRMediaRemoteSetElapsedTimeFunction?
-
     private let backgroundQueue = DispatchQueue(label: "com.macstash.nowplaying", qos: .userInteractive)
 
     private init() {
         configureSideDockMediaBridge()
+        configureHelperBridge()
         loadFallbackMediaRemoteFramework()
-        startHelperProcessIfPossible()
+        helperBridge.startIfPossible()
+    }
+
+    private func configureHelperBridge() {
+        helperBridge.onJSONLine = { [weak self] lineData in
+            self?.parseHelperJSONLine(lineData)
+        }
+        helperBridge.onFallbackNeeded = { [weak self] in
+            self?.refreshNowPlayingFallback()
+        }
     }
 
     private func configureSideDockMediaBridge() {
@@ -121,141 +127,16 @@ public final class NowPlayingManager: ObservableObject {
         )
     }
 
-    // MARK: - Platform-Binary Perl Bridge (`now-playing.pl` + `libMacStashNowPlaying.dylib`)
-
-    private func resolveHelperPaths() -> (scriptPath: String, dylibPath: String)? {
-        let fm = FileManager.default
-
-        var scriptCandidates: [String] = []
-        if let bundledScript = Bundle.main.path(forResource: "now-playing", ofType: "pl") {
-            scriptCandidates.append(bundledScript)
-        }
-        if let resURL = Bundle.main.resourceURL {
-            scriptCandidates.append(resURL.appendingPathComponent("now-playing.pl").path)
-            scriptCandidates.append(resURL.appendingPathComponent("MacStash_MacStash.bundle/now-playing.pl").path)
-            scriptCandidates.append(resURL.appendingPathComponent("MacStash_MacStash.bundle/Contents/Resources/now-playing.pl").path)
-        }
-        if let execURL = Bundle.main.executableURL {
-            let contentsURL = execURL.deletingLastPathComponent().deletingLastPathComponent()
-            scriptCandidates.append(contentsURL.appendingPathComponent("Resources/now-playing.pl").path)
-        }
-        scriptCandidates.append("/Applications/Stash.app/Contents/Resources/now-playing.pl")
-        scriptCandidates.append(fm.currentDirectoryPath + "/Sources/MacStash/Resources/now-playing.pl")
-
-        var dylibCandidates: [String] = []
-        if let fwPath = Bundle.main.privateFrameworksPath {
-            dylibCandidates.append((fwPath as NSString).appendingPathComponent("libMacStashNowPlaying.dylib"))
-        }
-        if let execURL = Bundle.main.executableURL {
-            let contentsURL = execURL.deletingLastPathComponent().deletingLastPathComponent()
-            dylibCandidates.append(contentsURL.appendingPathComponent("Frameworks/libMacStashNowPlaying.dylib").path)
-            // Also check same directory as executable (e.g. .build/debug or .build/release)
-            dylibCandidates.append(execURL.deletingLastPathComponent().appendingPathComponent("libMacStashNowPlaying.dylib").path)
-        }
-        dylibCandidates.append("/Applications/Stash.app/Contents/Frameworks/libMacStashNowPlaying.dylib")
-        dylibCandidates.append(fm.currentDirectoryPath + "/.build/release/libMacStashNowPlaying.dylib")
-        dylibCandidates.append(fm.currentDirectoryPath + "/.build/debug/libMacStashNowPlaying.dylib")
-        dylibCandidates.append(fm.currentDirectoryPath + "/.build/arm64-apple-macosx/release/libMacStashNowPlaying.dylib")
-
-        guard let scriptPath = scriptCandidates.first(where: { fm.isReadableFile(atPath: $0) }),
-              let dylibPath = dylibCandidates.first(where: { fm.isReadableFile(atPath: $0) }) else {
-            return nil
-        }
-
-        return (scriptPath, dylibPath)
-    }
-
-    private func startHelperProcessIfPossible() {
-        guard helperProcess == nil else { return }
-        guard let paths = resolveHelperPaths() else {
-            AppLogger.audio.warning("NowPlaying helper paths not found; using fallback MediaRemote loader")
-            refreshNowPlayingFallback()
-            return
-        }
-
-        let proc = Process()
-        proc.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
-        proc.arguments = [paths.scriptPath, paths.dylibPath, "watch_all"]
-
-        let inPipe = Pipe()
-        let outPipe = Pipe()
-        proc.standardInput = inPipe
-        proc.standardOutput = outPipe
-        proc.standardError = FileHandle.nullDevice
-
-        outPipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
-            let data = handle.availableData
-            guard !data.isEmpty else {
-                handle.readabilityHandler = nil
-                return
-            }
-            DispatchQueue.main.async { [weak self] in
-                self?.consumeStdoutChunk(data)
-            }
-        }
-
-        proc.terminationHandler = { [weak self] _ in
-            DispatchQueue.main.async { [weak self] in
-                guard let self = self else { return }
-                self.stdoutPipe?.fileHandleForReading.readabilityHandler = nil
-                self.helperProcess = nil
-                self.stdinPipe = nil
-                self.stdoutPipe = nil
-                guard !self.isShuttingDown else { return }
-                self.consecutiveRestartFailures += 1
-                guard self.consecutiveRestartFailures <= Self.maxConsecutiveRestarts else {
-                    AppLogger.audio.warning("NowPlaying Perl bridge exceeded max restarts; falling back to in-process MediaRemote")
-                    self.refreshNowPlayingFallback()
-                    return
-                }
-                let backoff = min(30.0, 1.5 * pow(2.0, Double(self.consecutiveRestartFailures - 1)))
-                let item = DispatchWorkItem { [weak self] in
-                    self?.startHelperProcessIfPossible()
-                }
-                self.restartWorkItem = item
-                DispatchQueue.main.asyncAfter(deadline: .now() + backoff, execute: item)
-            }
-        }
-
-        do {
-            try proc.run()
-            self.helperProcess = proc
-            self.stdinPipe = inPipe
-            self.stdoutPipe = outPipe
-            AppLogger.audio.info("Started NowPlaying Perl bridge with dylib at \(paths.dylibPath, privacy: .public)")
-        } catch {
-            AppLogger.audio.error("Failed to launch NowPlaying Perl bridge: \(error.localizedDescription, privacy: .public)")
-            refreshNowPlayingFallback()
-        }
-    }
-
     public func shutdown() {
-        isShuttingDown = true
-        restartWorkItem?.cancel()
-        restartWorkItem = nil
         rhythmTimer?.invalidate()
         rhythmTimer = nil
         playbackProgressTimer?.invalidate()
         playbackProgressTimer = nil
-        stdoutPipe?.fileHandleForReading.readabilityHandler = nil
-        if let proc = helperProcess, proc.isRunning {
-            proc.terminate()
-        }
-        helperProcess = nil
-        stdinPipe = nil
-        stdoutPipe = nil
+        systemAudioTap.stop()
+        helperBridge.shutdown()
     }
 
-    private func consumeStdoutChunk(_ chunk: Data) {
-        stdoutBuffer.append(chunk)
-        while let newlineRange = stdoutBuffer.range(of: Data([0x0A])) {
-            let lineData = stdoutBuffer.subdata(in: 0..<newlineRange.lowerBound)
-            stdoutBuffer.removeSubrange(0..<newlineRange.upperBound)
-            if !lineData.isEmpty {
-                parseHelperJSONLine(lineData)
-            }
-        }
-    }
+    // MARK: - Helper Snapshot Parsing & Multi-Session Selection
 
     private func parseHelperJSONLine(_ lineData: Data) {
         let dict: [String: Any]
@@ -268,13 +149,13 @@ public final class NowPlayingManager: ObservableObject {
             AppLogger.audio.debug("Failed to parse NowPlaying helper JSON line: \(error.localizedDescription, privacy: .public)")
             return
         }
-        consecutiveRestartFailures = 0
+        helperBridge.resetFailureCounter()
 
         let rawSessions = (dict["sessions"] as? [[String: Any]]) ?? []
         var parsedSessions: [NowPlayingSession] = []
         if !rawSessions.isEmpty {
             parsedSessions = rawSessions.compactMap { parseSession(from: $0) }
-        } else if let single = parseSession(from: dict), !single.title.isEmpty || single.isPlaying {
+        } else if let single = parseSession(from: dict), !single.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (single.isPlaying && single.duration > 0) {
             parsedSessions = [single]
         }
 
@@ -284,28 +165,34 @@ public final class NowPlayingManager: ObservableObject {
                 pid: $0.pid,
                 title: $0.title,
                 artist: $0.artist,
-                bundleID: $0.appBundleID,
+                bundleID: $0.rawBundleID.isEmpty ? $0.appBundleID : $0.rawBundleID,
+                parentBundleID: $0.parentBundleID,
+                isPrimaryClient: $0.isPrimaryClient,
                 duration: $0.duration,
                 elapsedTime: $0.elapsedTime,
                 isPlaying: $0.isPlaying
             )
         }
-        let dedupedIDs = Set(MediaSessionSelectionPolicy.deduplicate(summaries).map(\.id))
+        let dedupedSummaries = MediaSessionSelectionPolicy.deduplicate(summaries)
+        let dedupedIDs = Set(dedupedSummaries.map(\.id))
         parsedSessions = parsedSessions.filter { dedupedIDs.contains($0.id) }
 
-        let activeIDs = Set(parsedSessions.map(\.id))
-        sessionArtworkCache = sessionArtworkCache.filter { activeIDs.contains($0.key) }
+        sessionArtworkCache = sessionArtworkCache.filter { dedupedIDs.contains($0.key) }
         self.sessions = parsedSessions
 
-        let dedupedSummaries = MediaSessionSelectionPolicy.deduplicate(summaries)
         let resolvedID = MediaSessionSelectionPolicy.resolveSelectedSessionID(
             sessions: dedupedSummaries,
             currentSelectedID: selectedSessionID,
+            manualPinnedSessionID: manualPinnedSessionID,
             previousPlayingByID: lastKnownPlayingBySessionID
         )
+        if resolvedID != manualPinnedSessionID {
+            manualPinnedSessionID = nil
+        }
+
         var nextPlayingMap: [String: Bool] = [:]
-        for s in parsedSessions {
-            nextPlayingMap[s.id] = s.isPlaying
+        for session in parsedSessions {
+            nextPlayingMap[session.id] = session.isPlaying
         }
         lastKnownPlayingBySessionID = nextPlayingMap
 
@@ -325,6 +212,9 @@ public final class NowPlayingManager: ObservableObject {
         let newAlbum = (dict["kMRMediaRemoteNowPlayingInfoAlbum"] as? String) ?? ""
         let newAppName = (dict["appName"] as? String) ?? ""
         let newBundleID = (dict["displayID"] as? String) ?? (dict["bundleID"] as? String) ?? ""
+        let rawBundle = (dict["bundleID"] as? String) ?? newBundleID
+        let parentBundle = (dict["parentBundleID"] as? String) ?? ""
+        let isPrimary = (dict["isActiveSystemClient"] as? Bool) ?? false
         let newPID = (dict["pid"] as? NSNumber)?.int32Value ?? 0
         let newDuration = (dict["kMRMediaRemoteNowPlayingInfoDuration"] as? NSNumber)?.doubleValue ?? 0.0
         let newElapsed = (dict["kMRMediaRemoteNowPlayingInfoElapsedTime"] as? NSNumber)?.doubleValue ?? 0.0
@@ -366,6 +256,9 @@ public final class NowPlayingManager: ObservableObject {
             album: newAlbum,
             appName: newAppName,
             appBundleID: newBundleID,
+            rawBundleID: rawBundle,
+            parentBundleID: parentBundle,
+            isPrimaryClient: isPrimary,
             duration: newDuration,
             elapsedTime: newElapsed,
             hasElapsedTime: hasElapsedField,
@@ -394,11 +287,42 @@ public final class NowPlayingManager: ObservableObject {
         guard let target = sessions.first(where: { $0.id == id }), id != selectedSessionID else { return }
         sessionSwitchDirection = direction
         selectedSessionID = id
+        manualPinnedSessionID = id
         pendingSeekTargetSeconds = nil
         pendingPlaybackToggleExpected = nil
         HapticManager.shared.performDetentTick(intensity: AppState.shared.effectiveHapticIntensity)
         SoundEffectManager.shared.playTick(enabled: AppState.shared.isSoundEnabled)
         applyActiveSession(target, forceTrackReset: true)
+    }
+
+    /// Clears the explicit manual pin when a surface closes so opening again defaults to the playing source.
+    public func clearManualSessionPin() {
+        manualPinnedSessionID = nil
+        guard !sessions.isEmpty else { return }
+        let summaries = sessions.map {
+            MediaSessionSummary(
+                id: $0.id,
+                pid: $0.pid,
+                title: $0.title,
+                artist: $0.artist,
+                bundleID: $0.rawBundleID.isEmpty ? $0.appBundleID : $0.rawBundleID,
+                parentBundleID: $0.parentBundleID,
+                isPrimaryClient: $0.isPrimaryClient,
+                duration: $0.duration,
+                elapsedTime: $0.elapsedTime,
+                isPlaying: $0.isPlaying
+            )
+        }
+        if let bestID = MediaSessionSelectionPolicy.resolveSelectedSessionID(
+            sessions: summaries,
+            currentSelectedID: selectedSessionID,
+            manualPinnedSessionID: nil,
+            previousPlayingByID: lastKnownPlayingBySessionID
+        ), bestID != selectedSessionID,
+           let nextSession = sessions.first(where: { $0.id == bestID }) {
+            selectedSessionID = bestID
+            applyActiveSession(nextSession, forceTrackReset: true)
+        }
     }
 
     private func applyActiveSession(_ session: NowPlayingSession, forceTrackReset: Bool = false) {
@@ -417,6 +341,7 @@ public final class NowPlayingManager: ObservableObject {
             self.ignoreElapsedUpdatesUntil = 0
             self.pendingSeekTargetSeconds = nil
             self.pendingPlaybackToggleExpected = nil
+            self.systemAudioTap.resetSessionAttempt()
             if self.isInteractiveScrubbing {
                 self.scrubCommitDebounceWorkItem?.cancel()
                 self.scrubCommitDebounceWorkItem = nil
@@ -516,162 +441,15 @@ public final class NowPlayingManager: ObservableObject {
         self.artworkSecondaryTint = Self.defaultSecondaryTint
     }
 
-    private func sendHelperCommand(_ cmd: String) -> Bool {
-        guard let proc = helperProcess, proc.isRunning, let pipe = stdinPipe else {
-            return false
-        }
-        let line = cmd.hasSuffix("\n") ? cmd : (cmd + "\n")
-        guard let data = line.data(using: .utf8) else { return false }
-        do {
-            try pipe.fileHandleForWriting.write(contentsOf: data)
-            return true
-        } catch {
-            return false
-        }
-    }
-
-    // MARK: - Dominant Artwork Tint Extraction (Vorssaint / Dynamic Island Style)
-
     public static func extractDominantTint(from image: NSImage) -> (primary: Color, secondary: Color) {
-        let sampleSize = 24
-        var pixelData = [UInt8](repeating: 0, count: sampleSize * sampleSize * 4)
-        let colorSpace = CGColorSpaceCreateDeviceRGB()
-
-        guard let ctx = CGContext(
-            data: &pixelData,
-            width: sampleSize,
-            height: sampleSize,
-            bitsPerComponent: 8,
-            bytesPerRow: sampleSize * 4,
-            space: colorSpace,
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ) else {
-            return (defaultPrimaryTint, defaultSecondaryTint)
-        }
-
-        var rect = NSRect(x: 0, y: 0, width: sampleSize, height: sampleSize)
-        guard let cgImage = image.cgImage(forProposedRect: &rect, context: nil, hints: nil) else {
-            return (defaultPrimaryTint, defaultSecondaryTint)
-        }
-
-        ctx.interpolationQuality = .medium
-        ctx.draw(cgImage, in: CGRect(x: 0, y: 0, width: sampleSize, height: sampleSize))
-
-        // 12 hue buckets around the color wheel for robust dominant color clustering
-        let bucketCount = 12
-        var bucketWeights = [Double](repeating: 0.0, count: bucketCount)
-        var bucketHueSin = [Double](repeating: 0.0, count: bucketCount)
-        var bucketHueCos = [Double](repeating: 0.0, count: bucketCount)
-        var bucketSat = [Double](repeating: 0.0, count: bucketCount)
-        var bucketBri = [Double](repeating: 0.0, count: bucketCount)
-
-        var fallbackR = 0.0
-        var fallbackG = 0.0
-        var fallbackB = 0.0
-        var fallbackWeight = 0.0
-
-        for i in stride(from: 0, to: pixelData.count, by: 4) {
-            let a = Double(pixelData[i + 3]) / 255.0
-            guard a > 0.25 else { continue }
-
-            let r = Double(pixelData[i]) / 255.0
-            let g = Double(pixelData[i + 1]) / 255.0
-            let b = Double(pixelData[i + 2]) / 255.0
-
-            let maxC = max(r, max(g, b))
-            let minC = min(r, min(g, b))
-            let delta = maxC - minC
-            let brightness = maxC
-            let saturation = maxC > 0.001 ? (delta / maxC) : 0.0
-
-            // Track overall non-black average as fallback for monochrome covers
-            if brightness > 0.12 && brightness < 0.96 {
-                fallbackR += r
-                fallbackG += g
-                fallbackB += b
-                fallbackWeight += 1.0
-            }
-
-            // Ignore near-black, near-white, and desaturated gray pixels when finding vibrant tint
-            guard brightness > 0.15, saturation > 0.14 else { continue }
-            if brightness > 0.94 && saturation < 0.25 { continue }
-
-            var hue: Double = 0.0
-            if delta > 0.0001 {
-                if maxC == r {
-                    hue = ((g - b) / delta).truncatingRemainder(dividingBy: 6.0)
-                } else if maxC == g {
-                    hue = ((b - r) / delta) + 2.0
-                } else {
-                    hue = ((r - g) / delta) + 4.0
-                }
-                hue /= 6.0
-                if hue < 0 { hue += 1.0 }
-            }
-
-            // Favor vivid, luminous colors
-            let weight = pow(saturation, 1.35) * pow(brightness, 0.85)
-            let bucket = min(bucketCount - 1, max(0, Int(hue * Double(bucketCount))))
-            let angle = hue * 2.0 * .pi
-
-            bucketWeights[bucket] += weight
-            bucketHueSin[bucket] += sin(angle) * weight
-            bucketHueCos[bucket] += cos(angle) * weight
-            bucketSat[bucket] += saturation * weight
-            bucketBri[bucket] += brightness * weight
-        }
-
-        // Find dominant vibrant hue bucket
-        var bestBucket = 0
-        var maxWeight = 0.0
-        for b in 0..<bucketCount {
-            if bucketWeights[b] > maxWeight {
-                maxWeight = bucketWeights[b]
-                bestBucket = b
-            }
-        }
-
-        if maxWeight > 0.01 {
-            let w = bucketWeights[bestBucket]
-            var avgHue = atan2(bucketHueSin[bestBucket] / w, bucketHueCos[bestBucket] / w) / (2.0 * .pi)
-            if avgHue < 0 { avgHue += 1.0 }
-
-            let avgSat = bucketSat[bestBucket] / w
-            let avgBri = bucketBri[bestBucket] / w
-
-            // Boost saturation and brightness so visualizer bars pop against dark glass
-            let vibrantSat = max(0.68, min(1.0, avgSat * 1.25))
-            let vibrantBri = max(0.88, min(1.0, avgBri * 1.18))
-
-            let secondaryHue = (avgHue + 0.055).truncatingRemainder(dividingBy: 1.0)
-            let secondarySat = max(0.55, min(0.95, vibrantSat * 0.88))
-            let secondaryBri = min(1.0, vibrantBri * 1.08)
-
-            let primaryNS = NSColor(hue: avgHue, saturation: vibrantSat, brightness: vibrantBri, alpha: 1.0)
-            let secondaryNS = NSColor(hue: secondaryHue, saturation: secondarySat, brightness: secondaryBri, alpha: 1.0)
-            return (Color(nsColor: primaryNS), Color(nsColor: secondaryNS))
-        }
-
-        if fallbackWeight > 0 {
-            let r = fallbackR / fallbackWeight
-            let g = fallbackG / fallbackWeight
-            let b = fallbackB / fallbackWeight
-            let ns = NSColor(srgbRed: r, green: g, blue: b, alpha: 1.0)
-            var h: CGFloat = 0, s: CGFloat = 0, v: CGFloat = 0, a: CGFloat = 0
-            ns.usingColorSpace(.sRGB)?.getHue(&h, saturation: &s, brightness: &v, alpha: &a)
-            if s > 0.06 {
-                let primaryNS = NSColor(hue: h, saturation: max(0.55, s * 1.4), brightness: max(0.85, v * 1.2), alpha: 1.0)
-                let secondaryNS = NSColor(hue: fmod(h + 0.05, 1.0), saturation: max(0.45, s * 1.2), brightness: 0.98, alpha: 1.0)
-                return (Color(nsColor: primaryNS), Color(nsColor: secondaryNS))
-            }
-        }
-
-        return (defaultPrimaryTint, defaultSecondaryTint)
+        ArtworkTintExtractor.extractDominantTint(
+            from: image,
+            defaultPrimary: defaultPrimaryTint,
+            defaultSecondary: defaultSecondaryTint
+        )
     }
 
-    // MARK: - Real-Time Rhythm & Beat Envelope Engine
-
-    private var activeVisualizerConsumers: Set<String> = []
+    // MARK: - Real-Time Rhythm & Spectrum Engine
 
     public func setVisualizerActive(_ active: Bool) {
         setVisualizerConsumer("overlay", active: active)
@@ -698,18 +476,18 @@ public final class NowPlayingManager: ObservableObject {
         }
 
         if isPlaying && isVisualizerActive {
+            systemAudioTap.startIfNeeded()
             if rhythmTimer == nil {
                 startRhythmEngine()
             }
         } else {
             rhythmTimer?.invalidate()
             rhythmTimer = nil
+            systemAudioTap.stop()
             smoothedBands = [0.18, 0.18, 0.18, 0.18, 0.18]
             audioLevels = [0.18, 0.18, 0.18, 0.18, 0.18]
         }
     }
-
-    private var progressTicksCount: Int = 0
 
     private func startPlaybackProgressTimer() {
         playbackProgressTimer?.invalidate()
@@ -751,26 +529,17 @@ public final class NowPlayingManager: ObservableObject {
     }
 
     private func stepRhythmEnvelope() {
-        guard isPlaying else {
-            var needsUpdate = false
-            for i in 0..<smoothedBands.count {
-                if abs(smoothedBands[i] - 0.18) > 0.005 {
-                    smoothedBands[i] = smoothedBands[i] * 0.72 + 0.18 * 0.28
-                    needsUpdate = true
-                } else {
-                    smoothedBands[i] = 0.18
-                }
-            }
-            if needsUpdate {
-                audioLevels = smoothedBands.map { CGFloat($0) }
-            }
+        guard isPlaying else { return }
+
+        if let tapBands = systemAudioTap.readBands() {
+            smoothedBands = tapBands
+            audioLevels = tapBands.map { CGFloat($0) }
             return
         }
 
         let dt = 1.0 / 30.0
         beatPhase += dt * (2.15 * trackSeed)
 
-        // Sub-bass kick pulse + syncopated snare/hi-hat transient envelope
         let kickPulse = pow(max(0.0, sin(beatPhase * .pi)), 2.6)
         let offBeat = pow(max(0.0, sin((beatPhase * 2.0 + 0.35) * .pi)), 3.2)
         let groove = (sin(beatPhase * 0.75) + 1.0) * 0.5
@@ -794,7 +563,6 @@ public final class NowPlayingManager: ObservableObject {
             let shaped = pow(max(0.0, min(1.0, rawEnergy)), 0.82)
             let target = max(0.18, min(1.0, 0.14 + shaped * 0.96))
 
-            // Fast attack (0.64), smooth natural decay (0.28)
             let alpha = target > smoothedBands[i] ? 0.64 : 0.28
             smoothedBands[i] += (target - smoothedBands[i]) * alpha
         }
@@ -802,14 +570,20 @@ public final class NowPlayingManager: ObservableObject {
         audioLevels = smoothedBands.map { CGFloat($0) }
     }
 
-    // MARK: - State Refresh
+    // MARK: - State Refresh & AppleScript Sync
+
+    public func syncNow() {
+        pollLivePlaybackPosition()
+        if !helperBridge.sendCommand("sync") {
+            helperBridge.startIfPossible()
+        }
+    }
 
     public func refreshNowPlaying() {
         pollLivePlaybackPosition()
-        if sendHelperCommand("refresh") {
-            return
+        if !helperBridge.sendCommand("refresh") {
+            helperBridge.startIfPossible()
         }
-        startHelperProcessIfPossible()
     }
 
     private static func runningScriptablePlayer(for bundleID: String) -> (bundleID: String, appName: String)? {
@@ -857,8 +631,6 @@ public final class NowPlayingManager: ObservableObject {
             }
         }
     }
-
-    // MARK: - Fallback In-Process Loader
 
     private func loadFallbackMediaRemoteFramework() {
         guard let handle = dlopen("/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote", RTLD_NOW) else {
@@ -916,7 +688,7 @@ public final class NowPlayingManager: ObservableObject {
 
         let explicitAction = nextState ? "play" : "pause"
         let cmd = playingPID > 0 ? "\(explicitAction) \(playingPID)" : "toggle"
-        if sendHelperCommand(cmd) {
+        if helperBridge.sendCommand(cmd) {
             return
         }
 
@@ -933,14 +705,12 @@ public final class NowPlayingManager: ObservableObject {
         SoundEffectManager.shared.playAccent()
 
         let cmd = playingPID > 0 ? "next \(playingPID)" : "next"
-        if sendHelperCommand(cmd) {
+        if helperBridge.sendCommand(cmd) {
             return
         }
-
         if let send = sendCommandFunc, send(4, nil) {
             return
         }
-
         sendSystemMediaKey(key: 17)
     }
 
@@ -949,14 +719,12 @@ public final class NowPlayingManager: ObservableObject {
         SoundEffectManager.shared.playAccent()
 
         let cmd = playingPID > 0 ? "previous \(playingPID)" : "previous"
-        if sendHelperCommand(cmd) {
+        if helperBridge.sendCommand(cmd) {
             return
         }
-
         if let send = sendCommandFunc, send(5, nil) {
             return
         }
-
         sendSystemMediaKey(key: 18)
     }
 
@@ -978,9 +746,7 @@ public final class NowPlayingManager: ObservableObject {
     private func formatTime(_ seconds: Double) -> String {
         guard seconds.isFinite && !seconds.isNaN && seconds >= 0 else { return "0:00" }
         let total = Int(seconds)
-        let m = total / 60
-        let s = total % 60
-        return String(format: "%d:%02d", m, s)
+        return String(format: "%d:%02d", total / 60, total % 60)
     }
 
     public func updateInteractiveScrub(deltaSeconds: Double) {
@@ -988,7 +754,6 @@ public final class NowPlayingManager: ObservableObject {
         let baseTime = isInteractiveScrubbing ? liveScrubTime : elapsedTime
         let newTime = max(0.0, min(maxDur, baseTime + deltaSeconds))
         lastScrubDeltaDirection += deltaSeconds
-
         applyInteractiveScrubPreview(toSeconds: newTime, commitDelay: 0.22)
     }
 
@@ -1004,7 +769,6 @@ public final class NowPlayingManager: ObservableObject {
         self.elapsedTime = newTime
         self.lastElapsedUpdateTime = ProcessInfo.processInfo.systemUptime
 
-        // Haptic feedback when scrubbing across 5-second increments
         let currentDetent = Int(newTime / 5.0)
         if currentDetent != lastHapticDetentSecond {
             lastHapticDetentSecond = currentDetent
@@ -1050,7 +814,7 @@ public final class NowPlayingManager: ObservableObject {
         let seekCmd = playingPID > 0
             ? "seek \(playingPID) \(String(format: "%.2f", clamped))"
             : "seek \(String(format: "%.2f", clamped))"
-        let sentToHelper = sendHelperCommand(seekCmd)
+        let sentToHelper = helperBridge.sendCommand(seekCmd)
 
         let isScriptableDesktopPlayer = Self.runningScriptablePlayer(for: appBundleID) != nil
 
@@ -1058,8 +822,6 @@ public final class NowPlayingManager: ObservableObject {
             setElapsed(clamped)
         }
 
-        // Desktop Spotify & Apple Music respond deterministically to AppleScript position updates
-        // even when MediaRemote ignores external SeekToPlaybackPosition calls.
         if !sentToHelper || isScriptableDesktopPlayer {
             seekViaAppleScript(targetSeconds: clamped)
         }
@@ -1067,18 +829,15 @@ public final class NowPlayingManager: ObservableObject {
 
     public func seekToProgress(fraction: Double) {
         guard duration > 0.0 else { return }
-        let target = max(0.0, min(1.0, fraction)) * duration
-        seek(to: target)
+        seek(to: max(0.0, min(1.0, fraction)) * duration)
     }
 
     public func skipForward(seconds: Double = 10.0) {
-        let target = elapsedTime + seconds
-        seek(to: target)
+        seek(to: elapsedTime + seconds)
     }
 
     public func skipBackward(seconds: Double = 10.0) {
-        let target = max(0.0, elapsedTime - seconds)
-        seek(to: target)
+        seek(to: max(0.0, elapsedTime - seconds))
     }
 
     private func seekViaAppleScript(targetSeconds: Double) {

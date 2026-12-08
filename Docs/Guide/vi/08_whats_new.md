@@ -1,5 +1,14 @@
 # Lịch Sử Phiên Bản & Tính Năng Mới
 
+## Phiên bản 2.23.0 (2026-12-08)
+
+### Nhận Diện Apple Music, Cô Lập Từng Trình Phát & Sóng Nhạc FFT Thực Tế
+
+- **Apple Music & Điều Khiển Đúng Từng Trình Phát**: Sửa phân giải `MRPlayer` để nhận diện đầy đủ Apple Music (`Nhạc`) bên cạnh các tab trình duyệt, đồng thời cô lập hoàn toàn lệnh Play/Pause/Tua theo đúng PID đang chọn.
+- **Mặc Định Nguồn Đang Phát & Sóng Nhạc Theo Audio Thực**: Tự động đồng bộ và chọn nguồn đang phát mỗi khi mở Menu Bar hoặc Edge Dynamic Island, hiển thị tên ứng dụng nguồn khi có nhiều audio, và phân tích phổ tần số CoreAudio (`CATapDescription` + `vDSP` FFT) nhảy đúng theo nhịp nhạc thực tế.
+
+---
+
 ## Phiên bản 2.22.2 (2026-12-08)
 
 ### Đồng Bộ Realtime, Cô Lập Play/Pause & Tái Cấu Trúc Thanh Tua Chuẩn Senior

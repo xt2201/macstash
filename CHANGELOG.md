@@ -5,6 +5,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [2.23.0] - 2026-12-08
+
+### Added & Changed
+- **Real-Time CoreAudio FFT Beat Visualizer (`SystemAudioTapAnalyzer`)**: Added idle-gated macOS 14.2+ `CATapDescription` / `AudioHardwareCreateProcessTap` + `Accelerate` (`vDSP`) 5-band live FFT spectrum analyzer (`40Hz–9kHz`) with seamless rhythm-envelope fallback and `NSAudioCaptureUsageDescription`.
+- **Apple Music Player Resolution & Strict PID Isolation (`NowPlayingAdapter`)**: Reused real `MRClient` objects with explicit `setPlayer(nil)` so `com.apple.Music` (player `"Music"`) resolves accurately alongside browser and Electron players; removed cross-PID global command fallbacks so Play/Pause/Seek stay strictly scoped to the targeted player PID; added lightweight `"sync"` snapshot command.
+- **Modular Audio Architecture & Default-to-Playing Policy**: Extracted `ArtworkTintExtractor` and `NowPlayingHelperBridge` from `NowPlayingManager`, upgraded `MediaSessionSelectionPolicy` to default unpinned sessions back to actively playing sources (prioritizing `isActiveSystemClient`) upon opening Menu Bar / Edge Dynamic Island (`syncNow()` / `clearManualSessionPin()`), and added multi-source app labels (`appName • artist`).
+
+---
+
 ## [2.22.2] - 2026-12-08
 
 ### Changed & Fixed

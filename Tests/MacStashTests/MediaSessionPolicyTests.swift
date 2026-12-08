@@ -13,6 +13,9 @@ public enum MediaSessionPolicyTests {
         testReconcileElapsedTimeConfirmsSeekImmediately()
         testReconcileElapsedTimeReconcilesIfPlayerRejectsSeekAfterExpiry()
         testFiltersOutEmptyIdlePlayerSessions()
+        testDefaultToPlayingSelectionWhenPinIsNil()
+        testPrefersPrimaryPlayingSessionWhenMultiplePlay()
+        testManualPinClearsOnResetAndResumesDefaultToPlaying()
     }
 
     private static func testDeduplicatesMirroredWebKitGPUSession() {
@@ -139,6 +142,7 @@ public enum MediaSessionPolicyTests {
         let selected = MediaSessionSelectionPolicy.resolveSelectedSessionID(
             sessions: [alreadyPlaying, pausedManual],
             currentSelectedID: "8774:com.pauldavis.crest",
+            manualPinnedSessionID: "8774:com.pauldavis.crest",
             previousPlayingByID: [
                 "8774:com.pauldavis.crest": false,
                 "51262:com.pauldavis.crest": true
@@ -285,5 +289,116 @@ public enum MediaSessionPolicyTests {
         let deduped = MediaSessionSelectionPolicy.deduplicate([idleMusic, pausedCrest])
         TestAssertion.assertEqual(deduped.count, 1, "Empty idle player session should be filtered out")
         TestAssertion.assertEqual(deduped.first?.id, "8774:com.pauldavis.crest", "Real track session should remain")
+    }
+
+    private static func testDefaultToPlayingSelectionWhenPinIsNil() {
+        let pausedCrest = MediaSessionSummary(
+            id: "8774:com.pauldavis.crest",
+            pid: 8774,
+            title: "Paused Crest",
+            artist: "Artist",
+            bundleID: "com.pauldavis.crest",
+            isPrimaryClient: false,
+            duration: 240.0,
+            elapsedTime: 50.0,
+            isPlaying: false
+        )
+        let playingMusic = MediaSessionSummary(
+            id: "53911:com.apple.Music",
+            pid: 53911,
+            title: "Playing Apple Music",
+            artist: "Artist M",
+            bundleID: "com.apple.Music",
+            isPrimaryClient: true,
+            duration: 210.0,
+            elapsedTime: 30.0,
+            isPlaying: true
+        )
+
+        let selected = MediaSessionSelectionPolicy.resolveSelectedSessionID(
+            sessions: [pausedCrest, playingMusic],
+            currentSelectedID: "8774:com.pauldavis.crest",
+            manualPinnedSessionID: nil,
+            previousPlayingByID: [
+                "8774:com.pauldavis.crest": false,
+                "53911:com.apple.Music": true
+            ]
+        )
+        TestAssertion.assertEqual(selected, "53911:com.apple.Music", "When unpinned, paused selection should default back to actively playing session")
+    }
+
+    private static func testPrefersPrimaryPlayingSessionWhenMultiplePlay() {
+        let secondaryPlaying = MediaSessionSummary(
+            id: "51262:com.pauldavis.crest",
+            pid: 51262,
+            title: "Secondary Playing",
+            artist: "B",
+            bundleID: "com.apple.WebKit.GPU",
+            parentBundleID: "com.pauldavis.crest",
+            isPrimaryClient: false,
+            duration: 180.0,
+            elapsedTime: 10.0,
+            isPlaying: true
+        )
+        let primaryPlaying = MediaSessionSummary(
+            id: "53911:com.apple.Music",
+            pid: 53911,
+            title: "Primary Playing",
+            artist: "A",
+            bundleID: "com.apple.Music",
+            isPrimaryClient: true,
+            duration: 240.0,
+            elapsedTime: 20.0,
+            isPlaying: true
+        )
+
+        let selected = MediaSessionSelectionPolicy.resolveSelectedSessionID(
+            sessions: [secondaryPlaying, primaryPlaying],
+            currentSelectedID: nil,
+            manualPinnedSessionID: nil,
+            previousPlayingByID: [:]
+        )
+        TestAssertion.assertEqual(selected, "53911:com.apple.Music", "When multiple sessions play simultaneously, primary active system client should win initial selection")
+    }
+
+    private static func testManualPinClearsOnResetAndResumesDefaultToPlaying() {
+        let pausedCrest = MediaSessionSummary(
+            id: "8774:com.pauldavis.crest",
+            pid: 8774,
+            title: "Paused Crest",
+            artist: "Artist",
+            bundleID: "com.pauldavis.crest",
+            isPrimaryClient: false,
+            duration: 240.0,
+            elapsedTime: 50.0,
+            isPlaying: false
+        )
+        let alreadyPlayingMusic = MediaSessionSummary(
+            id: "53911:com.apple.Music",
+            pid: 53911,
+            title: "Already Playing",
+            artist: "Artist M",
+            bundleID: "com.apple.Music",
+            isPrimaryClient: true,
+            duration: 210.0,
+            elapsedTime: 30.0,
+            isPlaying: true
+        )
+
+        let pinnedSelection = MediaSessionSelectionPolicy.resolveSelectedSessionID(
+            sessions: [pausedCrest, alreadyPlayingMusic],
+            currentSelectedID: "8774:com.pauldavis.crest",
+            manualPinnedSessionID: "8774:com.pauldavis.crest",
+            previousPlayingByID: ["53911:com.apple.Music": true]
+        )
+        TestAssertion.assertEqual(pinnedSelection, "8774:com.pauldavis.crest", "Manual pin keeps paused track selected while popover remains open")
+
+        let unpinnedSelection = MediaSessionSelectionPolicy.resolveSelectedSessionID(
+            sessions: [pausedCrest, alreadyPlayingMusic],
+            currentSelectedID: "8774:com.pauldavis.crest",
+            manualPinnedSessionID: nil,
+            previousPlayingByID: ["53911:com.apple.Music": true]
+        )
+        TestAssertion.assertEqual(unpinnedSelection, "53911:com.apple.Music", "Clearing manual pin defaults selection back to active playing session")
     }
 }

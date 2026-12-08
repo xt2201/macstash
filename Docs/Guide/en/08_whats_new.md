@@ -1,5 +1,14 @@
 # Release Notes & Changelog
 
+## Version 2.23.0 (2026-12-08)
+
+### Apple Music Detection, Per-PID Controls & Live Audio FFT Visualizer
+
+- **Apple Music & Strict Multi-Player Isolation**: Fixed `MRPlayer` resolution for Apple Music (`com.apple.Music`) and strictly isolated `Play`, `Pause`, and `Seek` commands per player PID so toggling one player never controls another.
+- **Default-to-Playing Sync & Real Beat Spectrum**: Menu Bar and Edge Dynamic Island automatically focus actively playing audio upon opening, display the source app when multiple players are active, and analyze live system audio frequencies via CoreAudio Process Tap + `vDSP` FFT (with smooth fallback if unavailable).
+
+---
+
 ## Version 2.22.2 (2026-12-08)
 
 ### Realtime Playback Sync, Play/Pause Isolation & Clean Scrubber Refactor

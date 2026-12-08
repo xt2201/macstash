@@ -48,7 +48,6 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
     var optionSkipIntervalKey: CFString = "kMRMediaRemoteOptionSkipInterval" as CFString
 
     private var lastActivePlayerPath: AnyObject?
-    private var lastActivePID: Int32 = 0
     private var lastPlayerPathsByPID: [Int32: AnyObject] = [:]
     private var lastPlayingByPID: [Int32: Bool] = [:]
     private var lastArtworkSignatureByKey: [String: Int] = [:]
@@ -118,19 +117,19 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
         return unmanaged.takeUnretainedValue() as String
     }
 
-    /// Constructs an `MRPlayerPath` targeting a specific process PID and bundle identifier,
-    /// matching Vorssaint's `NotchNativePlayback.select()` implementation.
-    func makePlayerPath(pid: Int32, bundleIdentifier: String) -> AnyObject? {
+    /// Constructs an `MRPlayerPath` targeting a specific process PID and bundle identifier.
+    /// When `mrClient` is provided from `MRMediaRemoteGetNowPlayingClients`, it is reused directly,
+    /// and `setPlayer(nil)` is explicitly applied so `mediaremoted` resolves the client's true active player
+    /// (e.g. Apple Music uses player `"Music"` rather than `"MediaRemote-DefaultPlayer"`).
+    func makePlayerPath(pid: Int32, bundleIdentifier: String, mrClient existingClient: AnyObject? = nil) -> AnyObject? {
         guard pid > 0 else { return nil }
-        guard let playerPathClass = NSClassFromString("MRPlayerPath") as? NSObject.Type,
-              let clientClass = NSClassFromString("MRClient") as? NSObject.Type else {
+        guard let playerPathClass = NSClassFromString("MRPlayerPath") as? NSObject.Type else {
             return nil
         }
 
         let localPlayerPathSel = NSSelectorFromString("localPlayerPath")
-        let initBundleSel = NSSelectorFromString("initWithBundleIdentifier:")
-        let setPIDSel = NSSelectorFromString("setProcessIdentifier:")
         let setClientSel = NSSelectorFromString("setClient:")
+        let setPlayerSel = NSSelectorFromString("setPlayer:")
 
         guard (playerPathClass as AnyObject).responds(to: localPlayerPathSel),
               let baseUnmanaged = (playerPathClass as AnyObject).perform(localPlayerPathSel),
@@ -139,31 +138,45 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
             return nil
         }
 
-        let resolvedBundle = bundleIdentifier.isEmpty
-            ? (NSRunningApplication(processIdentifier: pid)?.bundleIdentifier ?? "com.apple.WebKit.GPU")
-            : bundleIdentifier
+        let resolvedClient: AnyObject
+        if let existingClient = existingClient {
+            resolvedClient = existingClient
+        } else {
+            guard let clientClass = NSClassFromString("MRClient") as? NSObject.Type else {
+                return nil
+            }
+            let initBundleSel = NSSelectorFromString("initWithBundleIdentifier:")
+            let setPIDSel = NSSelectorFromString("setProcessIdentifier:")
+            let resolvedBundle = bundleIdentifier.isEmpty
+                ? (NSRunningApplication(processIdentifier: pid)?.bundleIdentifier ?? "com.apple.WebKit.GPU")
+                : bundleIdentifier
 
-        let allocSel = NSSelectorFromString("alloc")
-        guard let allocatedUnmanaged = (clientClass as AnyObject).perform(allocSel) else {
-            return nil
-        }
-        let allocatedObj = allocatedUnmanaged.takeUnretainedValue() as AnyObject
-        guard allocatedObj.responds(to: initBundleSel),
-              let clientUnmanaged = allocatedObj.perform(initBundleSel, with: resolvedBundle as NSString) else {
-            return nil
-        }
-        let mrClient = clientUnmanaged.takeRetainedValue() as AnyObject
+            let allocSel = NSSelectorFromString("alloc")
+            guard let allocatedUnmanaged = (clientClass as AnyObject).perform(allocSel) else {
+                return nil
+            }
+            let allocatedObj = allocatedUnmanaged.takeUnretainedValue() as AnyObject
+            guard allocatedObj.responds(to: initBundleSel),
+                  let clientUnmanaged = allocatedObj.perform(initBundleSel, with: resolvedBundle as NSString) else {
+                return nil
+            }
+            let synthesizedClient = clientUnmanaged.takeRetainedValue() as AnyObject
 
-        if mrClient.responds(to: setPIDSel),
-           let mrClientNSObj = mrClient as? NSObject {
-            typealias SetPIDIMP = @convention(c) (AnyObject, Selector, Int32) -> Void
-            let imp = mrClientNSObj.method(for: setPIDSel)
-            let setPID = unsafeBitCast(imp, to: SetPIDIMP.self)
-            setPID(mrClient, setPIDSel, pid)
+            if synthesizedClient.responds(to: setPIDSel),
+               let mrClientNSObj = synthesizedClient as? NSObject {
+                typealias SetPIDIMP = @convention(c) (AnyObject, Selector, Int32) -> Void
+                let imp = mrClientNSObj.method(for: setPIDSel)
+                let setPID = unsafeBitCast(imp, to: SetPIDIMP.self)
+                setPID(synthesizedClient, setPIDSel, pid)
+            }
+            resolvedClient = synthesizedClient
         }
 
         if playerPath.responds(to: setClientSel) {
-            _ = playerPath.perform(setClientSel, with: mrClient)
+            _ = playerPath.perform(setClientSel, with: resolvedClient)
+        }
+        if playerPath.responds(to: setPlayerSel) {
+            _ = playerPath.perform(setPlayerSel, with: nil)
         }
 
         return playerPath
@@ -281,6 +294,7 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
                 var bundleID: String
                 var parentBundleID: String
                 var displayName: String
+                var mrClient: AnyObject?
             }
 
             var descriptors: [ClientDescriptor] = []
@@ -303,7 +317,8 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
                         pid: cPID,
                         bundleID: resolvedBundle,
                         parentBundleID: cParent,
-                        displayName: resolvedName
+                        displayName: resolvedName,
+                        mrClient: client
                     )
                 )
             }
@@ -316,7 +331,8 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
                         pid: globalPID,
                         bundleID: runApp?.bundleIdentifier ?? globalDisplayID,
                         parentBundleID: globalDisplayID,
-                        displayName: runApp?.localizedName ?? ""
+                        displayName: runApp?.localizedName ?? "",
+                        mrClient: nil
                     )
                 )
             }
@@ -352,7 +368,8 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
                             pid: pid,
                             bundleID: bid,
                             parentBundleID: "",
-                            displayName: app.localizedName ?? ""
+                            displayName: app.localizedName ?? "",
+                            mrClient: nil
                         )
                     )
                 }
@@ -380,7 +397,7 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
             var snapshots: [CandidateSnapshot] = []
 
             for desc in descriptors {
-                guard let playerPath = self.makePlayerPath(pid: desc.pid, bundleIdentifier: desc.bundleID) else {
+                guard let playerPath = self.makePlayerPath(pid: desc.pid, bundleIdentifier: desc.bundleID, mrClient: desc.mrClient) else {
                     continue
                 }
 
@@ -430,7 +447,6 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
             }
 
             clientGroup.notify(queue: self.queue) {
-                self.lastActivePID = activePID
                 self.lastPlayerPathsByPID.removeAll()
                 self.lastPlayingByPID.removeAll()
                 for snap in snapshots {
@@ -601,6 +617,7 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
             "parentBundleID": snap.parentBundleID,
             "appName": snap.displayName,
             "isPlaying": snap.isPlaying,
+            "isActiveSystemClient": snap.isPrimaryClient,
             "kMRMediaRemoteNowPlayingInfoTitle": snap.title,
             "kMRMediaRemoteNowPlayingInfoArtist": snap.artist,
             "kMRMediaRemoteNowPlayingInfoAlbum": snap.album,
@@ -673,6 +690,13 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
             return
         }
 
+        if trimmed == "sync" {
+            queue.async { [weak self] in
+                self?.collectAndEmit(deduplicateArtwork: true)
+            }
+            return
+        }
+
         let parts = trimmed.split(separator: " ").map(String.init)
         var targetPID: Int32 = 0
         var commandWord = trimmed.lowercased()
@@ -723,8 +747,10 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
 
             queue.async { [weak self] in
                 guard let self = self else { return }
-                let allowGlobalFallback = (targetPID <= 0 || self.lastActivePID <= 0 || targetPID == self.lastActivePID)
-                let targetPlayerPath = (targetPID > 0 ? self.lastPlayerPathsByPID[targetPID] : nil) ?? self.lastActivePlayerPath
+                let allowGlobalFallback = (targetPID <= 0)
+                let targetPlayerPath: AnyObject? = targetPID > 0
+                    ? (self.lastPlayerPathsByPID[targetPID] ?? self.makePlayerPath(pid: targetPID, bundleIdentifier: "", mrClient: nil))
+                    : self.lastActivePlayerPath
                 if let playerPath = targetPlayerPath, let sendToPlayer = self.sendCommandToPlayer {
                     sendToPlayer(cmdID, options, playerPath, 0, self.queue) { [weak self] status, responseStatuses in
                         guard let self = self else { return }
@@ -762,8 +788,10 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
 
         queue.async { [weak self] in
             guard let self = self else { return }
-            let allowGlobalFallback = (targetPID <= 0 || self.lastActivePID <= 0 || targetPID == self.lastActivePID)
-            let targetPlayerPath = (targetPID > 0 ? self.lastPlayerPathsByPID[targetPID] : nil) ?? self.lastActivePlayerPath
+            let allowGlobalFallback = (targetPID <= 0)
+            let targetPlayerPath: AnyObject? = targetPID > 0
+                ? (self.lastPlayerPathsByPID[targetPID] ?? self.makePlayerPath(pid: targetPID, bundleIdentifier: "", mrClient: nil))
+                : self.lastActivePlayerPath
 
             if let playerPath = targetPlayerPath, let sendToPlayer = self.sendCommandToPlayer {
                 sendToPlayer(commandID, nil, playerPath, 0, self.queue) { [weak self] status, responseStatuses in

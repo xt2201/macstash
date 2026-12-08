@@ -67,7 +67,7 @@ public struct MenuBarNowPlayingCard: View {
                                 .lineLimit(1)
 
                             HStack(spacing: 6) {
-                                Text(nowPlaying.artist.isEmpty ? (nowPlaying.appName.isEmpty ? "MacStash" : nowPlaying.appName) : nowPlaying.artist)
+                                Text(subtitleText)
                                     .font(.system(size: 10, weight: .medium))
                                     .foregroundColor(.secondary)
                                     .lineLimit(1)
@@ -160,7 +160,7 @@ public struct MenuBarNowPlayingCard: View {
             )
             .help(nowPlaying.sessions.count > 1 ? appState.localized("media.swipeSwitchHint") : "")
             .onAppear {
-                nowPlaying.pollLivePlaybackPosition()
+                nowPlaying.syncNow()
                 nowPlaying.setVisualizerConsumer("menubar", active: true)
             }
             .onDisappear {
@@ -176,5 +176,14 @@ public struct MenuBarNowPlayingCard: View {
                     .strokeBorder(nowPlaying.artworkTint.opacity(0.22), lineWidth: 0.8)
             )
         }
+    }
+
+    private var subtitleText: String {
+        let baseArtist = nowPlaying.artist
+        let appLabel = nowPlaying.appName
+        if nowPlaying.sessions.count > 1, !appLabel.isEmpty {
+            return baseArtist.isEmpty ? appLabel : "\(appLabel) • \(baseArtist)"
+        }
+        return baseArtist.isEmpty ? (appLabel.isEmpty ? "MacStash" : appLabel) : baseArtist
     }
 }

@@ -783,6 +783,11 @@ public final class ScreenManager: ObservableObject {
                 || appState.activeProfile.leftEdgeAction == .mediaPlayback)
         let visualizerOn = appState.settings.edgeBarVisualizerEnabled && (rightHasMedia || leftHasMedia)
         NowPlayingManager.shared.setVisualizerActive(visualizerOn)
+        if rightHasMedia || leftHasMedia {
+            NowPlayingManager.shared.syncNow()
+        } else {
+            NowPlayingManager.shared.clearManualSessionPin()
+        }
     }
 
     private func handleKeyEvent(_ event: NSEvent) {

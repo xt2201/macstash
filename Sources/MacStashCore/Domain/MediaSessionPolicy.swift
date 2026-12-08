@@ -8,6 +8,7 @@ public struct MediaSessionSummary: Sendable, Equatable {
     public let artist: String
     public let bundleID: String
     public let parentBundleID: String
+    public let isPrimaryClient: Bool
     public let duration: Double
     public let elapsedTime: Double
     public let isPlaying: Bool
@@ -19,6 +20,7 @@ public struct MediaSessionSummary: Sendable, Equatable {
         artist: String,
         bundleID: String,
         parentBundleID: String = "",
+        isPrimaryClient: Bool = false,
         duration: Double,
         elapsedTime: Double,
         isPlaying: Bool
@@ -29,6 +31,7 @@ public struct MediaSessionSummary: Sendable, Equatable {
         self.artist = artist
         self.bundleID = bundleID
         self.parentBundleID = parentBundleID
+        self.isPrimaryClient = isPrimaryClient
         self.duration = duration
         self.elapsedTime = elapsedTime
         self.isPlaying = isPlaying
@@ -76,12 +79,15 @@ public enum MediaSessionSelectionPolicy {
     }
 
     /// Selects the active session ID across updates:
-    /// - Preserves explicit `currentSelectedID` when still present AND either still playing or no other session just started playing.
-    /// - Automatically focuses a session that newly transitioned to `isPlaying == true` when the current selection is paused,
-    ///   preventing the UI from staying stuck on a paused tab while audio is actively playing elsewhere.
+    /// - When `manualPinnedSessionID` is `nil`: ALWAYS prefers an actively playing session if any exists
+    ///   (keeps `currentSelectedID` if it is playing; otherwise picks a playing primary session or the first playing session;
+    ///   if none are playing, keeps `currentSelectedID` if still present or falls back to `sessions.first`).
+    /// - When `manualPinnedSessionID == currentSelectedID` and still present: keeps the user's explicit swipe/click choice
+    ///   pinned unless it is paused while another session newly transitions to `isPlaying == true`.
     public static func resolveSelectedSessionID(
         sessions: [MediaSessionSummary],
         currentSelectedID: String?,
+        manualPinnedSessionID: String? = nil,
         previousPlayingByID: [String: Bool]
     ) -> String? {
         guard !sessions.isEmpty else { return nil }
@@ -89,17 +95,31 @@ public enum MediaSessionSelectionPolicy {
         let newlyStartedPlaying = sessions.first { session in
             session.isPlaying && previousPlayingByID[session.id] != true
         }
+        let bestPlaying = sessions.first(where: { $0.isPlaying && $0.isPrimaryClient })
+            ?? sessions.first(where: { $0.isPlaying })
 
-        if let currentID = currentSelectedID,
-           let matched = sessions.first(where: { $0.id == currentID }) {
+        if let pinnedID = manualPinnedSessionID,
+           pinnedID == currentSelectedID,
+           let matched = sessions.first(where: { $0.id == pinnedID }) {
             if !matched.isPlaying, let newlyStartedPlaying, newlyStartedPlaying.id != matched.id {
                 return newlyStartedPlaying.id
             }
             return matched.id
         }
 
-        if let playing = sessions.first(where: { $0.isPlaying }) {
-            return playing.id
+        if let currentID = currentSelectedID,
+           let matched = sessions.first(where: { $0.id == currentID }) {
+            if matched.isPlaying {
+                return matched.id
+            }
+            if let bestPlaying {
+                return bestPlaying.id
+            }
+            return matched.id
+        }
+
+        if let bestPlaying {
+            return bestPlaying.id
         }
 
         return sessions.first?.id

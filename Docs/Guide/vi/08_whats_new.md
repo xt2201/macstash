@@ -1,5 +1,14 @@
 # Lịch Sử Phiên Bản & Tính Năng Mới
 
+## Phiên bản 2.23.1 (2026-12-08)
+
+### Ghim Nguồn Phát Khi Bấm Play/Pause & Đồng Bộ AppleScript
+
+- **Không Nhảy Nguồn Khi Bấm Pause**: Bấm Play/Pause, Next/Prev hoặc kéo thanh tua sẽ tự ghim phiên hiện tại trong suốt phiên mở thẻ, tránh tự nhảy sang audio khác ngay sau khi bạn vừa tạm dừng bài đang nghe.
+- **Cô Lập Điều Khiển Apple Music / Spotify**: Các lệnh Play/Pause/Next/Previous cho Apple Music và Spotify chạy trực tiếp qua AppleScript kèm `syncNow()` sau khi hoàn tất, đảm bảo bấm ở nguồn nào chỉ tác động đúng nguồn đó.
+
+---
+
 ## Phiên bản 2.23.0 (2026-12-08)
 
 ### Nhận Diện Apple Music, Cô Lập Từng Trình Phát & Sóng Nhạc FFT Thực Tế

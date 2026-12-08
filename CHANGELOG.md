@@ -5,6 +5,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [2.23.1] - 2026-12-08
+
+### Fixed
+- **Pin Active Session on Transport Interaction (`NowPlayingManager`)**: Clicking Play/Pause, Next, Previous, or Scrub now pins `manualPinnedSessionID` for the current interaction so pausing one playing source while another source is playing no longer auto-switches away mid-click.
+- **AppleScript Transport Sync**: `togglePlayPause`, `nextTrack`, and `previousTrack` for scriptable desktop players (`Music` / `Spotify`) now execute directly via AppleScript and trigger a delayed `syncNow()` right after completion so playback state updates cleanly without affecting other browser players.
+
+---
+
 ## [2.23.0] - 2026-12-08
 
 ### Added & Changed

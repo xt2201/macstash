@@ -681,10 +681,17 @@ public final class NowPlayingManager: ObservableObject {
         pendingPlaybackToggleExpireUptime = nowUptime + 0.65
         isPlaying = nextState
         if let id = selectedSessionID, !id.isEmpty {
+            manualPinnedSessionID = id
             lastKnownPlayingBySessionID[id] = nextState
         }
         updateRhythmEngineState()
         syncSideDockEngineNowPlaying()
+
+        if let target = Self.runningScriptablePlayer(for: appBundleID) {
+            runAppleScriptTransport(appName: target.appName, command: nextState ? "play" : "pause")
+            _ = helperBridge.sendCommand("sync")
+            return
+        }
 
         let explicitAction = nextState ? "play" : "pause"
         let cmd = playingPID > 0 ? "\(explicitAction) \(playingPID)" : "toggle"
@@ -703,6 +710,15 @@ public final class NowPlayingManager: ObservableObject {
     public func nextTrack() {
         HapticManager.shared.performDetentTick()
         SoundEffectManager.shared.playAccent()
+        if let id = selectedSessionID, !id.isEmpty {
+            manualPinnedSessionID = id
+        }
+
+        if let target = Self.runningScriptablePlayer(for: appBundleID) {
+            runAppleScriptTransport(appName: target.appName, command: "next track")
+            _ = helperBridge.sendCommand("sync")
+            return
+        }
 
         let cmd = playingPID > 0 ? "next \(playingPID)" : "next"
         if helperBridge.sendCommand(cmd) {
@@ -717,6 +733,15 @@ public final class NowPlayingManager: ObservableObject {
     public func previousTrack() {
         HapticManager.shared.performDetentTick()
         SoundEffectManager.shared.playAccent()
+        if let id = selectedSessionID, !id.isEmpty {
+            manualPinnedSessionID = id
+        }
+
+        if let target = Self.runningScriptablePlayer(for: appBundleID) {
+            runAppleScriptTransport(appName: target.appName, command: "previous track")
+            _ = helperBridge.sendCommand("sync")
+            return
+        }
 
         let cmd = playingPID > 0 ? "previous \(playingPID)" : "previous"
         if helperBridge.sendCommand(cmd) {
@@ -726,6 +751,20 @@ public final class NowPlayingManager: ObservableObject {
             return
         }
         sendSystemMediaKey(key: 18)
+    }
+
+    private func runAppleScriptTransport(appName: String, command: String) {
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let script = "tell application \"\(appName)\" to \(command)"
+            if let appleScript = NSAppleScript(source: script) {
+                var err: NSDictionary?
+                appleScript.executeAndReturnError(&err)
+            }
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: 120_000_000)
+                self?.syncNow()
+            }
+        }
     }
 
     // MARK: - Playback Scrubbing & Seeking
@@ -803,6 +842,9 @@ public final class NowPlayingManager: ObservableObject {
         let maxDuration = duration > 0 ? duration : 3600.0
         let clamped = max(0.0, min(maxDuration, seconds))
         let nowUptime = ProcessInfo.processInfo.systemUptime
+        if let id = selectedSessionID, !id.isEmpty {
+            manualPinnedSessionID = id
+        }
         self.pendingSeekTargetSeconds = clamped
         self.ignoreElapsedUpdatesUntil = nowUptime + 1.15
         self.elapsedTime = clamped

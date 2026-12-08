@@ -1,5 +1,14 @@
 # Release Notes & Changelog
 
+## Version 2.23.1 (2026-12-08)
+
+### Per-Session Transport Pinning & AppleScript Playback Sync
+
+- **No More Auto-Switch on Pause**: Interacting with Play/Pause, Next, Previous, or Scrubber now pins the active session for that open interaction, preventing the card from jumping to another playing app when you pause the current track.
+- **Direct Desktop Player Transport**: Apple Music and Spotify Play/Pause/Next/Previous route directly via AppleScript with post-command `syncNow()` so two concurrent audio sources never cross-trigger.
+
+---
+
 ## Version 2.23.0 (2026-12-08)
 
 ### Apple Music Detection, Per-PID Controls & Live Audio FFT Visualizer

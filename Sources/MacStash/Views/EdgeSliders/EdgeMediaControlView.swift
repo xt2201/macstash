@@ -15,18 +15,9 @@ public struct EdgeMediaControlView: View {
     @State private var isNextHovered: Bool = false
     @State private var isRewindHovered: Bool = false
     @State private var isForwardHovered: Bool = false
-    @State private var isScrubbing: Bool = false
-    @State private var scrubFraction: Double = 0.0
 
     public init(appState: AppState) {
         self.appState = appState
-    }
-
-    private var activeProgress: Double {
-        if isScrubbing {
-            return scrubFraction
-        }
-        return nowPlaying.progressFraction
     }
 
     public var body: some View {
@@ -160,64 +151,16 @@ public struct EdgeMediaControlView: View {
     @ViewBuilder
     private var scrubberView: some View {
         VStack(spacing: 3) {
-            GeometryReader { geo in
-                let w = max(1, geo.size.width)
-                let h = geo.size.height
-                let thumbFrame: CGFloat = 9.0
-                let thumbRadius = thumbFrame * 0.5
-                let usableW = max(1.0, w - thumbFrame)
-                let thumbCenterX = thumbRadius + usableW * CGFloat(activeProgress)
-                let fillWidth = max(thumbRadius, thumbCenterX)
-
-                ZStack(alignment: .leading) {
-                    // Track background
-                    Capsule()
-                        .fill(Color.primary.opacity(0.14))
-                        .frame(width: w, height: 5)
-
-                    // Active progress fill
-                    Capsule()
-                        .fill(
-                            LinearGradient(
-                                colors: [nowPlaying.artworkTint, nowPlaying.artworkSecondaryTint],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                        )
-                        .frame(width: fillWidth, height: 5)
-
-                    // Scrubber thumb
-                    Circle()
-                        .fill(Color.white)
-                        .frame(width: thumbFrame, height: thumbFrame)
-                        .shadow(color: Color.black.opacity(0.35), radius: 2, x: 0, y: 1)
-                        .scaleEffect(isScrubbing ? 1.15 : 0.80)
-                        .animation(.spring(response: 0.18, dampingFraction: 0.75), value: isScrubbing)
-                        .position(x: thumbCenterX, y: h * 0.5)
-                }
-                .frame(width: w, height: h, alignment: .leading)
-                .overlay(
-                    ScrubberInteractionOverlay(
-                        isEnabled: nowPlaying.duration > 0.0,
-                        thumbRadius: thumbRadius,
-                        onHoverChanged: { _ in },
-                        onScrubChanged: { fraction in
-                            guard nowPlaying.duration > 0.0 else { return }
-                            isScrubbing = true
-                            scrubFraction = fraction
-                            nowPlaying.previewInteractiveScrub(toFraction: fraction)
-                        },
-                        onScrubEnded: { fraction in
-                            scrubFraction = fraction
-                            isScrubbing = false
-                            if nowPlaying.duration > 0.0 {
-                                nowPlaying.previewInteractiveScrub(toFraction: fraction)
-                                nowPlaying.commitInteractiveScrub()
-                            }
-                        }
-                    )
-                )
-            }
+            MediaScrubberBarView(
+                idleTrackHeight: 5.0,
+                activeTrackHeight: 5.0,
+                idleThumbSize: 7.5,
+                activeThumbSize: 9.5,
+                hitHeight: 14.0,
+                showFloatingTooltip: false,
+                showTimestamps: false,
+                helpText: appState.localized("corners.media.scrubber")
+            )
             .frame(width: 44, height: 14)
 
             // Time readout

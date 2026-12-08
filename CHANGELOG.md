@@ -5,6 +5,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [2.22.2] - 2026-12-08
+
+### Changed & Fixed
+- **Clean Unified Audio Scrubber (`MediaScrubberBarView`) & Full-Card Swipe**: Extracted a shared Liquid Glass `MediaScrubberBarView` used identically across `MenuBarNowPlayingCard`, `EdgeMediaIslandView`, and `EdgeMediaControlView` (with pointing-hand hover cursor and modal `trackEvents`), and extended `VerticalSwipePagerBackground` across the entire Now Playing card bounds.
+- **Zero-Flicker Play/Pause & Realtime Multi-Session Sync**: Eliminated cross-PID `globalIsPlaying` bleed in `NowPlayingAdapter`, added explicit `Play(0)` / `Pause(1)` fallback when a player (such as `WebKit.GPU`) lacks `TogglePlayPause(2)`, isolated per-PID command routing, stabilized carousel session ordering, clamped paused timestamp extrapolation, shortened helper sync cadence to `1.5s`, prevented cross-session artwork cache bleed, and added deterministic Play/Pause and seek reconciliation in `MediaSessionSelectionPolicy`.
+
+---
+
 ## [2.22.1] - 2026-12-08
 
 ### Fixed

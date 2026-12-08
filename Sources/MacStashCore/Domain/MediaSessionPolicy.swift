@@ -35,8 +35,8 @@ public struct MediaSessionSummary: Sendable, Equatable {
     }
 }
 
-/// Pure domain policy for deduplicating mirrored WebKit GPU sessions and choosing
-/// the active session when playback transitions across multiple players.
+/// Pure domain policy for deduplicating mirrored WebKit GPU sessions, choosing active sessions,
+/// and reconciling optimistic play/pause and seek transitions against live helper updates.
 public enum MediaSessionSelectionPolicy {
     /// Collapses duplicate sessions caused by helper XPC processes (e.g. `com.apple.WebKit.GPU`)
     /// echoing an already-collected WebKit media session with identical track metadata and position.
@@ -45,11 +45,12 @@ public enum MediaSessionSelectionPolicy {
         var seenIDs = Set<String>()
 
         for session in sessions {
+            let normalizedTitle = session.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !normalizedTitle.isEmpty || session.duration > 0.0 else { continue }
             guard seenIDs.insert(session.id).inserted else { continue }
 
             let isGenericWebKitGPU = session.bundleID == "com.apple.WebKit.GPU"
                 || session.parentBundleID == "com.apple.WebKit.GPU"
-            let normalizedTitle = session.title.trimmingCharacters(in: .whitespacesAndNewlines)
 
             if isGenericWebKitGPU, !normalizedTitle.isEmpty {
                 let normalizedArtist = session.artist.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -102,5 +103,71 @@ public enum MediaSessionSelectionPolicy {
         }
 
         return sessions.first?.id
+    }
+
+    /// Prevents button icon flicker right after an optimistic Play/Pause toggle while waiting
+    /// for MediaRemote playback state confirmation, then reconciles cleanly.
+    public static func reconcilePlaybackState(
+        reportedIsPlaying: Bool,
+        trackChanged: Bool,
+        pendingExpected: Bool?,
+        pendingExpireUptime: TimeInterval,
+        nowUptime: TimeInterval
+    ) -> (isPlaying: Bool, nextPendingExpected: Bool?) {
+        guard !trackChanged, let expected = pendingExpected else {
+            return (reportedIsPlaying, nil)
+        }
+        if reportedIsPlaying == expected {
+            return (reportedIsPlaying, nil)
+        }
+        if nowUptime < pendingExpireUptime {
+            return (expected, expected)
+        }
+        return (reportedIsPlaying, nil)
+    }
+
+    /// Reconciles reported elapsed time against interactive scrubbing and pending seek targets:
+    /// clears grace immediately when the player confirms near the target, holds preview during grace,
+    /// and reconciles to ground-truth player position once grace expires.
+    public static func reconcileElapsedTime(
+        currentElapsed: Double,
+        reportedElapsed: Double,
+        duration: Double,
+        hasElapsedTime: Bool,
+        reportedIsPlaying: Bool,
+        trackChanged: Bool,
+        isInteractiveScrubbing: Bool,
+        pendingSeekTarget: Double?,
+        pendingSeekExpireUptime: TimeInterval,
+        nowUptime: TimeInterval
+    ) -> (elapsedTime: Double, shouldUpdateTimestamp: Bool, nextPendingSeekTarget: Double?) {
+        let clampedNew = duration > 0.0
+            ? max(0.0, min(duration, reportedElapsed))
+            : max(0.0, reportedElapsed)
+
+        if trackChanged {
+            return (clampedNew, true, nil)
+        }
+
+        if isInteractiveScrubbing {
+            return (currentElapsed, false, pendingSeekTarget)
+        }
+
+        if let target = pendingSeekTarget {
+            if abs(clampedNew - target) <= 3.0 {
+                return (clampedNew, true, nil)
+            }
+            if nowUptime < pendingSeekExpireUptime {
+                return (currentElapsed, false, target)
+            }
+        }
+
+        if clampedNew > 0.01 {
+            return (clampedNew, true, nil)
+        }
+        if !reportedIsPlaying || (hasElapsedTime && currentElapsed < 2.0) {
+            return (clampedNew, true, nil)
+        }
+        return (currentElapsed, false, nil)
     }
 }

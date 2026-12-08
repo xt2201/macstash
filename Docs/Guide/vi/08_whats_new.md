@@ -1,5 +1,14 @@
 # Lịch Sử Phiên Bản & Tính Năng Mới
 
+## Phiên bản 2.22.2 (2026-12-08)
+
+### Đồng Bộ Realtime, Cô Lập Play/Pause & Tái Cấu Trúc Thanh Tua Chuẩn Senior
+
+- **Play/Pause Chính Xác & Đồng Bộ Realtime 1.5s**: Khử lỗi nhảy nhầm trạng thái Play/Pause giữa các tiến trình cùng bundle (ví dụ tab trình duyệt và `WebKit.GPU`), dịch lệnh `Play(0)` / `Pause(1)` riêng biệt cho từng PID, giữ cố định thứ tự chấm phiên khi đổi trạng thái và đồng bộ vị trí tua tức thì ngay khi trình phát xác nhận.
+- **Thanh Tua Hợp Nhất & Vuốt Toàn Thẻ**: Gom toàn bộ logic thanh tua về `MediaScrubberBarView` kèm con trỏ bàn tay khi di chuột, đồng thời mở rộng vùng vuốt 2 ngón đổi nguồn audio ra toàn bộ thẻ Đang phát trên Menu Bar và Edge Dynamic Island.
+
+---
+
 ## Phiên bản 2.22.1 (2026-12-08)
 
 ### Sửa Dứt Điểm Tua Audio, Vuốt 2 Ngón & Lọc Trùng Phiên WebKit

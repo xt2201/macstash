@@ -1,5 +1,14 @@
 # Release Notes & Changelog
 
+## Version 2.22.2 (2026-12-08)
+
+### Realtime Playback Sync, Play/Pause Isolation & Clean Scrubber Refactor
+
+- **Zero-Flicker Play/Pause & Multi-Player Accuracy**: Eliminated cross-tab `isPlaying` bleed for browser subprocesses, added explicit Play/Pause command translation for `WebKit.GPU` clients, stabilized multi-session dot order, and sped up live playback sync to 1.5s.
+- **Unified Scrubber & Full-Card Two-Finger Swipe**: Consolidated all three scrubber surfaces into a single shared `MediaScrubberBarView` with pointing-hand hover feedback and enabled vertical two-finger session switching anywhere on the Now Playing card.
+
+---
+
 ## Version 2.22.1 (2026-12-08)
 
 ### Reliable Scrubber Tracking, Swipe Switching & Session Deduplication

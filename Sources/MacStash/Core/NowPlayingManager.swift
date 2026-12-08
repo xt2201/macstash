@@ -42,6 +42,9 @@ public final class NowPlayingManager: ObservableObject {
     private var scrubCommitDebounceWorkItem: DispatchWorkItem?
     private var lastHapticDetentSecond: Int = -1
     private var ignoreElapsedUpdatesUntil: TimeInterval = 0
+    private var pendingSeekTargetSeconds: Double?
+    private var pendingPlaybackToggleExpected: Bool?
+    private var pendingPlaybackToggleExpireUptime: TimeInterval = 0
     private var lastScrubDeltaDirection: Double = 0.0
 
     private var helperProcess: Process?
@@ -347,7 +350,9 @@ public final class NowPlayingManager: ObservableObject {
             }
         case .keepExisting:
             resolvedArtwork = sessionArtworkCache[sessionID]
-                ?? (self.artworkImage, self.artworkTint, self.artworkSecondaryTint)
+                ?? (sessionID == selectedSessionID
+                    ? (self.artworkImage, self.artworkTint, self.artworkSecondaryTint)
+                    : (nil, Self.defaultPrimaryTint, Self.defaultSecondaryTint))
         case .clear:
             resolvedArtwork = (nil, Self.defaultPrimaryTint, Self.defaultSecondaryTint)
         }
@@ -389,6 +394,8 @@ public final class NowPlayingManager: ObservableObject {
         guard let target = sessions.first(where: { $0.id == id }), id != selectedSessionID else { return }
         sessionSwitchDirection = direction
         selectedSessionID = id
+        pendingSeekTargetSeconds = nil
+        pendingPlaybackToggleExpected = nil
         HapticManager.shared.performDetentTick(intensity: AppState.shared.effectiveHapticIntensity)
         SoundEffectManager.shared.playTick(enabled: AppState.shared.isSoundEnabled)
         applyActiveSession(target, forceTrackReset: true)
@@ -408,6 +415,8 @@ public final class NowPlayingManager: ObservableObject {
             let hashVal = abs(hasher.finalize())
             self.trackSeed = 0.85 + Double(hashVal % 35) / 100.0
             self.ignoreElapsedUpdatesUntil = 0
+            self.pendingSeekTargetSeconds = nil
+            self.pendingPlaybackToggleExpected = nil
             if self.isInteractiveScrubbing {
                 self.scrubCommitDebounceWorkItem?.cancel()
                 self.scrubCommitDebounceWorkItem = nil
@@ -428,22 +437,38 @@ public final class NowPlayingManager: ObservableObject {
         }
 
         let nowUptime = ProcessInfo.processInfo.systemUptime
-        let isWithinSeekGrace = self.isInteractiveScrubbing || (nowUptime < self.ignoreElapsedUpdatesUntil)
-        if trackChanged || !isWithinSeekGrace {
-            let clampedNewElapsed = session.duration > 0.0
-                ? max(0.0, min(session.duration, session.elapsedTime))
-                : max(0.0, session.elapsedTime)
-            if clampedNewElapsed > 0.01 {
-                self.elapsedTime = clampedNewElapsed
-                self.lastElapsedUpdateTime = nowUptime
-            } else if trackChanged || !session.isPlaying || (session.hasElapsedTime && self.elapsedTime < 2.0) {
-                self.elapsedTime = clampedNewElapsed
-                self.lastElapsedUpdateTime = nowUptime
-            }
+        let playResolution = MediaSessionSelectionPolicy.reconcilePlaybackState(
+            reportedIsPlaying: session.isPlaying,
+            trackChanged: trackChanged,
+            pendingExpected: pendingPlaybackToggleExpected,
+            pendingExpireUptime: pendingPlaybackToggleExpireUptime,
+            nowUptime: nowUptime
+        )
+        self.pendingPlaybackToggleExpected = playResolution.nextPendingExpected
+        self.isPlaying = playResolution.isPlaying
+
+        let elapsedResolution = MediaSessionSelectionPolicy.reconcileElapsedTime(
+            currentElapsed: self.elapsedTime,
+            reportedElapsed: session.elapsedTime,
+            duration: self.duration,
+            hasElapsedTime: session.hasElapsedTime,
+            reportedIsPlaying: playResolution.isPlaying,
+            trackChanged: trackChanged,
+            isInteractiveScrubbing: self.isInteractiveScrubbing,
+            pendingSeekTarget: self.pendingSeekTargetSeconds,
+            pendingSeekExpireUptime: self.ignoreElapsedUpdatesUntil,
+            nowUptime: nowUptime
+        )
+        self.pendingSeekTargetSeconds = elapsedResolution.nextPendingSeekTarget
+        if elapsedResolution.nextPendingSeekTarget == nil && !self.isInteractiveScrubbing {
+            self.ignoreElapsedUpdatesUntil = 0
+        }
+        if elapsedResolution.shouldUpdateTimestamp {
+            self.elapsedTime = elapsedResolution.elapsedTime
+            self.lastElapsedUpdateTime = nowUptime
         }
 
-        self.isPlaying = session.isPlaying
-        self.hasMedia = !session.title.isEmpty || session.isPlaying
+        self.hasMedia = !session.title.isEmpty || playResolution.isPlaying
         self.artworkImage = session.artworkImage
         self.artworkTint = session.artworkTint
         self.artworkSecondaryTint = session.artworkSecondaryTint
@@ -879,16 +904,24 @@ public final class NowPlayingManager: ObservableObject {
         SoundEffectManager.shared.playAccent()
 
         let nextState = !isPlaying
+        let nowUptime = ProcessInfo.processInfo.systemUptime
+        pendingPlaybackToggleExpected = nextState
+        pendingPlaybackToggleExpireUptime = nowUptime + 0.65
         isPlaying = nextState
+        if let id = selectedSessionID, !id.isEmpty {
+            lastKnownPlayingBySessionID[id] = nextState
+        }
         updateRhythmEngineState()
         syncSideDockEngineNowPlaying()
 
-        let cmd = playingPID > 0 ? "toggle \(playingPID)" : "toggle"
+        let explicitAction = nextState ? "play" : "pause"
+        let cmd = playingPID > 0 ? "\(explicitAction) \(playingPID)" : "toggle"
         if sendHelperCommand(cmd) {
             return
         }
 
-        if let send = sendCommandFunc, send(2, nil) {
+        let fallbackCmdID: Int32 = nextState ? 0 : 1
+        if let send = sendCommandFunc, (send(fallbackCmdID, nil) || send(2, nil)) {
             return
         }
 
@@ -1005,9 +1038,11 @@ public final class NowPlayingManager: ObservableObject {
     public func seek(to seconds: Double) {
         let maxDuration = duration > 0 ? duration : 3600.0
         let clamped = max(0.0, min(maxDuration, seconds))
-        self.ignoreElapsedUpdatesUntil = ProcessInfo.processInfo.systemUptime + 1.15
+        let nowUptime = ProcessInfo.processInfo.systemUptime
+        self.pendingSeekTargetSeconds = clamped
+        self.ignoreElapsedUpdatesUntil = nowUptime + 1.15
         self.elapsedTime = clamped
-        self.lastElapsedUpdateTime = ProcessInfo.processInfo.systemUptime
+        self.lastElapsedUpdateTime = nowUptime
 
         HapticManager.shared.performDetentTick(intensity: AppState.shared.effectiveHapticIntensity)
         SoundEffectManager.shared.playAccent(enabled: AppState.shared.isSoundEnabled)

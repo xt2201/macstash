@@ -8,6 +8,11 @@ public enum MediaSessionPolicyTests {
         testAutoSwitchesFromPausedSelectionWhenAnotherSessionStartsPlaying()
         testPreservesExplicitSelectionWhilePausedIfNoNewPlaybackStarted()
         testPrefersPlayingSessionOnInitialSelection()
+        testReconcilePlaybackStatePreventsOptimisticFlicker()
+        testReconcilePlaybackStateClearsOnConfirmationOrExpiry()
+        testReconcileElapsedTimeConfirmsSeekImmediately()
+        testReconcileElapsedTimeReconcilesIfPlayerRejectsSeekAfterExpiry()
+        testFiltersOutEmptyIdlePlayerSessions()
     }
 
     private static func testDeduplicatesMirroredWebKitGPUSession() {
@@ -170,5 +175,115 @@ public enum MediaSessionPolicyTests {
             previousPlayingByID: [:]
         )
         TestAssertion.assertEqual(selected, "200:b", "Initial selection should prefer actively playing session")
+    }
+
+    private static func testReconcilePlaybackStatePreventsOptimisticFlicker() {
+        let duringGrace = MediaSessionSelectionPolicy.reconcilePlaybackState(
+            reportedIsPlaying: false,
+            trackChanged: false,
+            pendingExpected: true,
+            pendingExpireUptime: 10.65,
+            nowUptime: 10.12
+        )
+        TestAssertion.assertEqual(duringGrace.isPlaying, true, "Stale helper state during 0.65s toggle grace must not flicker Play/Pause icon")
+        TestAssertion.assertEqual(duringGrace.nextPendingExpected, true, "Pending expected state should persist while waiting during grace")
+    }
+
+    private static func testReconcilePlaybackStateClearsOnConfirmationOrExpiry() {
+        let confirmed = MediaSessionSelectionPolicy.reconcilePlaybackState(
+            reportedIsPlaying: true,
+            trackChanged: false,
+            pendingExpected: true,
+            pendingExpireUptime: 10.65,
+            nowUptime: 10.15
+        )
+        TestAssertion.assertEqual(confirmed.isPlaying, true, "Confirmed playback state should remain true")
+        TestAssertion.assertTrue(confirmed.nextPendingExpected == nil, "Confirmed playback state should clear pending toggle")
+
+        let expired = MediaSessionSelectionPolicy.reconcilePlaybackState(
+            reportedIsPlaying: false,
+            trackChanged: false,
+            pendingExpected: true,
+            pendingExpireUptime: 10.65,
+            nowUptime: 10.70
+        )
+        TestAssertion.assertEqual(expired.isPlaying, false, "Expired toggle grace should reconcile to actual player state")
+        TestAssertion.assertTrue(expired.nextPendingExpected == nil, "Expired toggle grace should clear pending toggle")
+    }
+
+    private static func testReconcileElapsedTimeConfirmsSeekImmediately() {
+        let holding = MediaSessionSelectionPolicy.reconcileElapsedTime(
+            currentElapsed: 150.0,
+            reportedElapsed: 59.0,
+            duration: 280.0,
+            hasElapsedTime: true,
+            reportedIsPlaying: true,
+            trackChanged: false,
+            isInteractiveScrubbing: false,
+            pendingSeekTarget: 150.0,
+            pendingSeekExpireUptime: 11.15,
+            nowUptime: 10.12
+        )
+        TestAssertion.assertEqual(holding.elapsedTime, 150.0, "Pre-seek helper snapshot during grace should keep preview position")
+        TestAssertion.assertEqual(holding.nextPendingSeekTarget, 150.0, "Pending seek target stays active until confirmed")
+
+        let confirmed = MediaSessionSelectionPolicy.reconcileElapsedTime(
+            currentElapsed: 150.0,
+            reportedElapsed: 150.4,
+            duration: 280.0,
+            hasElapsedTime: true,
+            reportedIsPlaying: true,
+            trackChanged: false,
+            isInteractiveScrubbing: false,
+            pendingSeekTarget: 150.0,
+            pendingSeekExpireUptime: 11.15,
+            nowUptime: 10.45
+        )
+        TestAssertion.assertEqual(confirmed.elapsedTime, 150.4, "Confirmed player seek within tolerance should sync immediately")
+        TestAssertion.assertTrue(confirmed.nextPendingSeekTarget == nil, "Confirmed seek should clear pending seek target")
+    }
+
+    private static func testReconcileElapsedTimeReconcilesIfPlayerRejectsSeekAfterExpiry() {
+        let reconciled = MediaSessionSelectionPolicy.reconcileElapsedTime(
+            currentElapsed: 150.0,
+            reportedElapsed: 60.2,
+            duration: 280.0,
+            hasElapsedTime: true,
+            reportedIsPlaying: true,
+            trackChanged: false,
+            isInteractiveScrubbing: false,
+            pendingSeekTarget: 150.0,
+            pendingSeekExpireUptime: 11.15,
+            nowUptime: 11.50
+        )
+        TestAssertion.assertEqual(reconciled.elapsedTime, 60.2, "After grace expiry, UI should reconcile cleanly to actual player elapsed time")
+        TestAssertion.assertTrue(reconciled.nextPendingSeekTarget == nil, "Expired seek grace should clear pending seek target")
+    }
+
+    private static func testFiltersOutEmptyIdlePlayerSessions() {
+        let idleMusic = MediaSessionSummary(
+            id: "53911:com.apple.Music",
+            pid: 53911,
+            title: "",
+            artist: "",
+            bundleID: "com.apple.Music",
+            duration: 0.0,
+            elapsedTime: 0.0,
+            isPlaying: true
+        )
+        let pausedCrest = MediaSessionSummary(
+            id: "8774:com.pauldavis.crest",
+            pid: 8774,
+            title: "Real Song",
+            artist: "Artist",
+            bundleID: "com.pauldavis.crest",
+            duration: 240.0,
+            elapsedTime: 50.0,
+            isPlaying: false
+        )
+
+        let deduped = MediaSessionSelectionPolicy.deduplicate([idleMusic, pausedCrest])
+        TestAssertion.assertEqual(deduped.count, 1, "Empty idle player session should be filtered out")
+        TestAssertion.assertEqual(deduped.first?.id, "8774:com.pauldavis.crest", "Real track session should remain")
     }
 }

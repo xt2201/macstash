@@ -23,9 +23,6 @@ public struct EdgeMediaIslandView: View {
     @State private var isNextHovered: Bool = false
     @State private var isVolBtnHovered: Bool = false
 
-    @State private var isScrubbing: Bool = false
-    @State private var scrubFraction: Double = 0.0
-
     public init(
         appState: AppState,
         edge: EdgePosition = .right,
@@ -36,19 +33,6 @@ public struct EdgeMediaIslandView: View {
         self.edge = edge
         self._isVolumeHovered = isVolumeHovered
         self.onAudioMenuOpenChanged = onAudioMenuOpenChanged
-    }
-
-    private var activeProgress: Double {
-        if isScrubbing {
-            return scrubFraction
-        }
-        if nowPlaying.isInteractiveScrubbing && nowPlaying.duration > 0.0 {
-            return max(0.0, min(1.0, nowPlaying.liveScrubTime / nowPlaying.duration))
-        }
-        if nowPlaying.duration > 0.0 {
-            return max(0.0, min(1.0, nowPlaying.elapsedTime / nowPlaying.duration))
-        }
-        return 0.0
     }
 
     public var body: some View {
@@ -144,15 +128,6 @@ public struct EdgeMediaIslandView: View {
                     .frame(width: 26, height: 18)
                 }
             }
-            .background(
-                VerticalSwipePagerBackground(
-                    isEnabled: nowPlaying.sessions.count > 1,
-                    onSwipeNext: { nowPlaying.switchToNextSession() },
-                    onSwipePrevious: { nowPlaying.switchToPreviousSession() }
-                )
-            )
-            .help(nowPlaying.sessions.count > 1 ? appState.localized("media.swipeSwitchHint") : "")
-
             // Row 2: Audio Scrubber Bar with Time Readouts
             islandScrubberView
 
@@ -244,6 +219,14 @@ public struct EdgeMediaIslandView: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
         .frame(width: 312, height: 98)
+        .background(
+            VerticalSwipePagerBackground(
+                isEnabled: nowPlaying.sessions.count > 1,
+                onSwipeNext: { nowPlaying.switchToNextSession() },
+                onSwipePrevious: { nowPlaying.switchToPreviousSession() }
+            )
+        )
+        .help(nowPlaying.sessions.count > 1 ? appState.localized("media.swipeSwitchHint") : "")
         .background {
             if let artwork = nowPlaying.artworkImage {
                 Image(nsImage: artwork)
@@ -316,129 +299,23 @@ public struct EdgeMediaIslandView: View {
         }
     }
 
-    private var displayedElapsedText: String {
-        if isScrubbing && nowPlaying.duration > 0.0 {
-            let secs = scrubFraction * nowPlaying.duration
-            let m = Int(secs) / 60
-            let s = Int(secs) % 60
-            return String(format: "%d:%02d", m, s)
-        }
-        if nowPlaying.isInteractiveScrubbing {
-            let secs = nowPlaying.liveScrubTime
-            let m = Int(secs) / 60
-            let s = Int(secs) % 60
-            return String(format: "%d:%02d", m, s)
-        }
-        return nowPlaying.formattedElapsedTime
-    }
-
     // MARK: - Scrubber View
 
     @ViewBuilder
     private var islandScrubberView: some View {
-        let isScrubbingActive = isScrubbing || nowPlaying.isInteractiveScrubbing
-
-        HStack(spacing: 6) {
-            Text(displayedElapsedText)
-                .font(.system(size: 10, weight: isScrubbingActive ? .heavy : .bold, design: .monospaced))
-                .monospacedDigit()
-                .foregroundColor(isScrubbingActive ? nowPlaying.artworkTint : .secondary)
-                .frame(width: 36, alignment: .leading)
-
-            GeometryReader { geo in
-                let w = max(1, geo.size.width)
-                let h = geo.size.height
-                let thumbFrame: CGFloat = 10.0
-                let thumbRadius = thumbFrame * 0.5
-                let usableW = max(1.0, w - thumbFrame)
-                let thumbCenterX = thumbRadius + usableW * CGFloat(activeProgress)
-                let fillWidth = max(thumbRadius, thumbCenterX)
-
-                ZStack(alignment: .leading) {
-                    // Track background
-                    Capsule()
-                        .fill(Color.primary.opacity(0.16))
-                        .frame(width: w, height: 5)
-
-                    // Active progress fill aligned cleanly to thumb center
-                    Capsule()
-                        .fill(
-                            LinearGradient(
-                                colors: [nowPlaying.artworkTint, nowPlaying.artworkSecondaryTint],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                        )
-                        .frame(width: fillWidth, height: 5)
-
-                    // Scrubber thumb: scaleEffect precedes position so center coordinate is never scaled
-                    Circle()
-                        .fill(Color.white)
-                        .frame(width: thumbFrame, height: thumbFrame)
-                        .overlay(
-                            Circle()
-                                .stroke(nowPlaying.artworkTint.opacity(isScrubbingActive ? 0.90 : 0.0), lineWidth: 1.5)
-                        )
-                        .shadow(
-                            color: isScrubbingActive ? nowPlaying.artworkTint.opacity(0.65) : Color.black.opacity(0.40),
-                            radius: isScrubbingActive ? 4 : 2,
-                            x: 0,
-                            y: 1
-                        )
-                        .scaleEffect(isScrubbingActive ? 1.15 : 0.82)
-                        .animation(.spring(response: 0.18, dampingFraction: 0.75), value: isScrubbingActive)
-                        .position(x: thumbCenterX, y: h * 0.5)
-
-                    if isScrubbingActive {
-                        Text(displayedElapsedText)
-                            .font(.system(size: 9, weight: .bold, design: .monospaced))
-                            .monospacedDigit()
-                            .foregroundColor(.white)
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 2)
-                            .background(
-                                Capsule(style: .continuous)
-                                    .fill(nowPlaying.artworkTint)
-                            )
-                            .shadow(color: Color.black.opacity(0.28), radius: 3, y: 1)
-                            .position(x: min(max(18, thumbCenterX), max(18, w - 18)), y: -10)
-                            .allowsHitTesting(false)
-                            .transition(.opacity)
-                    }
-                }
-                .frame(width: w, height: h, alignment: .leading)
-                .overlay(
-                    ScrubberInteractionOverlay(
-                        isEnabled: nowPlaying.duration > 0.0,
-                        thumbRadius: thumbRadius,
-                        onHoverChanged: { _ in },
-                        onScrubChanged: { fraction in
-                            guard nowPlaying.duration > 0.0 else { return }
-                            isScrubbing = true
-                            scrubFraction = fraction
-                            nowPlaying.previewInteractiveScrub(toFraction: fraction)
-                        },
-                        onScrubEnded: { fraction in
-                            scrubFraction = fraction
-                            isScrubbing = false
-                            if nowPlaying.duration > 0.0 {
-                                nowPlaying.previewInteractiveScrub(toFraction: fraction)
-                                nowPlaying.commitInteractiveScrub()
-                            }
-                        }
-                    )
-                )
-            }
-            .frame(height: 16)
-
-            Text(nowPlaying.duration > 0 ? nowPlaying.formattedDuration : "--:--")
-                .font(.system(size: 10, weight: .bold, design: .monospaced))
-                .monospacedDigit()
-                .foregroundColor(.secondary)
-                .frame(width: 36, alignment: .trailing)
-        }
+        MediaScrubberBarView(
+            idleTrackHeight: 5.0,
+            activeTrackHeight: 5.0,
+            idleThumbSize: 8.5,
+            activeThumbSize: 10.5,
+            hitHeight: 16.0,
+            showFloatingTooltip: true,
+            showTimestamps: true,
+            timestampWidth: 36.0,
+            timestampFontSize: 10.0,
+            helpText: appState.localized("corners.media.scrubber")
+        )
         .frame(height: 16)
-        .help(appState.localized("corners.media.scrubber"))
     }
 }
 

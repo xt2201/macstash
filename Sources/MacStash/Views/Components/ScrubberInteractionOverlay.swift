@@ -1,6 +1,189 @@
 import SwiftUI
 import AppKit
 
+/// Shared Liquid Glass horizontal audio scrubber bar bound directly to `NowPlayingManager.shared`.
+/// Uses `ScrubberInteractionOverlay` for modal AppKit mouse tracking across NSPopover and non-activating panels.
+public struct MediaScrubberBarView: View {
+    @ObservedObject private var nowPlaying = NowPlayingManager.shared
+
+    public let idleTrackHeight: CGFloat
+    public let activeTrackHeight: CGFloat
+    public let idleThumbSize: CGFloat
+    public let activeThumbSize: CGFloat
+    public let hitHeight: CGFloat
+    public let showFloatingTooltip: Bool
+    public let showTimestamps: Bool
+    public let timestampWidth: CGFloat
+    public let timestampFontSize: CGFloat
+    public let helpText: String
+
+    @State private var isScrubbing: Bool = false
+    @State private var scrubFraction: Double = 0.0
+    @State private var isHovered: Bool = false
+
+    public init(
+        idleTrackHeight: CGFloat = 3.5,
+        activeTrackHeight: CGFloat = 5.0,
+        idleThumbSize: CGFloat = 6.0,
+        activeThumbSize: CGFloat = 10.0,
+        hitHeight: CGFloat = 16.0,
+        showFloatingTooltip: Bool = false,
+        showTimestamps: Bool = true,
+        timestampWidth: CGFloat = 30.0,
+        timestampFontSize: CGFloat = 9.0,
+        helpText: String = ""
+    ) {
+        self.idleTrackHeight = idleTrackHeight
+        self.activeTrackHeight = activeTrackHeight
+        self.idleThumbSize = idleThumbSize
+        self.activeThumbSize = activeThumbSize
+        self.hitHeight = hitHeight
+        self.showFloatingTooltip = showFloatingTooltip
+        self.showTimestamps = showTimestamps
+        self.timestampWidth = timestampWidth
+        self.timestampFontSize = timestampFontSize
+        self.helpText = helpText
+    }
+
+    private var activeProgress: Double {
+        if isScrubbing {
+            return scrubFraction
+        }
+        if nowPlaying.isInteractiveScrubbing && nowPlaying.duration > 0.0 {
+            return max(0.0, min(1.0, nowPlaying.liveScrubTime / nowPlaying.duration))
+        }
+        guard nowPlaying.duration > 0.0 else { return 0.0 }
+        return max(0.0, min(1.0, nowPlaying.elapsedTime / nowPlaying.duration))
+    }
+
+    private var displayedElapsedText: String {
+        if isScrubbing && nowPlaying.duration > 0.0 {
+            return Self.formatSeconds(scrubFraction * nowPlaying.duration)
+        }
+        if nowPlaying.isInteractiveScrubbing {
+            return Self.formatSeconds(nowPlaying.liveScrubTime)
+        }
+        return nowPlaying.formattedElapsedTime
+    }
+
+    private static func formatSeconds(_ seconds: Double) -> String {
+        guard seconds.isFinite && !seconds.isNaN && seconds >= 0 else { return "0:00" }
+        let total = Int(seconds)
+        return String(format: "%d:%02d", total / 60, total % 60)
+    }
+
+    public var body: some View {
+        let isActive = isScrubbing || nowPlaying.isInteractiveScrubbing
+        let isEngaged = isActive || isHovered
+
+        Group {
+            if showTimestamps {
+                HStack(spacing: 6) {
+                    Text(displayedElapsedText)
+                        .font(.system(size: timestampFontSize, weight: isActive ? .heavy : .medium, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundColor(isActive ? nowPlaying.artworkTint : .secondary)
+                        .frame(width: timestampWidth, alignment: .leading)
+
+                    trackBody(isActive: isActive, isEngaged: isEngaged)
+
+                    Text(nowPlaying.duration > 0.0 ? nowPlaying.formattedDuration : "--:--")
+                        .font(.system(size: timestampFontSize, weight: .medium, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundColor(.secondary)
+                        .frame(width: timestampWidth, alignment: .trailing)
+                }
+            } else {
+                trackBody(isActive: isActive, isEngaged: isEngaged)
+            }
+        }
+        .help(helpText)
+    }
+
+    @ViewBuilder
+    private func trackBody(isActive: Bool, isEngaged: Bool) -> some View {
+        GeometryReader { geo in
+            let w = max(1.0, geo.size.width)
+            let h = geo.size.height
+            let thumbSize = isEngaged ? activeThumbSize : idleThumbSize
+            let thumbRadius = thumbSize * 0.5
+            let usableW = max(1.0, w - thumbSize)
+            let thumbCenterX = thumbRadius + usableW * CGFloat(activeProgress)
+            let fillWidth = max(thumbRadius, thumbCenterX)
+            let barHeight = isEngaged ? activeTrackHeight : idleTrackHeight
+
+            ZStack(alignment: .leading) {
+                Capsule(style: .continuous)
+                    .fill(Color.primary.opacity(0.14))
+                    .frame(width: w, height: barHeight)
+
+                Capsule(style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [nowPlaying.artworkTint, nowPlaying.artworkSecondaryTint],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    )
+                    .frame(width: fillWidth, height: barHeight)
+
+                Circle()
+                    .fill(Color.white)
+                    .frame(width: thumbSize, height: thumbSize)
+                    .overlay(
+                        Circle()
+                            .stroke(nowPlaying.artworkTint.opacity(isActive ? 0.90 : 0.0), lineWidth: 1.5)
+                    )
+                    .shadow(
+                        color: isActive ? nowPlaying.artworkTint.opacity(0.65) : Color.black.opacity(0.32),
+                        radius: isActive ? 4 : 2,
+                        y: 0.5
+                    )
+                    .scaleEffect(isActive ? 1.15 : 1.0)
+                    .animation(.spring(response: 0.16, dampingFraction: 0.78), value: isEngaged)
+                    .position(x: thumbCenterX, y: h * 0.5)
+
+                if showFloatingTooltip && isActive {
+                    Text(displayedElapsedText)
+                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 2)
+                        .background(Capsule(style: .continuous).fill(nowPlaying.artworkTint))
+                        .shadow(color: Color.black.opacity(0.28), radius: 3, y: 1)
+                        .position(x: min(max(18, thumbCenterX), max(18, w - 18)), y: -10)
+                        .allowsHitTesting(false)
+                        .transition(.opacity)
+                }
+            }
+            .frame(width: w, height: h, alignment: .leading)
+            .overlay(
+                ScrubberInteractionOverlay(
+                    isEnabled: nowPlaying.duration > 0.0,
+                    thumbRadius: thumbRadius,
+                    onHoverChanged: { isHovered = $0 },
+                    onScrubChanged: { fraction in
+                        guard nowPlaying.duration > 0.0 else { return }
+                        isScrubbing = true
+                        scrubFraction = fraction
+                        nowPlaying.previewInteractiveScrub(toFraction: fraction)
+                    },
+                    onScrubEnded: { fraction in
+                        scrubFraction = fraction
+                        isScrubbing = false
+                        if nowPlaying.duration > 0.0 {
+                            nowPlaying.previewInteractiveScrub(toFraction: fraction)
+                            nowPlaying.commitInteractiveScrub()
+                        }
+                    }
+                )
+            )
+        }
+        .frame(height: hitHeight)
+    }
+}
+
 /// AppKit mouse-tracking overlay for horizontal audio scrubbers inside NSPopover and non-activating panels.
 /// Uses `window?.trackEvents` instead of SwiftUI `DragGesture` so single clicks and continuous drags
 /// work reliably without losing capture when cursor moves vertically off the slim bar or over non-key panels.
@@ -36,11 +219,15 @@ public struct ScrubberInteractionOverlay: NSViewRepresentable {
     }
 
     private func sync(_ view: ScrubberTrackNSView) {
+        let enabledChanged = view.isScrubbingEnabled != isEnabled
         view.isScrubbingEnabled = isEnabled
         view.thumbRadius = thumbRadius
         view.onHoverChanged = onHoverChanged
         view.onScrubChanged = onScrubChanged
         view.onScrubEnded = onScrubEnded
+        if enabledChanged {
+            view.window?.invalidateCursorRects(for: view)
+        }
     }
 
     public final class ScrubberTrackNSView: NSView {
@@ -54,6 +241,13 @@ public struct ScrubberInteractionOverlay: NSViewRepresentable {
 
         public override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
             true
+        }
+
+        public override func resetCursorRects() {
+            super.resetCursorRects()
+            if isScrubbingEnabled {
+                addCursorRect(bounds, cursor: .pointingHand)
+            }
         }
 
         public override func updateTrackingAreas() {

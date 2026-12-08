@@ -48,7 +48,9 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
     var optionSkipIntervalKey: CFString = "kMRMediaRemoteOptionSkipInterval" as CFString
 
     private var lastActivePlayerPath: AnyObject?
+    private var lastActivePID: Int32 = 0
     private var lastPlayerPathsByPID: [Int32: AnyObject] = [:]
+    private var lastPlayingByPID: [Int32: Bool] = [:]
     private var lastArtworkSignatureByKey: [String: Int] = [:]
     private var isCollecting: Bool = false
     private var pendingCollect: Bool = false
@@ -404,12 +406,14 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
 
                 itemGroup.notify(queue: self.queue) {
                     let isPrimary = desc.pid == activePID && activePID != 0
-                    let matchesGlobalBundle = !globalDisplayID.isEmpty
-                        && (desc.bundleID == globalDisplayID || desc.parentBundleID == globalDisplayID)
                     let rate = (cInfo?["kMRMediaRemoteNowPlayingInfoPlaybackRate"] as? NSNumber)?.doubleValue ?? 0.0
+                    let rawTitle = (cInfo?["kMRMediaRemoteNowPlayingInfoTitle"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                    let rawDur = (cInfo?["kMRMediaRemoteNowPlayingInfoDuration"] as? NSNumber)?.doubleValue ?? 0.0
+                    let hasTrackContent = !rawTitle.isEmpty || rawDur > 0.0
+                    let hasExplicitState = (cState != 0)
                     let playing = (cState == 1)
                         || (rate > 0.0001)
-                        || (globalIsPlaying && (desc.pid == globalPID || isPrimary || matchesGlobalBundle))
+                        || (!hasExplicitState && hasTrackContent && globalIsPlaying && (desc.pid == globalPID || isPrimary))
                     let snap = self.buildSnapshot(
                         playerPath: playerPath,
                         pid: desc.pid,
@@ -426,10 +430,15 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
             }
 
             clientGroup.notify(queue: self.queue) {
+                self.lastActivePID = activePID
                 self.lastPlayerPathsByPID.removeAll()
+                self.lastPlayingByPID.removeAll()
                 for snap in snapshots {
-                    if snap.pid > 0, let pp = snap.playerPath {
-                        self.lastPlayerPathsByPID[snap.pid] = pp
+                    if snap.pid > 0 {
+                        self.lastPlayingByPID[snap.pid] = snap.isPlaying
+                        if let pp = snap.playerPath {
+                            self.lastPlayerPathsByPID[snap.pid] = pp
+                        }
                     }
                 }
 
@@ -445,7 +454,7 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
 
                 var uniqueSessions: [CandidateSnapshot] = []
                 var seenKeys = Set<String>()
-                for snap in sorted where !snap.title.isEmpty || snap.isPlaying {
+                for snap in sorted where !snap.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (snap.isPlaying && snap.duration > 0.0) {
                     let effectiveID = !snap.parentBundleID.isEmpty ? snap.parentBundleID : snap.bundleID
                     let key = "\(snap.pid):\(effectiveID)"
                     guard seenKeys.insert(key).inserted else { continue }
@@ -470,9 +479,17 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
                     uniqueSessions.append(snap)
                 }
 
+                // Stabilize carousel ordering by (effectiveID, pid) so dots do not swap on Play/Pause
+                let stableSessions = uniqueSessions.sorted { a, b in
+                    let idA = !a.parentBundleID.isEmpty ? a.parentBundleID : a.bundleID
+                    let idB = !b.parentBundleID.isEmpty ? b.parentBundleID : b.bundleID
+                    if idA != idB { return idA < idB }
+                    return a.pid < b.pid
+                }
+
                 if let best = uniqueSessions.first {
                     self.lastActivePlayerPath = best.playerPath
-                    self.emitSnapshot(best, allSessions: uniqueSessions, deduplicateArtwork: deduplicateArtwork)
+                    self.emitSnapshot(best, allSessions: stableSessions, deduplicateArtwork: deduplicateArtwork)
                 } else {
                     let fallback = self.buildSnapshot(
                         playerPath: sorted.first?.playerPath,
@@ -528,9 +545,9 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
             }
             if let elap = (dict["kMRMediaRemoteNowPlayingInfoElapsedTime"] as? NSNumber)?.doubleValue {
                 var computed = elap
-                if let tsDate = dict["kMRMediaRemoteNowPlayingInfoTimestamp"] as? Date {
+                if snap.isPlaying, let tsDate = dict["kMRMediaRemoteNowPlayingInfoTimestamp"] as? Date {
                     let delta = Date().timeIntervalSince(tsDate)
-                    let rate = (dict["kMRMediaRemoteNowPlayingInfoPlaybackRate"] as? NSNumber)?.doubleValue ?? (snap.isPlaying ? 1.0 : 0.0)
+                    let rate = (dict["kMRMediaRemoteNowPlayingInfoPlaybackRate"] as? NSNumber)?.doubleValue ?? 1.0
                     if delta > 0 && rate > 0.001 {
                         computed += delta * rate
                     }
@@ -706,17 +723,18 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
 
             queue.async { [weak self] in
                 guard let self = self else { return }
+                let allowGlobalFallback = (targetPID <= 0 || self.lastActivePID <= 0 || targetPID == self.lastActivePID)
                 let targetPlayerPath = (targetPID > 0 ? self.lastPlayerPathsByPID[targetPID] : nil) ?? self.lastActivePlayerPath
                 if let playerPath = targetPlayerPath, let sendToPlayer = self.sendCommandToPlayer {
                     sendToPlayer(cmdID, options, playerPath, 0, self.queue) { [weak self] status, responseStatuses in
                         guard let self = self else { return }
                         let handlerFailed = (responseStatuses as? [NSNumber])?.contains { $0.intValue != 0 } ?? false
-                        if (status != 0 || handlerFailed), let sendGlobal = self.sendCommand {
+                        if (status != 0 || handlerFailed), allowGlobalFallback, let sendGlobal = self.sendCommand {
                             _ = sendGlobal(cmdID, options)
                         }
                         self.schedulePostCommandEmit()
                     }
-                } else if let sendGlobal = self.sendCommand {
+                } else if allowGlobalFallback, let sendGlobal = self.sendCommand {
                     _ = sendGlobal(cmdID, options)
                     self.schedulePostCommandEmit()
                 }
@@ -744,18 +762,30 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
 
         queue.async { [weak self] in
             guard let self = self else { return }
+            let allowGlobalFallback = (targetPID <= 0 || self.lastActivePID <= 0 || targetPID == self.lastActivePID)
             let targetPlayerPath = (targetPID > 0 ? self.lastPlayerPathsByPID[targetPID] : nil) ?? self.lastActivePlayerPath
 
             if let playerPath = targetPlayerPath, let sendToPlayer = self.sendCommandToPlayer {
                 sendToPlayer(commandID, nil, playerPath, 0, self.queue) { [weak self] status, responseStatuses in
                     guard let self = self else { return }
                     let handlerFailed = (responseStatuses as? [NSNumber])?.contains { $0.intValue != 0 } ?? false
-                    if (status != 0 || handlerFailed), let sendGlobal = self.sendCommand {
-                        _ = sendGlobal(commandID, nil)
+                    if status != 0 || handlerFailed {
+                        if commandID == 2 {
+                            // Some clients (e.g. WebKit.GPU) omit TogglePlayPause(2) and only implement Play(0)/Pause(1).
+                            let wasPlaying = self.lastPlayingByPID[targetPID] ?? false
+                            let fallbackCmd: Int32 = wasPlaying ? 1 : 0
+                            sendToPlayer(fallbackCmd, nil, playerPath, 0, self.queue) { [weak self] _, _ in
+                                self?.schedulePostCommandEmit()
+                            }
+                            return
+                        }
+                        if allowGlobalFallback, let sendGlobal = self.sendCommand {
+                            _ = sendGlobal(commandID, nil)
+                        }
                     }
                     self.schedulePostCommandEmit()
                 }
-            } else if let sendGlobal = self.sendCommand {
+            } else if allowGlobalFallback, let sendGlobal = self.sendCommand {
                 _ = sendGlobal(commandID, nil)
                 self.schedulePostCommandEmit()
             }
@@ -821,7 +851,7 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
         collectAndEmit(deduplicateArtwork: false)
 
         let timer = DispatchSource.makeTimerSource(queue: queue)
-        timer.schedule(deadline: .now() + 2.5, repeating: 2.5)
+        timer.schedule(deadline: .now() + 1.5, repeating: 1.5)
         timer.setEventHandler { [weak self] in
             self?.collectAndEmit(deduplicateArtwork: true)
         }

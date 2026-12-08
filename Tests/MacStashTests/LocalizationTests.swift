@@ -129,6 +129,7 @@ public enum LocalizationTests {
             "launcher.filterPlaceholder",
             "menubar.nowPlaying",
             "menubar.cursorPalette",
+            "media.swipeSwitchHint",
             "dock.settings.section.profiles",
             "dock.settings.pane.tileLayout"
         ]

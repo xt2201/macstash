@@ -49,7 +49,7 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
 
     private var lastActivePlayerPath: AnyObject?
     private var lastPlayerPathsByPID: [Int32: AnyObject] = [:]
-    private var lastArtworkSignature: Int = 0
+    private var lastArtworkSignatureByKey: [String: Int] = [:]
     private var isCollecting: Bool = false
     private var pendingCollect: Bool = false
 
@@ -129,7 +129,6 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
         let initBundleSel = NSSelectorFromString("initWithBundleIdentifier:")
         let setPIDSel = NSSelectorFromString("setProcessIdentifier:")
         let setClientSel = NSSelectorFromString("setClient:")
-        let setPlayerSel = NSSelectorFromString("setPlayer:")
 
         guard (playerPathClass as AnyObject).responds(to: localPlayerPathSel),
               let baseUnmanaged = (playerPathClass as AnyObject).perform(localPlayerPathSel),
@@ -163,9 +162,6 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
 
         if playerPath.responds(to: setClientSel) {
             _ = playerPath.perform(setClientSel, with: mrClient)
-        }
-        if playerPath.responds(to: setPlayerSel) {
-            _ = playerPath.perform(setPlayerSel, with: nil)
         }
 
         return playerPath
@@ -370,7 +366,8 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
                     info: globalInfoDict,
                     isPrimary: true
                 )
-                self.emitSnapshot(snap, deduplicateArtwork: deduplicateArtwork)
+                let list = (!snap.title.isEmpty || snap.isPlaying) ? [snap] : []
+                self.emitSnapshot(snap, allSessions: list, deduplicateArtwork: deduplicateArtwork)
                 done()
                 return
             }
@@ -404,8 +401,13 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
                 }
 
                 itemGroup.notify(queue: self.queue) {
+                    let isPrimary = desc.pid == activePID && activePID != 0
+                    let matchesGlobalBundle = !globalDisplayID.isEmpty
+                        && (desc.bundleID == globalDisplayID || desc.parentBundleID == globalDisplayID)
                     let rate = (cInfo?["kMRMediaRemoteNowPlayingInfoPlaybackRate"] as? NSNumber)?.doubleValue ?? 0.0
-                    let playing = (cState == 1) || (rate > 0.0001) || (desc.pid == globalPID && globalIsPlaying)
+                    let playing = (cState == 1)
+                        || (rate > 0.0001)
+                        || (globalIsPlaying && (desc.pid == globalPID || isPrimary || matchesGlobalBundle))
                     let snap = self.buildSnapshot(
                         playerPath: playerPath,
                         pid: desc.pid,
@@ -414,7 +416,7 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
                         displayName: desc.displayName,
                         isPlaying: playing,
                         info: cInfo ?? (desc.pid == globalPID ? globalInfoDict : nil),
-                        isPrimary: desc.pid == activePID && activePID != 0
+                        isPrimary: isPrimary
                     )
                     snapshots.append(snap)
                     clientGroup.leave()
@@ -430,18 +432,28 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
                 }
 
                 let sorted = snapshots.sorted { a, b in
+                    if a.isPlaying != b.isPlaying { return a.isPlaying }
                     let aHasTitle = !a.title.isEmpty
                     let bHasTitle = !b.title.isEmpty
                     if aHasTitle != bHasTitle { return aHasTitle }
-                    if a.isPlaying != b.isPlaying { return a.isPlaying }
                     if a.isPrimaryClient != b.isPrimaryClient { return a.isPrimaryClient }
                     if (a.artworkData != nil) != (b.artworkData != nil) { return a.artworkData != nil }
                     return a.pid > b.pid
                 }
 
-                if let best = sorted.first, !best.title.isEmpty || best.isPlaying {
+                var uniqueSessions: [CandidateSnapshot] = []
+                var seenKeys = Set<String>()
+                for snap in sorted where !snap.title.isEmpty || snap.isPlaying {
+                    let effectiveID = !snap.parentBundleID.isEmpty ? snap.parentBundleID : snap.bundleID
+                    let key = "\(snap.pid):\(effectiveID)"
+                    if seenKeys.insert(key).inserted {
+                        uniqueSessions.append(snap)
+                    }
+                }
+
+                if let best = uniqueSessions.first {
                     self.lastActivePlayerPath = best.playerPath
-                    self.emitSnapshot(best, deduplicateArtwork: deduplicateArtwork)
+                    self.emitSnapshot(best, allSessions: uniqueSessions, deduplicateArtwork: deduplicateArtwork)
                 } else {
                     let fallback = self.buildSnapshot(
                         playerPath: sorted.first?.playerPath,
@@ -454,7 +466,8 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
                         isPrimary: true
                     )
                     self.lastActivePlayerPath = fallback.playerPath
-                    self.emitSnapshot(fallback, deduplicateArtwork: deduplicateArtwork)
+                    let list = (!fallback.title.isEmpty || fallback.isPlaying) ? [fallback] : []
+                    self.emitSnapshot(fallback, allSessions: list, deduplicateArtwork: deduplicateArtwork)
                 }
                 done()
             }
@@ -540,10 +553,12 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
         return hasher.finalize()
     }
 
-    private func emitSnapshot(_ snap: CandidateSnapshot, deduplicateArtwork: Bool) {
+    private func buildPayload(for snap: CandidateSnapshot, deduplicateArtwork: Bool) -> [String: Any] {
         let effectiveDisplayID = !snap.parentBundleID.isEmpty ? snap.parentBundleID : snap.bundleID
+        let sessionKey = "\(snap.pid):\(effectiveDisplayID)"
 
         var payload: [String: Any] = [
+            "sessionID": sessionKey,
             "pid": snap.pid,
             "displayID": effectiveDisplayID,
             "bundleID": snap.bundleID,
@@ -562,10 +577,10 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
         let sig = computeArtworkSignature(snap.artworkData)
         if let artData = snap.artworkData {
             payload["hasArtwork"] = true
-            if deduplicateArtwork && sig != 0 && sig == lastArtworkSignature {
+            if deduplicateArtwork && sig != 0 && sig == lastArtworkSignatureByKey[sessionKey] {
                 payload["artworkUnchanged"] = true
             } else {
-                lastArtworkSignature = sig
+                lastArtworkSignatureByKey[sessionKey] = sig
                 payload["artworkUnchanged"] = false
                 payload["artworkBase64"] = artData.base64EncodedString()
                 if !snap.artworkMIMEType.isEmpty {
@@ -573,12 +588,29 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
                 }
             }
         } else {
-            lastArtworkSignature = 0
+            lastArtworkSignatureByKey.removeValue(forKey: sessionKey)
             payload["hasArtwork"] = false
             payload["artworkUnchanged"] = false
         }
+        return payload
+    }
 
-        guard let jsonData = try? JSONSerialization.data(withJSONObject: payload, options: []),
+    private func emitSnapshot(
+        _ snap: CandidateSnapshot,
+        allSessions: [CandidateSnapshot],
+        deduplicateArtwork: Bool
+    ) {
+        var payload = buildPayload(for: snap, deduplicateArtwork: deduplicateArtwork)
+        payload["sessions"] = allSessions.map { buildPayload(for: $0, deduplicateArtwork: deduplicateArtwork) }
+
+        let activeKeys = Set(allSessions.map {
+            let eff = !$0.parentBundleID.isEmpty ? $0.parentBundleID : $0.bundleID
+            return "\($0.pid):\(eff)"
+        })
+        lastArtworkSignatureByKey = lastArtworkSignatureByKey.filter { activeKeys.contains($0.key) }
+
+        guard JSONSerialization.isValidJSONObject(payload),
+              let jsonData = try? JSONSerialization.data(withJSONObject: payload, options: []),
               var jsonString = String(data: jsonData, encoding: .utf8) else {
             return
         }
@@ -599,7 +631,7 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
 
         if trimmed == "refresh" {
             queue.async { [weak self] in
-                self?.lastArtworkSignature = 0
+                self?.lastArtworkSignatureByKey.removeAll()
                 self?.collectAndEmit(deduplicateArtwork: false)
             }
             return
@@ -657,9 +689,10 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
                 guard let self = self else { return }
                 let targetPlayerPath = (targetPID > 0 ? self.lastPlayerPathsByPID[targetPID] : nil) ?? self.lastActivePlayerPath
                 if let playerPath = targetPlayerPath, let sendToPlayer = self.sendCommandToPlayer {
-                    sendToPlayer(cmdID, options, playerPath, 0, self.queue) { [weak self] status, _ in
+                    sendToPlayer(cmdID, options, playerPath, 0, self.queue) { [weak self] status, responseStatuses in
                         guard let self = self else { return }
-                        if status != 0, let sendGlobal = self.sendCommand {
+                        let handlerFailed = (responseStatuses as? [NSNumber])?.contains { $0.intValue != 0 } ?? false
+                        if (status != 0 || handlerFailed), let sendGlobal = self.sendCommand {
                             _ = sendGlobal(cmdID, options)
                         }
                         self.schedulePostCommandEmit()
@@ -695,9 +728,10 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
             let targetPlayerPath = (targetPID > 0 ? self.lastPlayerPathsByPID[targetPID] : nil) ?? self.lastActivePlayerPath
 
             if let playerPath = targetPlayerPath, let sendToPlayer = self.sendCommandToPlayer {
-                sendToPlayer(commandID, nil, playerPath, 0, self.queue) { [weak self] status, _ in
+                sendToPlayer(commandID, nil, playerPath, 0, self.queue) { [weak self] status, responseStatuses in
                     guard let self = self else { return }
-                    if status != 0, let sendGlobal = self.sendCommand {
+                    let handlerFailed = (responseStatuses as? [NSNumber])?.contains { $0.intValue != 0 } ?? false
+                    if (status != 0 || handlerFailed), let sendGlobal = self.sendCommand {
                         _ = sendGlobal(commandID, nil)
                     }
                     self.schedulePostCommandEmit()

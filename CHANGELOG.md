@@ -5,6 +5,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [2.22.0] - 2026-12-08
+
+### Added
+- **Multi-Audio Session Support & Two-Finger Swipe Carousel**: Upgraded `NowPlayingAdapter` and `NowPlayingManager` (`NowPlayingSession`) to track all active media clients simultaneously, and added `VerticalSwipePagerBackground` + `MediaSessionDotsIndicator` (`MediaSessionSwipeModifier.swift`) to both `MenuBarNowPlayingCard` and `EdgeMediaIslandView` for smooth vertical swipe switching with haptic detents and PID-targeted transport/seek routing.
+
+### Fixed
+- **Live 30fps Beat Equalizer & Browser Seeking**: Hooked `AppDelegate` `NSPopoverDelegate` (`popoverWillShow` / `popoverDidClose`) to `NowPlayingManager.setVisualizerConsumer("menubar", active:)`, prioritized `isPlaying` ahead of `hasTitle` with `activePID` / bundle-ID matching in `NowPlayingAdapter`, preserved default `MRPlayer` on `MRPlayerPath` and checked `responseStatuses` for reliable browser seeking, and switched `DancingVisualizerView` bar transitions to `.linear(duration: 0.04)`.
+
+---
+
 ## [2.21.4] - 2026-12-08
 
 ### Fixed

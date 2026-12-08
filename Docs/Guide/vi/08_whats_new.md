@@ -1,5 +1,14 @@
 # Lịch Sử Phiên Bản & Tính Năng Mới
 
+## Phiên bản 2.22.0 (2026-12-08)
+
+### Chuyển Đổi Đa Nguồn Audio Bằng Vuốt 2 Ngón & Sửa Sóng Nhạc 30fps
+
+- **Đa Nguồn Audio & Vuốt 2 Ngón Lên/Xuống**: Khi có nhiều trình phát nhạc hoặc tab trình duyệt cùng mở, vuốt 2 ngón lên/xuống trên thẻ Đang phát ở Menu Bar hoặc Edge Dynamic Island để chuyển đổi giữa các nguồn phát với hiệu ứng trượt dọc và chấm chỉ báo trang.
+- **Sửa Dứt Điểm Sóng Nhạc 30fps & Tua Audio Trình Duyệt**: Gắn trực tiếp lifecycle `NSPopover` với rhythm engine, ưu tiên trình phát đang Play, bảo toàn `MRPlayer` mặc định và fallback lệnh tua theo `responseStatuses`.
+
+---
+
 ## Phiên bản 2.21.4 (2026-12-08)
 
 ### Tua Nhạc Trực Tiếp & Sóng Nhạc Nhảy Theo Beat Trên Menu Bar

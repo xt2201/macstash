@@ -482,7 +482,13 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 extension AppDelegate: NSPopoverDelegate {
+    public func popoverWillShow(_ notification: Notification) {
+        NowPlayingManager.shared.pollLivePlaybackPosition()
+        NowPlayingManager.shared.setVisualizerConsumer("menubar", active: true)
+    }
+
     public func popoverDidClose(_ notification: Notification) {
+        NowPlayingManager.shared.setVisualizerConsumer("menubar", active: false)
         cleanupAnchorWindow()
     }
 }

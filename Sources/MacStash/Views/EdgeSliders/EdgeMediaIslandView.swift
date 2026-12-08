@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 import MacStashCore
+import MacStashDesignSystem
 
 /// Dynamic Island style horizontal expandable media controller for the Edge Bar.
 /// Morphs outward horizontally when hovering the artwork capsule, revealing track details,
@@ -61,45 +62,69 @@ public struct EdgeMediaIslandView: View {
 
     @ViewBuilder
     private var expandedIslandView: some View {
+        let switchEdge: Edge = nowPlaying.sessionSwitchDirection >= 0 ? .bottom : .top
+        let removalEdge: Edge = nowPlaying.sessionSwitchDirection >= 0 ? .top : .bottom
+
         VStack(spacing: 6) {
-            // Row 1: Artwork + Track Details + Waveform Visualizer
+            // Row 1: Session Dots + Artwork + Track Details + Waveform Visualizer
             HStack(spacing: 8) {
-                // Album artwork thumbnail
-                Button(action: { nowPlaying.activateCurrentApp() }) {
-                    ZStack {
-                        if let artwork = nowPlaying.artworkImage {
-                            Image(nsImage: artwork)
-                                .resizable()
-                                .aspectRatio(contentMode: .fill)
-                                .frame(width: 34, height: 34)
-                                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                        } else {
-                            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                .fill(Color.primary.opacity(0.12))
-                                .frame(width: 34, height: 34)
-                                .overlay(
-                                    Image(systemName: "music.note")
-                                        .font(.system(size: 13, weight: .semibold))
-                                        .foregroundColor(.secondary)
-                                )
-                        }
+                if nowPlaying.sessions.count > 1 {
+                    MediaSessionDotsIndicator(
+                        sessions: nowPlaying.sessions,
+                        selectedID: nowPlaying.selectedSessionID,
+                        tint: nowPlaying.artworkTint
+                    ) { id, dir in
+                        nowPlaying.selectSession(id: id, direction: dir)
                     }
                 }
-                .buttonStyle(.plain)
-                .help(appState.localized("corners.media.openApp"))
 
-                // Title and Artist
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(nowPlaying.title.isEmpty ? appState.localized("edge.noMedia") : nowPlaying.title)
-                        .font(.system(size: 11.5, weight: .bold))
-                        .foregroundColor(.primary)
-                        .lineLimit(1)
+                HStack(spacing: 8) {
+                    // Album artwork thumbnail
+                    Button(action: { nowPlaying.activateCurrentApp() }) {
+                        ZStack {
+                            if let artwork = nowPlaying.artworkImage {
+                                Image(nsImage: artwork)
+                                    .resizable()
+                                    .aspectRatio(contentMode: .fill)
+                                    .frame(width: 34, height: 34)
+                                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                            } else {
+                                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                    .fill(Color.primary.opacity(0.12))
+                                    .frame(width: 34, height: 34)
+                                    .overlay(
+                                        Image(systemName: "music.note")
+                                            .font(.system(size: 13, weight: .semibold))
+                                            .foregroundColor(.secondary)
+                                    )
+                            }
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .help(appState.localized("corners.media.openApp"))
 
-                    Text(nowPlaying.artist.isEmpty ? "MacStash" : nowPlaying.artist)
-                        .font(.system(size: 9.5, weight: .medium))
-                        .foregroundColor(.secondary)
-                        .lineLimit(1)
+                    // Title and Artist
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(nowPlaying.title.isEmpty ? appState.localized("edge.noMedia") : nowPlaying.title)
+                            .font(.system(size: 11.5, weight: .bold))
+                            .foregroundColor(.primary)
+                            .lineLimit(1)
+
+                        Text(nowPlaying.artist.isEmpty ? (nowPlaying.appName.isEmpty ? "MacStash" : nowPlaying.appName) : nowPlaying.artist)
+                            .font(.system(size: 9.5, weight: .medium))
+                            .foregroundColor(.secondary)
+                            .lineLimit(1)
+                    }
                 }
+                .id(nowPlaying.selectedSessionID ?? "single")
+                .transition(
+                    .asymmetric(
+                        insertion: .move(edge: switchEdge).combined(with: .opacity),
+                        removal: .move(edge: removalEdge).combined(with: .opacity)
+                    )
+                )
+                .clipped()
+                .animation(DSMotion.snappy(), value: nowPlaying.selectedSessionID)
 
                 Spacer(minLength: 4)
 
@@ -112,9 +137,17 @@ public struct EdgeMediaIslandView: View {
                         primaryTint: nowPlaying.artworkTint,
                         secondaryTint: nowPlaying.artworkSecondaryTint
                     )
-                    .frame(width: 22, height: 16)
+                    .frame(width: 24, height: 16)
                 }
             }
+            .background(
+                VerticalSwipePagerBackground(
+                    isEnabled: nowPlaying.sessions.count > 1,
+                    onSwipeNext: { nowPlaying.switchToNextSession() },
+                    onSwipePrevious: { nowPlaying.switchToPreviousSession() }
+                )
+            )
+            .help(nowPlaying.sessions.count > 1 ? appState.localized("media.swipeSwitchHint") : "")
 
             // Row 2: Audio Scrubber Bar with Time Readouts
             islandScrubberView

@@ -39,61 +39,85 @@ public struct MenuBarNowPlayingCard: View {
 
     public var body: some View {
         if nowPlaying.hasMedia {
+            let switchEdge: Edge = nowPlaying.sessionSwitchDirection >= 0 ? .bottom : .top
+            let removalEdge: Edge = nowPlaying.sessionSwitchDirection >= 0 ? .top : .bottom
+
             VStack(spacing: 7) {
                 HStack(spacing: 8) {
-                    Button(action: { nowPlaying.activateCurrentApp() }) {
-                        if let artwork = nowPlaying.artworkImage {
-                            Image(nsImage: artwork)
-                                .resizable()
-                                .aspectRatio(contentMode: .fill)
-                                .frame(width: 34, height: 34)
-                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                        .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.6)
-                                )
-                        } else {
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(nowPlaying.artworkTint.opacity(0.16))
-                                .frame(width: 34, height: 34)
-                                .overlay(
-                                    Image(systemName: "music.note")
-                                        .font(.system(size: 13, weight: .semibold))
-                                        .foregroundColor(nowPlaying.artworkTint)
-                                )
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                        .strokeBorder(nowPlaying.artworkTint.opacity(0.28), lineWidth: 0.6)
-                                )
+                    if nowPlaying.sessions.count > 1 {
+                        MediaSessionDotsIndicator(
+                            sessions: nowPlaying.sessions,
+                            selectedID: nowPlaying.selectedSessionID,
+                            tint: nowPlaying.artworkTint
+                        ) { id, dir in
+                            nowPlaying.selectSession(id: id, direction: dir)
                         }
                     }
-                    .buttonStyle(.plain)
-                    .help(appState.localized("corners.media.openApp"))
 
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(nowPlaying.title.isEmpty ? appState.localized("menubar.nowPlaying") : nowPlaying.title)
-                            .font(.system(size: 11.5, weight: .semibold))
-                            .lineLimit(1)
+                    HStack(spacing: 8) {
+                        Button(action: { nowPlaying.activateCurrentApp() }) {
+                            if let artwork = nowPlaying.artworkImage {
+                                Image(nsImage: artwork)
+                                    .resizable()
+                                    .aspectRatio(contentMode: .fill)
+                                    .frame(width: 34, height: 34)
+                                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                            .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.6)
+                                    )
+                            } else {
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .fill(nowPlaying.artworkTint.opacity(0.16))
+                                    .frame(width: 34, height: 34)
+                                    .overlay(
+                                        Image(systemName: "music.note")
+                                            .font(.system(size: 13, weight: .semibold))
+                                            .foregroundColor(nowPlaying.artworkTint)
+                                    )
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                            .strokeBorder(nowPlaying.artworkTint.opacity(0.28), lineWidth: 0.6)
+                                    )
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .help(appState.localized("corners.media.openApp"))
 
-                        HStack(spacing: 6) {
-                            Text(nowPlaying.artist.isEmpty ? "MacStash" : nowPlaying.artist)
-                                .font(.system(size: 10, weight: .medium))
-                                .foregroundColor(.secondary)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(nowPlaying.title.isEmpty ? appState.localized("menubar.nowPlaying") : nowPlaying.title)
+                                .font(.system(size: 11.5, weight: .semibold))
                                 .lineLimit(1)
 
-                            if appState.settings.edgeBarVisualizerEnabled {
-                                Spacer(minLength: 4)
-                                DancingVisualizerView(
-                                    isPlaying: nowPlaying.isPlaying,
-                                    volumeFraction: audio.volume,
-                                    levels: nowPlaying.audioLevels,
-                                    primaryTint: nowPlaying.artworkTint,
-                                    secondaryTint: nowPlaying.artworkSecondaryTint
-                                )
-                                .frame(width: 24, height: 16)
+                            HStack(spacing: 6) {
+                                Text(nowPlaying.artist.isEmpty ? (nowPlaying.appName.isEmpty ? "MacStash" : nowPlaying.appName) : nowPlaying.artist)
+                                    .font(.system(size: 10, weight: .medium))
+                                    .foregroundColor(.secondary)
+                                    .lineLimit(1)
+
+                                if appState.settings.edgeBarVisualizerEnabled {
+                                    Spacer(minLength: 4)
+                                    DancingVisualizerView(
+                                        isPlaying: nowPlaying.isPlaying,
+                                        volumeFraction: audio.volume,
+                                        levels: nowPlaying.audioLevels,
+                                        primaryTint: nowPlaying.artworkTint,
+                                        secondaryTint: nowPlaying.artworkSecondaryTint
+                                    )
+                                    .frame(width: 24, height: 16)
+                                }
                             }
                         }
                     }
+                    .id(nowPlaying.selectedSessionID ?? "single")
+                    .transition(
+                        .asymmetric(
+                            insertion: .move(edge: switchEdge).combined(with: .opacity),
+                            removal: .move(edge: removalEdge).combined(with: .opacity)
+                        )
+                    )
+                    .clipped()
+                    .animation(DSMotion.snappy(), value: nowPlaying.selectedSessionID)
 
                     Spacer(minLength: 6)
 
@@ -135,6 +159,14 @@ public struct MenuBarNowPlayingCard: View {
                         .accessibilityLabel(appState.localized("corners.media.next"))
                     }
                 }
+                .background(
+                    VerticalSwipePagerBackground(
+                        isEnabled: nowPlaying.sessions.count > 1,
+                        onSwipeNext: { nowPlaying.switchToNextSession() },
+                        onSwipePrevious: { nowPlaying.switchToPreviousSession() }
+                    )
+                )
+                .help(nowPlaying.sessions.count > 1 ? appState.localized("media.swipeSwitchHint") : "")
 
                 // Interactive Scrubber Strip with Time Readouts
                 HStack(spacing: 6) {

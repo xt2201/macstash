@@ -30,8 +30,13 @@ public final class NowPlayingManager: ObservableObject {
     @Published public private(set) var duration: Double = 0.0
     @Published public private(set) var elapsedTime: Double = 0.0
     @Published public private(set) var audioLevels: [CGFloat] = [0.18, 0.18, 0.18, 0.18, 0.18]
+    @Published public private(set) var sessions: [NowPlayingSession] = []
+    @Published public var selectedSessionID: String? = nil
+    @Published public private(set) var sessionSwitchDirection: Int = 1
     @Published public var isInteractiveScrubbing: Bool = false
     @Published public var liveScrubTime: Double = 0.0
+
+    private var sessionArtworkCache: [String: (image: NSImage?, primary: Color, secondary: Color)] = [:]
 
     private var scrubCommitDebounceWorkItem: DispatchWorkItem?
     private var lastHapticDetentSecond: Int = -1
@@ -261,6 +266,35 @@ public final class NowPlayingManager: ObservableObject {
         }
         consecutiveRestartFailures = 0
 
+        let rawSessions = (dict["sessions"] as? [[String: Any]]) ?? []
+        var parsedSessions: [NowPlayingSession] = []
+        if !rawSessions.isEmpty {
+            parsedSessions = rawSessions.compactMap { parseSession(from: $0) }
+        } else if let single = parseSession(from: dict), !single.title.isEmpty || single.isPlaying {
+            parsedSessions = [single]
+        }
+
+        let activeIDs = Set(parsedSessions.map(\.id))
+        sessionArtworkCache = sessionArtworkCache.filter { activeIDs.contains($0.key) }
+        self.sessions = parsedSessions
+
+        let chosen: NowPlayingSession?
+        if let currentID = selectedSessionID,
+           let matched = parsedSessions.first(where: { $0.id == currentID }) {
+            chosen = matched
+        } else {
+            chosen = parsedSessions.first
+            selectedSessionID = chosen?.id
+        }
+
+        if let session = chosen {
+            applyActiveSession(session)
+        } else {
+            clearActiveSession()
+        }
+    }
+
+    private func parseSession(from dict: [String: Any]) -> NowPlayingSession? {
         let newTitle = (dict["kMRMediaRemoteNowPlayingInfoTitle"] as? String) ?? ""
         let newArtist = (dict["kMRMediaRemoteNowPlayingInfoArtist"] as? String) ?? ""
         let newAlbum = (dict["kMRMediaRemoteNowPlayingInfoAlbum"] as? String) ?? ""
@@ -273,12 +307,82 @@ public final class NowPlayingManager: ObservableObject {
         let newPlaying = (dict["isPlaying"] as? Bool) ?? ((dict["isPlaying"] as? NSNumber)?.boolValue ?? false)
         let artworkUnchanged = (dict["artworkUnchanged"] as? Bool) ?? false
         let hasArtwork = dict["hasArtwork"] as? Bool
+        let sessionID = (dict["sessionID"] as? String) ?? "\(newPID):\(newBundleID)"
 
-        let trackChanged = newTitle != self.title || newArtist != self.artist || newBundleID != self.appBundleID
+        let transition = NowPlayingArtworkPolicy.resolveHelperTransition(
+            artworkBase64: dict["artworkBase64"] as? String,
+            artworkUnchanged: artworkUnchanged,
+            hasArtwork: hasArtwork
+        )
+        let resolvedArtwork: (image: NSImage?, primary: Color, secondary: Color)
+        switch transition {
+        case .set(let imgData):
+            if let image = NSImage(data: imgData) {
+                let extracted = Self.extractDominantTint(from: image)
+                resolvedArtwork = (image, extracted.primary, extracted.secondary)
+            } else {
+                resolvedArtwork = (nil, Self.defaultPrimaryTint, Self.defaultSecondaryTint)
+            }
+        case .keepExisting:
+            resolvedArtwork = sessionArtworkCache[sessionID]
+                ?? (self.artworkImage, self.artworkTint, self.artworkSecondaryTint)
+        case .clear:
+            resolvedArtwork = (nil, Self.defaultPrimaryTint, Self.defaultSecondaryTint)
+        }
+        sessionArtworkCache[sessionID] = resolvedArtwork
+
+        return NowPlayingSession(
+            id: sessionID,
+            pid: newPID,
+            title: newTitle,
+            artist: newArtist,
+            album: newAlbum,
+            appName: newAppName,
+            appBundleID: newBundleID,
+            duration: newDuration,
+            elapsedTime: newElapsed,
+            hasElapsedTime: hasElapsedField,
+            isPlaying: newPlaying,
+            artworkImage: resolvedArtwork.image,
+            artworkTint: resolvedArtwork.primary,
+            artworkSecondaryTint: resolvedArtwork.secondary
+        )
+    }
+
+    public func switchToNextSession() {
+        guard sessions.count > 1 else { return }
+        let currentIndex = sessions.firstIndex(where: { $0.id == selectedSessionID }) ?? 0
+        let nextIndex = (currentIndex + 1) % sessions.count
+        selectSession(id: sessions[nextIndex].id, direction: 1)
+    }
+
+    public func switchToPreviousSession() {
+        guard sessions.count > 1 else { return }
+        let currentIndex = sessions.firstIndex(where: { $0.id == selectedSessionID }) ?? 0
+        let prevIndex = (currentIndex - 1 + sessions.count) % sessions.count
+        selectSession(id: sessions[prevIndex].id, direction: -1)
+    }
+
+    public func selectSession(id: String, direction: Int = 1) {
+        guard let target = sessions.first(where: { $0.id == id }), id != selectedSessionID else { return }
+        sessionSwitchDirection = direction
+        selectedSessionID = id
+        HapticManager.shared.performDetentTick(intensity: AppState.shared.effectiveHapticIntensity)
+        SoundEffectManager.shared.playTick(enabled: AppState.shared.isSoundEnabled)
+        applyActiveSession(target, forceTrackReset: true)
+    }
+
+    private func applyActiveSession(_ session: NowPlayingSession, forceTrackReset: Bool = false) {
+        let trackChanged = forceTrackReset
+            || session.title != self.title
+            || session.artist != self.artist
+            || session.appBundleID != self.appBundleID
+            || session.pid != self.playingPID
+
         if trackChanged {
             var hasher = Hasher()
-            hasher.combine(newTitle)
-            hasher.combine(newArtist)
+            hasher.combine(session.title)
+            hasher.combine(session.artist)
             let hashVal = abs(hasher.finalize())
             self.trackSeed = 0.85 + Double(hashVal % 35) / 100.0
             self.ignoreElapsedUpdatesUntil = 0
@@ -289,14 +393,14 @@ public final class NowPlayingManager: ObservableObject {
             }
         }
 
-        self.title = newTitle
-        self.artist = newArtist
-        self.album = newAlbum
-        self.appName = newAppName
-        self.appBundleID = newBundleID
-        self.playingPID = newPID
-        if newDuration > 0.0 {
-            self.duration = newDuration
+        self.title = session.title
+        self.artist = session.artist
+        self.album = session.album
+        self.appName = session.appName
+        self.appBundleID = session.appBundleID
+        self.playingPID = session.pid
+        if session.duration > 0.0 {
+            self.duration = session.duration
         } else if trackChanged {
             self.duration = 0.0
         }
@@ -304,26 +408,40 @@ public final class NowPlayingManager: ObservableObject {
         let nowUptime = ProcessInfo.processInfo.systemUptime
         let isWithinSeekGrace = self.isInteractiveScrubbing || (nowUptime < self.ignoreElapsedUpdatesUntil)
         if trackChanged || !isWithinSeekGrace {
-            let clampedNewElapsed = newDuration > 0.0 ? max(0.0, min(newDuration, newElapsed)) : max(0.0, newElapsed)
+            let clampedNewElapsed = session.duration > 0.0
+                ? max(0.0, min(session.duration, session.elapsedTime))
+                : max(0.0, session.elapsedTime)
             if clampedNewElapsed > 0.01 {
                 self.elapsedTime = clampedNewElapsed
                 self.lastElapsedUpdateTime = nowUptime
-            } else if trackChanged || !newPlaying || (hasElapsedField && self.elapsedTime < 2.0) {
+            } else if trackChanged || !session.isPlaying || (session.hasElapsedTime && self.elapsedTime < 2.0) {
                 self.elapsedTime = clampedNewElapsed
                 self.lastElapsedUpdateTime = nowUptime
             }
         }
 
-        self.isPlaying = newPlaying
-        self.hasMedia = !newTitle.isEmpty || newPlaying
+        self.isPlaying = session.isPlaying
+        self.hasMedia = !session.title.isEmpty || session.isPlaying
+        self.artworkImage = session.artworkImage
+        self.artworkTint = session.artworkTint
+        self.artworkSecondaryTint = session.artworkSecondaryTint
         updateRhythmEngineState()
+        syncSideDockEngineNowPlaying()
+    }
 
-        let transition = NowPlayingArtworkPolicy.resolveHelperTransition(
-            artworkBase64: dict["artworkBase64"] as? String,
-            artworkUnchanged: artworkUnchanged,
-            hasArtwork: hasArtwork
-        )
-        applyArtworkTransition(transition)
+    private func clearActiveSession() {
+        self.title = ""
+        self.artist = ""
+        self.album = ""
+        self.appName = ""
+        self.appBundleID = ""
+        self.playingPID = 0
+        self.duration = 0.0
+        self.elapsedTime = 0.0
+        self.isPlaying = false
+        self.hasMedia = false
+        clearArtwork()
+        updateRhythmEngineState()
         syncSideDockEngineNowPlaying()
     }
 
@@ -742,7 +860,8 @@ public final class NowPlayingManager: ObservableObject {
         updateRhythmEngineState()
         syncSideDockEngineNowPlaying()
 
-        if sendHelperCommand("toggle") {
+        let cmd = playingPID > 0 ? "toggle \(playingPID)" : "toggle"
+        if sendHelperCommand(cmd) {
             return
         }
 
@@ -757,7 +876,8 @@ public final class NowPlayingManager: ObservableObject {
         HapticManager.shared.performDetentTick()
         SoundEffectManager.shared.playAccent()
 
-        if sendHelperCommand("next") {
+        let cmd = playingPID > 0 ? "next \(playingPID)" : "next"
+        if sendHelperCommand(cmd) {
             return
         }
 
@@ -772,7 +892,8 @@ public final class NowPlayingManager: ObservableObject {
         HapticManager.shared.performDetentTick()
         SoundEffectManager.shared.playAccent()
 
-        if sendHelperCommand("previous") {
+        let cmd = playingPID > 0 ? "previous \(playingPID)" : "previous"
+        if sendHelperCommand(cmd) {
             return
         }
 

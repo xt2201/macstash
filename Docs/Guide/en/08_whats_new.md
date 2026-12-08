@@ -1,5 +1,14 @@
 # Release Notes & Changelog
 
+## Version 2.22.0 (2026-12-08)
+
+### Multi-Audio Carousel, Two-Finger Swipe & Live Beat Fix
+
+- **Multi-Audio Switching with Two-Finger Swipe**: When multiple audio apps or browser players are active, swipe up or down with two fingers on the Menu Bar Now Playing card or Edge Dynamic Island to switch between sources with a smooth vertical transition and page indicator dots.
+- **Reliable Browser Seeking & 30fps Beat Equalizer**: Fixed `NSPopover` visualizer lifecycle, prioritized active playing clients over paused tracks, improved `MediaRemote` seek fallback for browsers, and refined 30fps equalizer bar animation.
+
+---
+
 ## Version 2.21.4 (2026-12-08)
 
 ### Menu Bar Interactive Scrubber & Live Beat Equalizer

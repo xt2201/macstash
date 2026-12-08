@@ -63,7 +63,7 @@ public struct DancingVisualizerView: View {
                     x: 0,
                     y: 0
                 )
-                .animation(.spring(response: 0.15, dampingFraction: 0.72), value: h)
+                .animation(.linear(duration: 0.04), value: h)
                 .animation(.easeInOut(duration: 0.35), value: primaryTint)
             }
         }

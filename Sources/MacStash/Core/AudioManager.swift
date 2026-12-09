@@ -372,6 +372,84 @@ public final class AudioManager: ObservableObject {
         }
     }
 
+    /// Queries CoreAudio output device volume and mute state off MainActor so opening UI overlays
+    /// is never stalled by Bluetooth/CoreAudio IPC latency.
+    public func updateVolumeFromHardwareAsync(force: Bool = false) {
+        if !force && (ProcessInfo.processInfo.systemUptime - lastUserVolumeSetTime) < 0.18 {
+            return
+        }
+        let currentDeviceID = self.defaultOutputDeviceID
+        hardwareQueue.async { [weak self] in
+            var deviceID = currentDeviceID
+            if deviceID == 0 {
+                var size = UInt32(MemoryLayout.size(ofValue: deviceID))
+                var addr = AudioObjectPropertyAddress(
+                    mSelector: kAudioHardwarePropertyDefaultOutputDevice,
+                    mScope: kAudioObjectPropertyScopeGlobal,
+                    mElement: kAudioObjectPropertyElementMain
+                )
+                let devStatus = AudioObjectGetPropertyData(
+                    AudioObjectID(kAudioObjectSystemObject),
+                    &addr,
+                    0,
+                    nil,
+                    &size,
+                    &deviceID
+                )
+                guard devStatus == noErr, deviceID != 0 else { return }
+            }
+
+            var vol: Float32 = 0.0
+            var size = UInt32(MemoryLayout.size(ofValue: vol))
+            var address = AudioObjectPropertyAddress(
+                mSelector: kAudioHardwareServiceDeviceProperty_VirtualMainVolume,
+                mScope: kAudioObjectPropertyScopeOutput,
+                mElement: kAudioObjectPropertyElementMain
+            )
+            var status = AudioObjectGetPropertyData(deviceID, &address, 0, nil, &size, &vol)
+            if status != noErr {
+                var scalarAddr = AudioObjectPropertyAddress(
+                    mSelector: kAudioDevicePropertyVolumeScalar,
+                    mScope: kAudioObjectPropertyScopeOutput,
+                    mElement: kAudioObjectPropertyElementMain
+                )
+                status = AudioObjectGetPropertyData(deviceID, &scalarAddr, 0, nil, &size, &vol)
+            }
+
+            var muteVal: UInt32 = 0
+            var muteSize = UInt32(MemoryLayout.size(ofValue: muteVal))
+            var muteAddress = AudioObjectPropertyAddress(
+                mSelector: kAudioDevicePropertyMute,
+                mScope: kAudioObjectPropertyScopeOutput,
+                mElement: kAudioObjectPropertyElementMain
+            )
+            let muteStatus = AudioObjectGetPropertyData(deviceID, &muteAddress, 0, nil, &muteSize, &muteVal)
+            let hardwareMuted = (muteStatus == noErr && muteVal == 1)
+            let isEffectivelySilent = hardwareMuted || (status == noErr && vol <= 0.001)
+
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                if self.defaultOutputDeviceID == 0 {
+                    self.defaultOutputDeviceID = deviceID
+                }
+                if !force && (ProcessInfo.processInfo.systemUptime - self.lastUserVolumeSetTime) < 0.18 {
+                    return
+                }
+                if status == noErr {
+                    if abs(self.volume - vol) > 0.001 {
+                        self.volume = vol
+                    }
+                    if vol > 0.02 {
+                        self.preMuteVolume = vol
+                    }
+                }
+                if self.isMuted != isEffectivelySilent {
+                    self.isMuted = isEffectivelySilent
+                }
+            }
+        }
+    }
+
     // MARK: - Real-time Listeners
 
     private func setupDefaultDeviceListener() {

@@ -8,6 +8,7 @@ enum AuditRegressionTests {
         testInfoPlistPrivacyDescriptionsPresent()
         testPowerSourcePolicyAndKeepAwakeModes()
         testScrollInputHorizontalProgressPolicy()
+        testStatusItemClickPolicy()
     }
 
     private static func testLocalizationSystemLanguageClearsAppleLanguages() {
@@ -129,5 +130,40 @@ enum AuditRegressionTests {
             trackWidth: 180.0
         )
         TestAssertion.assertEqual(lower, 0.0, "Horizontal slider clamps lower bound at 0.0")
+    }
+
+    private static func testStatusItemClickPolicy() {
+        // Two-finger/right-click toggles Keep Awake directly regardless of popover state or bounce
+        TestAssertion.assertEqual(
+            StatusItemClickPolicy.resolve(isSecondaryClick: true, isPopoverShown: false, secondsSincePopoverClosed: 0.01),
+            .toggleKeepAwake,
+            "Secondary click toggles Keep Awake directly even within close bounce window"
+        )
+        TestAssertion.assertEqual(
+            StatusItemClickPolicy.resolve(isSecondaryClick: true, isPopoverShown: true, secondsSincePopoverClosed: 5.0),
+            .toggleKeepAwake,
+            "Secondary click toggles Keep Awake directly while popover is shown"
+        )
+
+        // Primary click opens cleanly outside bounce window
+        TestAssertion.assertEqual(
+            StatusItemClickPolicy.resolve(isSecondaryClick: false, isPopoverShown: false, secondsSincePopoverClosed: 0.5),
+            .openPopover,
+            "Primary click opens popover when previously closed"
+        )
+
+        // Primary click inside transient close bounce (< 0.15s) does not flicker reopen
+        TestAssertion.assertEqual(
+            StatusItemClickPolicy.resolve(isSecondaryClick: false, isPopoverShown: false, secondsSincePopoverClosed: 0.05),
+            .ignoreBounce,
+            "Primary click within transient close bounce window ignores reopen"
+        )
+
+        // Primary click when popover still shown closes popover
+        TestAssertion.assertEqual(
+            StatusItemClickPolicy.resolve(isSecondaryClick: false, isPopoverShown: true, secondsSincePopoverClosed: 5.0),
+            .closePopover,
+            "Primary click while popover shown closes popover"
+        )
     }
 }

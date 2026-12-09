@@ -23,8 +23,9 @@ final class DockBadgeService: ObservableObject {
     @Published private(set) var badgesByBundleID: [String: String] = [:]
 
     /// Nothing notifies us of badge changes, so we poll. Each read is one
-    /// LaunchServices lookup per running app.
+    /// LaunchServices lookup per running app, offloaded off MainActor.
     private let pollInterval: TimeInterval = 2
+    private let badgeQueue = DispatchQueue(label: "com.macstash.sidedock.badges", qos: .utility)
 
     private var timer: Timer?
 
@@ -52,21 +53,29 @@ final class DockBadgeService: ObservableObject {
     // MARK: - Polling
 
     private func refresh() {
-        var newBadges: [String: String] = [:]
-        for app in NSWorkspace.shared.runningApplications where app.activationPolicy == .regular {
-            guard let bundleID = app.bundleIdentifier,
-                  let badge = badgeLabel(forProcessIdentifier: app.processIdentifier) else { continue }
-            newBadges[bundleID] = badge
+        let targets: [(pid_t, String)] = NSWorkspace.shared.runningApplications.compactMap { app in
+            guard app.activationPolicy == .regular, let bundleID = app.bundleIdentifier else { return nil }
+            return (app.processIdentifier, bundleID)
         }
 
-        if newBadges != badgesByBundleID {
-            badgesByBundleID = newBadges
+        badgeQueue.async { [weak self] in
+            var newBadges: [String: String] = [:]
+            for (pid, bundleID) in targets {
+                if let badge = Self.badgeLabel(forProcessIdentifier: pid) {
+                    newBadges[bundleID] = badge
+                }
+            }
+
+            Task { @MainActor [weak self] in
+                guard let self, newBadges != self.badgesByBundleID else { return }
+                self.badgesByBundleID = newBadges
+            }
         }
     }
 
     /// The badge string the app set (e.g. "5", "•"). Empty / whitespace
     /// means no badge.
-    private func badgeLabel(forProcessIdentifier pid: pid_t) -> String? {
+    nonisolated private static func badgeLabel(forProcessIdentifier pid: pid_t) -> String? {
         guard let asn = _LSASNCreateWithPid(nil, pid)?.takeRetainedValue(),
               let info = _LSCopyApplicationInformationItem(kLSDefaultSessionID, asn, "StatusLabel" as CFString)?
                 .takeRetainedValue() as? [String: Any],

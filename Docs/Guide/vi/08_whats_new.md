@@ -1,5 +1,15 @@
 # Lịch Sử Phiên Bản & Tính Năng Mới
 
+## Phiên bản 2.24.2 (2026-12-09)
+
+### Mở Nhanh Menu Bar Không Lag, Bấm 2 Ngón Giữ Máy Thức & Ngăn Kéo Tùy Chọn Inline
+
+- **Phản Hồi Menu Bar Tức Thì**: Loại bỏ các tác vụ CoreAudio, LaunchServices và MediaRemote chặn Main Thread khi bấm mở, đồng thời sửa xung đột `.leftMouseDown` của `.transient` để bấm là mở ngay mọi lúc.
+- **Bấm 2 Ngón Kích Hoạt Keep Awake & Đổi Màu Logo**: Bấm 2 ngón (chuột phải) trực tiếp lên logo Stash trên thanh menu bar để bật/tắt nhanh chế độ giữ máy thức; logo tự động chuyển sang màu cam hổ phách nổi bật khi đang hoạt động.
+- **Ngăn Kéo Keep Awake Inline**: Bấm mũi tên trên nút Giữ máy luôn thức sẽ mở bảng tùy chọn Liquid Glass ngay trong popover, cho phép chỉnh liên tiếp nhiều thông số mà không bị tắt cửa sổ.
+
+---
+
 ## Phiên bản 2.24.1 (2026-12-09)
 
 ### Đồng Bộ Tức Thì Quyền Lịch/Nhắc Nhở & Toàn Bộ Cấu Hình Dock Mặc Định macOS

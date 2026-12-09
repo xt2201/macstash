@@ -1,5 +1,15 @@
 # Release Notes & Changelog
 
+## Version 2.24.2 (2026-12-09)
+
+### Zero-Lag Menu Bar Clicks, Two-Finger Awake Toggle & Inline Keep Awake Drawer
+
+- **Instant Menu Bar Opening & Click Reliability**: Eliminated main-thread CoreAudio, LaunchServices, and MediaRemote pipe blocking on Menu Bar clicks and fixed `.transient` close-bounce races so the popover opens smoothly on every click.
+- **Two-Finger Menu Bar Toggle & Amber Status Icon**: Right-click (two-finger tap) the Stash Menu Bar logo to toggle Keep Awake immediately; the Menu Bar logo highlights in vibrant amber while Keep Awake is active.
+- **Inline Multi-Option Keep Awake Drawer**: Expanding Keep Awake inside the Menu Bar opens an inline Liquid Glass options panel so you can adjust presets, sleep mode, and smart triggers continuously without the popover closing.
+
+---
+
 ## Version 2.24.1 (2026-12-09)
 
 ### Live Calendar/Reminders Permission Sync & Full macOS Default Dock Sync

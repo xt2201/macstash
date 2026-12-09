@@ -13,6 +13,7 @@ final class NowPlayingHelperBridge {
     private var isShuttingDown = false
     private var consecutiveRestartFailures = 0
     private static let maxConsecutiveRestarts = 5
+    private let writeQueue = DispatchQueue(label: "com.macstash.nowplaying.stdin", qos: .userInitiated)
 
     var onJSONLine: ((Data) -> Void)?
     var onFallbackNeeded: (() -> Void)?
@@ -136,12 +137,15 @@ final class NowPlayingHelperBridge {
         }
         let line = cmd.hasSuffix("\n") ? cmd : (cmd + "\n")
         guard let data = line.data(using: .utf8) else { return false }
-        do {
-            try pipe.fileHandleForWriting.write(contentsOf: data)
-            return true
-        } catch {
-            return false
+        let handle = pipe.fileHandleForWriting
+        writeQueue.async {
+            do {
+                try handle.write(contentsOf: data)
+            } catch {
+                // Pipe closed during helper restart; terminationHandler handles recovery
+            }
         }
+        return true
     }
 
     func shutdown() {

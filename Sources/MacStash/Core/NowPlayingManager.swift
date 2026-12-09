@@ -572,7 +572,13 @@ public final class NowPlayingManager: ObservableObject {
 
     // MARK: - State Refresh & AppleScript Sync
 
-    public func syncNow() {
+    private var lastSyncUptime: TimeInterval = 0
+
+    public func syncNow(force: Bool = false) {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard force || (now - lastSyncUptime) >= 0.25 else { return }
+        lastSyncUptime = now
+
         pollLivePlaybackPosition()
         if !helperBridge.sendCommand("sync") {
             helperBridge.startIfPossible()

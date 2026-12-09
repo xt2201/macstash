@@ -8,17 +8,20 @@ public struct MenuBarExtraView: View {
     public var onOpenSettings: () -> Void
     public var onOpenGuide: () -> Void
     public var onDismissPopover: () -> Void
+    public var onContentSizeChanged: () -> Void
 
     public init(
         appState: AppState,
         onOpenSettings: @escaping () -> Void,
         onOpenGuide: @escaping () -> Void = {},
-        onDismissPopover: @escaping () -> Void = {}
+        onDismissPopover: @escaping () -> Void = {},
+        onContentSizeChanged: @escaping () -> Void = {}
     ) {
         self.appState = appState
         self.onOpenSettings = onOpenSettings
         self.onOpenGuide = onOpenGuide
         self.onDismissPopover = onDismissPopover
+        self.onContentSizeChanged = onContentSizeChanged
     }
 
     public var body: some View {
@@ -37,7 +40,11 @@ public struct MenuBarExtraView: View {
             MenuBarHardwareCard(appState: appState)
 
             // 5. Modular Quick Utilities Grid
-            MenuBarModulesGrid(appState: appState, onDismissPopover: onDismissPopover)
+            MenuBarModulesGrid(
+                appState: appState,
+                onDismissPopover: onDismissPopover,
+                onContentSizeChanged: onContentSizeChanged
+            )
 
             Divider()
                 .opacity(0.6)
@@ -54,9 +61,7 @@ public struct MenuBarExtraView: View {
         .frame(width: 328)
         .macStashTheme(appState.resolvedColorScheme)
         .onAppear {
-            appState.keyboard.updateBrightnessFromHardware()
-            appState.audio.updateVolumeFromHardware()
-            _ = appState.connectedDisplays(forceRefresh: true)
+            appState.refreshHardwareAsync()
         }
     }
 }

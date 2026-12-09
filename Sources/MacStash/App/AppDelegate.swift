@@ -14,6 +14,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     private var onboardingWindow: NSWindow?
     private let appState = AppState.shared
     private var cancellables = Set<AnyCancellable>()
+    private var lastPopoverCloseUptime: TimeInterval = -1.0
+    private var cachedMenuBarImages: [String: NSImage] = [:]
 
     public func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
@@ -145,8 +147,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem = newStatusItem
 
         if let button = newStatusItem.button {
-            button.image = loadStatusImage(active: false)
-            button.action = #selector(togglePopover(_:))
+            button.image = loadStatusImage(active: false, keepAwakeActive: appState.keepAwake.isActive)
+            button.sendAction(on: [.leftMouseDown, .rightMouseDown])
+            button.action = #selector(handleStatusItemClick(_:))
             button.target = self
         }
 
@@ -167,6 +170,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             onDismissPopover: { [weak self] in
                 self?.popover?.performClose(nil)
                 self?.cleanupAnchorWindow()
+            },
+            onContentSizeChanged: { [weak self] in
+                self?.handlePopoverContentSizeChanged()
             }
         )
         newPopover.contentViewController = NSHostingController(rootView: menuBarView)
@@ -174,13 +180,28 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         updatePopoverContentSize()
 
         setupStatusItemSubscribers()
+        updateStatusItemImage()
     }
 
     private func setupStatusItemSubscribers() {
         Publishers.CombineLatest4(appState.$isPomodoroRunning, appState.$pomodoroRemainingSeconds, appState.$pomodoroMode, appState.$isPomodoroPaused)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] isRunning, remaining, mode, isPaused in
-                self?.updateStatusItem(isRunning: isRunning, remaining: remaining, mode: mode, isPaused: isPaused)
+                self?.updateStatusItem(
+                    isRunning: isRunning,
+                    remaining: remaining,
+                    mode: mode,
+                    isPaused: isPaused,
+                    keepAwakeActive: self?.appState.keepAwake.isActive ?? false
+                )
+            }
+            .store(in: &cancellables)
+
+        appState.keepAwake.$isActive
+            .combineLatest(appState.keepAwake.$formattedRemaining)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _, _ in
+                self?.updateStatusItemImage()
             }
             .store(in: &cancellables)
 
@@ -188,32 +209,63 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             .removeDuplicates()
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
-                guard let self, let popover = self.popover, popover.isShown else { return }
-                let screen = popover.contentViewController?.view.window?.screen
-                    ?? self.statusItem?.button?.window?.screen
-                    ?? NSScreen.main
-                self.updatePopoverContentSize(on: screen)
-                if let screen {
-                    DispatchQueue.main.async { [weak self] in
-                        self?.clampPopoverWindow(on: screen)
-                    }
-                }
+                self?.handlePopoverContentSizeChanged()
             }
             .store(in: &cancellables)
     }
 
-    private func loadStatusImage(active: Bool) -> NSImage {
+    private func handlePopoverContentSizeChanged() {
+        guard let popover, popover.isShown else { return }
+        let screen = popover.contentViewController?.view.window?.screen
+            ?? statusItem?.button?.window?.screen
+            ?? NSScreen.main
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let popover = self.popover, popover.isShown else { return }
+            self.updatePopoverContentSize(on: screen)
+            if let screen {
+                self.clampPopoverWindow(on: screen)
+            }
+        }
+    }
+
+    private func loadStatusImage(active: Bool, keepAwakeActive: Bool = false) -> NSImage {
         let name = active ? "stash_menubar_active" : "stash_menubar"
+        let cacheKey = "\(name)_\(keepAwakeActive ? "amber" : "template")"
+        if let cached = cachedMenuBarImages[cacheKey] {
+            return cached
+        }
+
+        let baseImage: NSImage
         if let url = Bundle.main.url(forResource: name, withExtension: "png"),
            let img = NSImage(contentsOf: url) {
-            img.isTemplate = true
-            return img
+            baseImage = img
+        } else if let img = NSImage(named: name) {
+            baseImage = img
+        } else {
+            baseImage = createMenuBarVectorImage(active: active)
         }
-        if let img = NSImage(named: name) {
-            img.isTemplate = true
-            return img
+
+        let result: NSImage
+        if keepAwakeActive {
+            result = tintedStatusImage(from: baseImage, color: .systemOrange)
+        } else {
+            baseImage.isTemplate = true
+            result = baseImage
         }
-        return createMenuBarVectorImage(active: active)
+        cachedMenuBarImages[cacheKey] = result
+        return result
+    }
+
+    private func tintedStatusImage(from base: NSImage, color: NSColor) -> NSImage {
+        let size = base.size
+        let tinted = NSImage(size: size, flipped: false) { rect in
+            base.draw(in: rect)
+            color.set()
+            rect.fill(using: .sourceAtop)
+            return true
+        }
+        tinted.isTemplate = false
+        return tinted
     }
 
     private func createMenuBarVectorImage(active: Bool) -> NSImage {
@@ -268,9 +320,15 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         return img
     }
 
-    public func updateStatusItem(isRunning: Bool, remaining: TimeInterval, mode: PomodoroMode, isPaused: Bool = false) {
+    public func updateStatusItem(
+        isRunning: Bool,
+        remaining: TimeInterval,
+        mode: PomodoroMode,
+        isPaused: Bool = false,
+        keepAwakeActive: Bool = false
+    ) {
         guard let button = statusItem?.button else { return }
-        button.image = loadStatusImage(active: isRunning)
+        button.image = loadStatusImage(active: isRunning, keepAwakeActive: keepAwakeActive)
         button.imagePosition = .imageLeading
 
         if isRunning || isPaused {
@@ -282,6 +340,13 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             button.title = ""
         }
+
+        if keepAwakeActive {
+            let statusText = appState.keepAwake.durationMinutes < 0 ? "∞" : appState.keepAwake.formattedRemaining
+            button.toolTip = "MacStash — \(appState.localized("menubar.keepAwake")): \(statusText)"
+        } else {
+            button.toolTip = "MacStash"
+        }
     }
 
     public func updateStatusItemImage() {
@@ -289,7 +354,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             isRunning: appState.isPomodoroRunning,
             remaining: appState.pomodoroRemainingSeconds,
             mode: appState.pomodoroMode,
-            isPaused: appState.isPomodoroPaused
+            isPaused: appState.isPomodoroPaused,
+            keepAwakeActive: appState.keepAwake.isActive
         )
     }
 
@@ -309,7 +375,36 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         popover.contentSize = target
     }
 
-    @objc private func togglePopover(_ sender: AnyObject? = nil) {
+    @objc private func handleStatusItemClick(_ sender: AnyObject? = nil) {
+        let currentEvent = NSApp.currentEvent
+        let isSecondary = currentEvent?.type == .rightMouseDown
+            || currentEvent?.type == .rightMouseUp
+            || (currentEvent?.modifierFlags.contains(.control) == true)
+
+        let now = ProcessInfo.processInfo.systemUptime
+        let sinceClose = lastPopoverCloseUptime >= 0 ? (now - lastPopoverCloseUptime) : 10.0
+
+        let outcome = StatusItemClickPolicy.resolve(
+            isSecondaryClick: isSecondary,
+            isPopoverShown: popover?.isShown ?? false,
+            secondsSincePopoverClosed: sinceClose
+        )
+
+        switch outcome {
+        case .toggleKeepAwake:
+            appState.keepAwake.toggle()
+            HapticManager.shared.performDetentTick(intensity: appState.effectiveHapticIntensity)
+        case .closePopover:
+            popover?.performClose(nil)
+            cleanupAnchorWindow()
+        case .ignoreBounce:
+            return
+        case .openPopover:
+            openPopoverAtStatusItem()
+        }
+    }
+
+    private func openPopoverAtStatusItem() {
         guard let button = statusItem?.button, let popover else { return }
 
         let mouseLoc = NSEvent.mouseLocation
@@ -320,33 +415,17 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 
         guard let targetScreen = clickedScreen else { return }
 
-        if popover.isShown {
-            let currentWindowScreen = popover.contentViewController?.view.window?.screen
-            if currentWindowScreen == targetScreen {
-                popover.performClose(nil)
-                cleanupAnchorWindow()
-                return
-            } else {
-                popover.performClose(nil)
-                cleanupAnchorWindow()
-            }
-        }
-
-        NSApp.activate(ignoringOtherApps: true)
-        NowPlayingManager.shared.syncNow()
-        appState.keyboard.updateBrightnessFromHardware()
-        appState.audio.updateVolumeFromHardware()
-
-        // Ensure popover content size is accurately computed before showing to prevent upward expansion over the menu bar
+        // Compute cached fitting size immediately and present without waiting on blocking hardware IPC
         updatePopoverContentSize(on: targetScreen)
 
         if let buttonWin = button.window, buttonWin.screen == targetScreen {
             cleanupAnchorWindow()
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-            popover.contentViewController?.view.window?.makeKey()
             clampPopoverWindow(on: targetScreen)
             DispatchQueue.main.async { [weak self] in
-                self?.clampPopoverWindow(on: targetScreen)
+                guard let self else { return }
+                self.clampPopoverWindow(on: targetScreen)
+                self.appState.refreshHardwareAsync()
             }
             return
         }
@@ -360,6 +439,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         let anchorRect = NSRect(x: anchorX, y: anchorY, width: anchorWidth, height: menuBarHeight)
 
         showPopover(anchoredAt: anchorRect, on: targetScreen)
+        DispatchQueue.main.async { [weak self] in
+            self?.appState.refreshHardwareAsync()
+        }
     }
 
     private func showPopover(anchoredAt rect: NSRect, on screen: NSScreen) {
@@ -535,11 +617,13 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 
 extension AppDelegate: NSPopoverDelegate {
     public func popoverWillShow(_ notification: Notification) {
-        NowPlayingManager.shared.syncNow()
+        appState.isMenuBarPopoverShown = true
         NowPlayingManager.shared.setVisualizerConsumer("menubar", active: true)
     }
 
     public func popoverDidClose(_ notification: Notification) {
+        appState.isMenuBarPopoverShown = false
+        lastPopoverCloseUptime = ProcessInfo.processInfo.systemUptime
         NowPlayingManager.shared.setVisualizerConsumer("menubar", active: false)
         NowPlayingManager.shared.clearManualSessionPin()
         cleanupAnchorWindow()

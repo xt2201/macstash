@@ -5,6 +5,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [2.24.2] - 2026-12-09
+
+### Changed & Fixed
+- **Zero-Lag Menu Bar Popover & Instant Click Reliability (`AppDelegate`, `AppState`, `MenuBarExtraView`, `AudioManager`, `NowPlayingManager`, `NowPlayingHelperBridge`, `DockBadgeService`)**:
+  - Switched `statusItem.button` to `.leftMouseDown` / `.rightMouseDown` routing with `StatusItemClickPolicy` (`0.15s` transient close bounce guard) so clicks open/close on the first press with zero `mouseDown`/`mouseUp` race.
+  - Presented the Menu Bar popover immediately from cached state and moved hardware queries (`AudioManager.updateVolumeFromHardwareAsync`, `DockBadgeService` LaunchServices lookups, throttled `NowPlayingManager.syncNow`, and `refreshHardwareAsync`) off blocking the initial UI frame.
+- **Two-Finger / Right-Click Keep Awake & Amber Status Bar Logo (`AppDelegate`)**: Two-finger tap (`rightMouseDown` or `Control+Click`) directly on the Stash Menu Bar logo toggles Keep Awake ON/OFF with tactile haptic feedback, tinting the Menu Bar icon vibrant amber-orange (`#FF9500`) while active and restoring the adaptive template icon when off.
+- **Inline Keep Awake Options Drawer (`MenuBarModulesGrid`)**: Replaced the auto-dismissing `NSMenu` popup inside `KeepAwakeTile` with an expandable inline Liquid Glass drawer (`KeepAwakeOptionsDrawer`) so users can change multiple durations (`15m`–`5h`, `∞`), sleep modes, and smart triggers without closing the Menu Bar popover.
+
+---
+
 ## [2.24.1] - 2026-12-09
 
 ### Fixed

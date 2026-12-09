@@ -472,11 +472,26 @@ public final class AppState: ObservableObject {
         }
     }
 
+    public var isMenuBarPopoverShown: Bool = false
+    private var idleHardwareTickCounter: Int = 0
+
     private func setupHardwareSyncTimer() {
         hardwareSyncTimer?.invalidate()
         let t = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
-                self?.syncHardwareState(force: false)
+                guard let self else { return }
+                let hasActiveSurface = self.isMenuBarPopoverShown
+                    || self.activeCorner != nil
+                    || self.isLeftSliderActive
+                    || self.isRightSliderActive
+                    || self.isCursorPalettePresented
+                if !hasActiveSurface {
+                    self.idleHardwareTickCounter += 1
+                    guard self.idleHardwareTickCounter % 4 == 0 else { return }
+                } else {
+                    self.idleHardwareTickCounter = 0
+                }
+                self.syncHardwareState(force: false)
             }
         }
         RunLoop.main.add(t, forMode: .common)
@@ -484,7 +499,7 @@ public final class AppState: ObservableObject {
     }
 
     public func syncHardwareState(force: Bool = false) {
-        audio.updateVolumeFromHardware(force: force)
+        audio.updateVolumeFromHardwareAsync(force: force)
         keyboard.updateBrightnessFromHardware()
         let displays = connectedDisplays()
         for d in displays {
@@ -493,6 +508,21 @@ public final class AppState: ObservableObject {
             if let old = old, abs(old - live) > 0.005 {
                 objectWillChange.send()
             }
+        }
+    }
+
+    /// Triggers a non-blocking hardware and display refresh after UI presentation
+    /// so opening the Menu Bar popover never waits on hardware IPC.
+    public func refreshHardwareAsync() {
+        audio.updateVolumeFromHardwareAsync(force: true)
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.keyboard.updateBrightnessFromHardware()
+            _ = self.connectedDisplays(forceRefresh: true)
+            for d in self.cachedDisplays {
+                _ = self.brightnessService.syncHardwareBrightness(for: d)
+            }
+            NowPlayingManager.shared.syncNow()
         }
     }
 

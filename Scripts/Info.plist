@@ -17,9 +17,9 @@
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>2.23.2</string>
+    <string>2.24.0</string>
     <key>CFBundleVersion</key>
-    <string>2232</string>
+    <string>2240</string>
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
     <key>NSHighResolutionCapable</key>
@@ -32,6 +32,18 @@
     <string>MacStash requires input monitoring privileges to detect keyboard shortcuts and corner hover interactions.</string>
     <key>NSAudioCaptureUsageDescription</key>
     <string>MacStash optionally analyzes system audio frequencies locally to animate the real-time visualizer waveform.</string>
+    <key>NSCalendarsFullAccessUsageDescription</key>
+    <string>MacStash needs full access to your Calendar so the SideDock Calendar widget can display your upcoming events.</string>
+    <key>NSCalendarsUsageDescription</key>
+    <string>MacStash needs access to your Calendar so the SideDock Calendar widget can display your upcoming events.</string>
+    <key>NSRemindersFullAccessUsageDescription</key>
+    <string>MacStash needs full access to your Reminders so the SideDock Reminders widget can display and complete your tasks.</string>
+    <key>NSRemindersUsageDescription</key>
+    <string>MacStash needs access to your Reminders so the SideDock Reminders widget can display and complete your tasks.</string>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>MacStash uses your approximate location on-device to fetch local weather forecasts for the SideDock Weather widget.</string>
+    <key>NSLocationUsageDescription</key>
+    <string>MacStash uses your approximate location on-device to fetch local weather forecasts for the SideDock Weather widget.</string>
     <key>NSHumanReadableCopyright</key>
     <string>Copyright © 2026 MacStash. All rights reserved.</string>
     <key>SUFeedURL</key>

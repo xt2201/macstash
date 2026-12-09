@@ -1,8 +1,18 @@
+import AppKit
 import Foundation
 import Combine
 import MacStashCore
 
-/// Manages the Keep Awake (Caffeine) power assertion, countdown and display label.
+/// Persisted snapshot allowing Keep Awake sessions to resume cleanly across app relaunches.
+private struct KeepAwakeSessionSnapshot: Codable {
+    let isIndefinite: Bool
+    let expirationTimestamp: TimeInterval?
+    let sleepMode: KeepAwakeSleepMode
+    let isAutoTriggered: Bool
+}
+
+/// Manages macOS Keep Awake power assertions, dual sleep modes (display+system vs system-only),
+/// session persistence across relaunches, smart battery protection, and AC/external-display triggers.
 @MainActor
 public final class KeepAwakeManager: ObservableObject {
     public static let shared = KeepAwakeManager()
@@ -13,28 +23,138 @@ public final class KeepAwakeManager: ObservableObject {
     @Published public private(set) var remainingSeconds: TimeInterval = 0
     @Published public private(set) var durationMinutes: Int = 0
     @Published public private(set) var formattedRemaining: String = "OFF"
+    @Published public private(set) var isAutoTriggered: Bool = false
+    @Published public private(set) var lastPowerSource: PowerSourceStatus = .current()
+
+    @Published public var sleepMode: KeepAwakeSleepMode {
+        didSet {
+            UserDefaults.standard.set(sleepMode.rawValue, forKey: Keys.sleepMode)
+            if isActive {
+                let currentMins = durationMinutes
+                if let exp = service.expirationDate {
+                    if service.activate(until: exp, sleepMode: sleepMode) {
+                        syncState()
+                        persistSessionSnapshot()
+                    }
+                } else {
+                    if service.activate(minutes: currentMins == 0 ? -1 : currentMins, sleepMode: sleepMode) {
+                        syncState()
+                        persistSessionSnapshot()
+                    }
+                }
+            }
+        }
+    }
+
+    @Published public var defaultDurationMinutes: Int {
+        didSet { UserDefaults.standard.set(defaultDurationMinutes, forKey: Keys.defaultDurationMinutes) }
+    }
+
+    @Published public var batteryCutoffPercent: Int {
+        didSet {
+            UserDefaults.standard.set(batteryCutoffPercent, forKey: Keys.batteryCutoffPercent)
+            evaluatePowerTriggers()
+        }
+    }
+
+    @Published public var autoActivateOnACPower: Bool {
+        didSet {
+            UserDefaults.standard.set(autoActivateOnACPower, forKey: Keys.autoOnAC)
+            evaluatePowerTriggers()
+        }
+    }
+
+    @Published public var autoActivateOnExternalDisplay: Bool {
+        didSet {
+            UserDefaults.standard.set(autoActivateOnExternalDisplay, forKey: Keys.autoOnExternalDisplay)
+            evaluatePowerTriggers()
+        }
+    }
+
+    private enum Keys {
+        static let sleepMode = "keepAwake_sleepMode"
+        static let defaultDurationMinutes = "keepAwake_defaultDurationMinutes"
+        static let batteryCutoffPercent = "keepAwake_batteryCutoffPercent"
+        static let autoOnAC = "keepAwake_autoOnACPower"
+        static let autoOnExternalDisplay = "keepAwake_autoOnExternalDisplay"
+        static let sessionSnapshot = "keepAwake_activeSessionSnapshot"
+    }
 
     private var countdownTimer: Timer?
+    private var monitorTimer: Timer?
+    private var cancellables = Set<AnyCancellable>()
 
-    private init() {}
+    private init() {
+        let defaults = UserDefaults.standard
+        if let rawMode = defaults.string(forKey: Keys.sleepMode),
+           let parsedMode = KeepAwakeSleepMode(rawValue: rawMode) {
+            self.sleepMode = parsedMode
+        } else {
+            self.sleepMode = .displayAndSystem
+        }
 
-    public func activate(minutes: Int) {
-        if service.activate(minutes: minutes) {
+        if defaults.object(forKey: Keys.defaultDurationMinutes) != nil {
+            self.defaultDurationMinutes = defaults.integer(forKey: Keys.defaultDurationMinutes)
+        } else {
+            self.defaultDurationMinutes = -1
+        }
+
+        if defaults.object(forKey: Keys.batteryCutoffPercent) != nil {
+            self.batteryCutoffPercent = defaults.integer(forKey: Keys.batteryCutoffPercent)
+        } else {
+            self.batteryCutoffPercent = 20
+        }
+
+        self.autoActivateOnACPower = defaults.bool(forKey: Keys.autoOnAC)
+        self.autoActivateOnExternalDisplay = defaults.bool(forKey: Keys.autoOnExternalDisplay)
+
+        restoreSessionIfNeeded()
+        setupTriggerObservers()
+        evaluatePowerTriggers()
+    }
+
+    public func activate(minutes: Int, rememberAsDefault: Bool = true) {
+        isAutoTriggered = false
+        if rememberAsDefault && minutes != 0 {
+            defaultDurationMinutes = minutes
+        }
+        if service.activate(minutes: minutes, sleepMode: sleepMode) {
             startTimer()
             syncState()
-            AppLogger.lifecycle.info("KeepAwake activated for \(minutes) minutes")
+            persistSessionSnapshot()
+            AppLogger.lifecycle.info("KeepAwake activated for \(minutes) minutes (mode=\(self.sleepMode.rawValue))")
         }
     }
 
     public func deactivate() {
         countdownTimer?.invalidate()
         countdownTimer = nil
+        isAutoTriggered = false
         service.deactivate()
+        clearSessionSnapshot()
         syncState()
         AppLogger.lifecycle.info("KeepAwake deactivated")
     }
 
-    public func toggle(defaultMinutes: Int = Defaults.KeepAwake.defaultDurationMinutes) {
+    /// Releases hardware power assertions on app quit/update while keeping the session snapshot
+    /// so an active Keep Awake timer resumes automatically when MacStash relaunches.
+    public func releaseForTermination() {
+        countdownTimer?.invalidate()
+        countdownTimer = nil
+        monitorTimer?.invalidate()
+        monitorTimer = nil
+        service.deactivate()
+    }
+
+    public func toggle() {
+        if isActive {
+            deactivate()
+        } else {
+            activate(minutes: defaultDurationMinutes == 0 ? -1 : defaultDurationMinutes, rememberAsDefault: false)
+        }
+    }
+
+    public func toggle(defaultMinutes: Int) {
         if isActive {
             deactivate()
         } else {
@@ -73,6 +193,133 @@ public final class KeepAwakeManager: ObservableObject {
         }
     }
 
+    public func evaluatePowerTriggers() {
+        let power = PowerSourceStatus.current()
+        lastPowerSource = power
+
+        if PowerSourcePolicy.shouldAutoDeactivate(
+            isActive: isActive,
+            isConnectedToAC: power.isConnectedToAC,
+            batteryPercent: power.batteryPercent,
+            batteryCutoffPercent: batteryCutoffPercent
+        ) {
+            AppLogger.lifecycle.info("KeepAwake auto-deactivated: battery \(power.batteryPercent ?? 0)% <= \(self.batteryCutoffPercent)%")
+            deactivate()
+            return
+        }
+
+        let hasExternalDisplay = NSScreen.screens.count > 1
+        let triggerWantsActive = PowerSourcePolicy.shouldAutoActivate(
+            isConnectedToAC: power.isConnectedToAC,
+            autoOnACPower: autoActivateOnACPower,
+            hasExternalDisplay: hasExternalDisplay,
+            autoOnExternalDisplay: autoActivateOnExternalDisplay
+        )
+
+        if triggerWantsActive && !isActive {
+            // Do not override battery cutoff protection
+            if !PowerSourcePolicy.shouldAutoDeactivate(
+                isActive: true,
+                isConnectedToAC: power.isConnectedToAC,
+                batteryPercent: power.batteryPercent,
+                batteryCutoffPercent: batteryCutoffPercent
+            ) {
+                if service.activate(minutes: -1, sleepMode: sleepMode) {
+                    isAutoTriggered = true
+                    startTimer()
+                    syncState()
+                    AppLogger.lifecycle.info("KeepAwake auto-activated via smart power/display trigger")
+                }
+            }
+        } else if !triggerWantsActive && isActive && isAutoTriggered {
+            deactivate()
+        }
+    }
+
+    private func setupTriggerObservers() {
+        let t = Timer(timeInterval: 30.0, repeats: true) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.evaluatePowerTriggers()
+            }
+        }
+        RunLoop.main.add(t, forMode: .common)
+        monitorTimer = t
+
+        NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.evaluatePowerTriggers()
+            }
+            .store(in: &cancellables)
+
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.evaluatePowerTriggers()
+            }
+            .store(in: &cancellables)
+    }
+
+    private func restoreSessionIfNeeded() {
+        guard let data = UserDefaults.standard.data(forKey: Keys.sessionSnapshot) else {
+            return
+        }
+        let snap: KeepAwakeSessionSnapshot
+        do {
+            snap = try JSONDecoder().decode(KeepAwakeSessionSnapshot.self, from: data)
+        } catch {
+            AppLogger.lifecycle.debug("Ignoring corrupted KeepAwake snapshot: \(error.localizedDescription)")
+            clearSessionSnapshot()
+            return
+        }
+        guard !snap.isAutoTriggered else { return }
+
+        if sleepMode != snap.sleepMode {
+            sleepMode = snap.sleepMode
+        }
+
+        let activated: Bool
+        if snap.isIndefinite {
+            activated = service.activate(minutes: -1, sleepMode: snap.sleepMode)
+        } else if let ts = snap.expirationTimestamp {
+            let deadline = Date(timeIntervalSince1970: ts)
+            activated = service.activate(until: deadline, sleepMode: snap.sleepMode)
+        } else {
+            activated = false
+        }
+
+        if activated {
+            startTimer()
+            syncState()
+            AppLogger.lifecycle.info("KeepAwake restored previous session cleanly")
+        } else {
+            clearSessionSnapshot()
+        }
+    }
+
+    private func persistSessionSnapshot() {
+        guard isActive, !isAutoTriggered else {
+            clearSessionSnapshot()
+            return
+        }
+        let snap = KeepAwakeSessionSnapshot(
+            isIndefinite: service.durationMinutes < 0 || service.expirationDate == nil,
+            expirationTimestamp: service.expirationDate?.timeIntervalSince1970,
+            sleepMode: sleepMode,
+            isAutoTriggered: false
+        )
+        do {
+            let data = try JSONEncoder().encode(snap)
+            UserDefaults.standard.set(data, forKey: Keys.sessionSnapshot)
+        } catch {
+            AppLogger.lifecycle.debug("Failed to encode KeepAwake session snapshot: \(error.localizedDescription)")
+        }
+    }
+
+    private func clearSessionSnapshot() {
+        UserDefaults.standard.removeObject(forKey: Keys.sessionSnapshot)
+    }
+
     private func startTimer() {
         countdownTimer?.invalidate()
         let t = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in
@@ -86,6 +333,8 @@ public final class KeepAwakeManager: ObservableObject {
         if !service.tick() {
             countdownTimer?.invalidate()
             countdownTimer = nil
+            isAutoTriggered = false
+            clearSessionSnapshot()
         }
         syncState()
     }

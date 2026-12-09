@@ -2,6 +2,7 @@ import AppKit
 import ApplicationServices
 import ServiceManagement
 import SwiftUI
+import MacStashCore
 import os.log
 
 @MainActor
@@ -167,7 +168,98 @@ public final class SideDockEngineCoordinator: ObservableObject {
         }
     }
 
+    public func openPermissionsPane() {
+        SettingsNavigator.shared.pendingPaneID = "permissions"
+    }
+
+    public func makePermissionsInlineBanner() -> AnyView {
+        AnyView(SideDockPermissionsBanner())
+    }
+
     public func resetLayoutToDefaults() {
         _ = TileStore.shared.resetPinnedItemsToSystemDock()
+    }
+}
+
+private struct SideDockPermissionsBanner: View {
+    @ObservedObject private var service = PermissionsService.shared
+
+    private var widgetPermissions: [Permission] {
+        [.calendar, .reminders, .location]
+    }
+
+    private var missingCount: Int {
+        Permission.allCases.filter { service.status(for: $0) != .granted }.count
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: missingCount == 0 ? "checkmark.shield.fill" : "exclamationmark.shield.fill")
+                    .foregroundColor(missingCount == 0 ? .green : .orange)
+                Text(MacStashCore.LocalizationService.shared.localized("dock.permissions.bannerTitle"))
+                    .font(.system(size: 12.5, weight: .semibold))
+                Spacer()
+                Button(MacStashCore.LocalizationService.shared.localized("dock.permissions.manageAll")) {
+                    SettingsNavigator.shared.pendingPaneID = "permissions"
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
+
+            HStack(spacing: 8) {
+                ForEach(widgetPermissions) { perm in
+                    let status = service.status(for: perm)
+                    Button {
+                        NSApp.activate(ignoringOtherApps: true)
+                        if status == .denied {
+                            service.openSystemSettings(for: perm)
+                        } else if status != .granted {
+                            Task {
+                                _ = await service.requestPermission(for: perm)
+                            }
+                        } else {
+                            SettingsNavigator.shared.pendingPaneID = "permissions"
+                        }
+                    } label: {
+                        HStack(spacing: 5) {
+                            Circle()
+                                .fill(status == .granted ? Color.green : (status == .denied ? Color.orange : Color.secondary))
+                                .frame(width: 6, height: 6)
+                            Text(shortLabel(for: perm))
+                                .font(.system(size: 11, weight: .medium))
+                        }
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 5)
+                        .background(
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .fill(status == .granted ? Color.green.opacity(0.12) : Color.primary.opacity(0.06))
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(10)
+        .background(
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(Color.primary.opacity(0.035))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.8)
+        )
+        .onAppear {
+            service.refresh()
+        }
+    }
+
+    private func shortLabel(for permission: Permission) -> String {
+        switch permission {
+        case .calendar: return MacStashCore.LocalizationService.shared.localized("dock.permissions.calendar")
+        case .reminders: return MacStashCore.LocalizationService.shared.localized("dock.permissions.reminders")
+        case .location: return MacStashCore.LocalizationService.shared.localized("dock.permissions.location")
+        default: return permission.title
+        }
     }
 }

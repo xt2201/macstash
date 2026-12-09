@@ -97,6 +97,7 @@ struct WidgetPermissionCTAView: View {
     }
 
     private func performAction() {
+        NSApp.activate(ignoringOtherApps: true)
         switch status {
         case .denied:
             permissions.openSystemSettings(for: permission)

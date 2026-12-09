@@ -548,8 +548,10 @@ private struct SideDockSuperchargerCard: View {
                     }
                     .buttonStyle(.bordered)
                 }
-                .controlSize(.regular)
+
+                SideDockEngineCoordinator.shared.makePermissionsInlineBanner()
             }
+            .controlSize(.regular)
         }
     }
 }

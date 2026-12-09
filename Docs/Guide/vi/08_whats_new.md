@@ -1,5 +1,15 @@
 # Lịch Sử Phiên Bản & Tính Năng Mới
 
+## Phiên bản 2.24.0 (2026-12-09)
+
+### Quyền Truy Cập Thanh Dock Phụ, Keep Awake Chuẩn Vorssaint & Vuốt 2 Ngón Trên Thanh Trượt
+
+- **Cấp Quyền Lịch / Nhắc Nhở / Thời Tiết Cho Thanh Dock Phụ**: Bổ sung đầy đủ khóa mô tả quyền hệ thống trong `Info.plist`, thêm bảng trạng thái Quyền truy cập ngay trong Cài đặt -> Thanh Dock, thiết kế lại giao diện cấp quyền trực quan (EN/VI) và kích hoạt hộp thoại xin quyền ngay khi bấm vào tiện ích Lịch/Nhắc nhở chưa cấp quyền.
+- **Nút Giữ Máy Luôn Thức Bấm Mượt & Tính Năng Chuẩn Vorssaint**: Nút `Giữ máy luôn thức` hỗ trợ bấm trực tiếp để Bật/Tắt tức thì kèm menu chọn nhanh thời lượng (`15m`–`5h`, `∞`), chọn chế độ (`Giữ màn hình & Mac thức` hoặc `Cho phép tắt màn hình`), tự bật khi cắm sạc / gắn màn hình ngoài, bảo vệ tự tắt dưới 20% pin và tự khôi phục phiên khi mở lại app.
+- **Vuốt 2 Ngón Trái/Phải Trên Thanh Trượt & Tua Nhạc**: Hỗ trợ vuốt hai ngón sang trái/phải trực tiếp trên thanh Âm lượng, Độ sáng màn hình, Đèn nền bàn phím và thanh tua Audio để điều chỉnh mượt với phản hồi xúc giác (haptic).
+
+---
+
 ## Phiên bản 2.23.2 (2026-12-09)
 
 ### Sửa Tràn Thanh Menu Bar, Đồng Bộ Nút Tắt/Bật Nhanh & Cân Đối Lưới Menu Bar

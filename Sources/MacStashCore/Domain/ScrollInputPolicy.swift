@@ -40,6 +40,34 @@ public enum ScrollInputPolicy {
     public static func dominantAxisStep(x: Double, y: Double) -> Double {
         abs(y) >= abs(x) ? y : x
     }
+
+    /// Computes a clamped normalized slider/scrubber value (`0.0 ... 1.0`) from a horizontal
+    /// two-finger trackpad swipe or horizontal scroll wheel event.
+    /// Returns `nil` when vertical motion dominates so parent scroll views continue scrolling naturally.
+    public static func adjustedHorizontalProgress(
+        current: Double,
+        rawDeltaX: Double,
+        rawDeltaY: Double,
+        isDirectionInvertedFromDevice: Bool,
+        hasPreciseDeltas: Bool,
+        trackWidth: Double
+    ) -> Double? {
+        let effectiveX = hasPreciseDeltas ? rawDeltaX : (rawDeltaX * 10.0)
+        let effectiveY = hasPreciseDeltas ? rawDeltaY : (rawDeltaY * 10.0)
+
+        guard abs(effectiveX) > abs(effectiveY), abs(effectiveX) > 0.01 else {
+            return nil
+        }
+
+        let vector = normalize(
+            rawDeltaX: effectiveX,
+            rawDeltaY: effectiveY,
+            isDirectionInvertedFromDevice: isDirectionInvertedFromDevice
+        )
+        let travelDistance = max(140.0, trackWidth * 1.15)
+        let delta = vector.x / travelDistance
+        return max(0.0, min(1.0, max(0.0, min(1.0, current)) + delta))
+    }
 }
 
 /// Target action resolved for a scroll gesture on an active Edge Bar overlay.

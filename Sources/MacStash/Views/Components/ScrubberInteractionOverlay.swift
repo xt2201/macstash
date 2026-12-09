@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import MacStashCore
 
 /// Shared Liquid Glass horizontal audio scrubber bar bound directly to `NowPlayingManager.shared`.
 /// Uses `ScrubberInteractionOverlay` for modal AppKit mouse tracking across NSPopover and non-activating panels.
@@ -161,6 +162,7 @@ public struct MediaScrubberBarView: View {
             .overlay(
                 ScrubberInteractionOverlay(
                     isEnabled: nowPlaying.duration > 0.0,
+                    currentProgress: activeProgress,
                     thumbRadius: thumbRadius,
                     onHoverChanged: { isHovered = $0 },
                     onScrubChanged: { fraction in
@@ -180,15 +182,17 @@ public struct MediaScrubberBarView: View {
                 )
             )
         }
-        .frame(height: hitHeight)
+        .frame(height: max(hitHeight, 20.0))
     }
 }
 
 /// AppKit mouse-tracking overlay for horizontal audio scrubbers inside NSPopover and non-activating panels.
 /// Uses `window?.trackEvents` instead of SwiftUI `DragGesture` so single clicks and continuous drags
-/// work reliably without losing capture when cursor moves vertically off the slim bar or over non-key panels.
+/// work reliably without losing capture when cursor moves vertically off the slim bar or over non-key panels,
+/// and supports two-finger horizontal trackpad swipes without blocking vertical session switching.
 public struct ScrubberInteractionOverlay: NSViewRepresentable {
     public let isEnabled: Bool
+    public let currentProgress: Double
     public let thumbRadius: CGFloat
     public let onHoverChanged: @MainActor (Bool) -> Void
     public let onScrubChanged: @MainActor (Double) -> Void
@@ -196,12 +200,14 @@ public struct ScrubberInteractionOverlay: NSViewRepresentable {
 
     public init(
         isEnabled: Bool,
+        currentProgress: Double = 0.0,
         thumbRadius: CGFloat = 4.0,
         onHoverChanged: @escaping @MainActor (Bool) -> Void,
         onScrubChanged: @escaping @MainActor (Double) -> Void,
         onScrubEnded: @escaping @MainActor (Double) -> Void
     ) {
         self.isEnabled = isEnabled
+        self.currentProgress = currentProgress
         self.thumbRadius = thumbRadius
         self.onHoverChanged = onHoverChanged
         self.onScrubChanged = onScrubChanged
@@ -221,6 +227,9 @@ public struct ScrubberInteractionOverlay: NSViewRepresentable {
     private func sync(_ view: ScrubberTrackNSView) {
         let enabledChanged = view.isScrubbingEnabled != isEnabled
         view.isScrubbingEnabled = isEnabled
+        if !view.isHorizontalSwipeActive {
+            view.currentProgress = currentProgress
+        }
         view.thumbRadius = thumbRadius
         view.onHoverChanged = onHoverChanged
         view.onScrubChanged = onScrubChanged
@@ -232,12 +241,23 @@ public struct ScrubberInteractionOverlay: NSViewRepresentable {
 
     public final class ScrubberTrackNSView: NSView {
         var isScrubbingEnabled: Bool = true
+        var currentProgress: Double = 0.0
         var thumbRadius: CGFloat = 4.0
         var onHoverChanged: (@MainActor (Bool) -> Void)?
         var onScrubChanged: (@MainActor (Double) -> Void)?
         var onScrubEnded: (@MainActor (Double) -> Void)?
 
+        var isHorizontalSwipeActive: Bool = false
         private var trackingArea: NSTrackingArea?
+        private var swipeEndWorkItem: DispatchWorkItem?
+        nonisolated(unsafe) private var scrollMonitor: Any?
+
+        deinit {
+            if let monitor = scrollMonitor {
+                NSEvent.removeMonitor(monitor)
+                scrollMonitor = nil
+            }
+        }
 
         public override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
             true
@@ -247,6 +267,20 @@ public struct ScrubberInteractionOverlay: NSViewRepresentable {
             super.resetCursorRects()
             if isScrubbingEnabled {
                 addCursorRect(bounds, cursor: .pointingHand)
+            }
+        }
+
+        public override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let monitor = scrollMonitor {
+                NSEvent.removeMonitor(monitor)
+                scrollMonitor = nil
+            }
+            guard window != nil else { return }
+
+            scrollMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+                guard let self else { return event }
+                return self.handleScrollMonitorEvent(event)
             }
         }
 
@@ -280,6 +314,69 @@ public struct ScrubberInteractionOverlay: NSViewRepresentable {
             let usableWidth = max(1.0, bounds.width - thumbRadius * 2.0)
             let raw = (localPoint.x - thumbRadius) / usableWidth
             return max(0.0, min(1.0, raw))
+        }
+
+        private func handleScrollMonitorEvent(_ event: NSEvent) -> NSEvent? {
+            guard isScrubbingEnabled,
+                  !isHiddenOrHasHiddenAncestor,
+                  let win = self.window,
+                  event.window === win else {
+                return event
+            }
+
+            let localPoint = convert(event.locationInWindow, from: nil)
+            guard bounds.contains(localPoint) else {
+                if isHorizontalSwipeActive && (event.phase == .ended || event.phase == .cancelled) {
+                    commitHorizontalSwipe()
+                }
+                return event
+            }
+
+            if event.phase == .ended || event.phase == .cancelled {
+                if isHorizontalSwipeActive {
+                    commitHorizontalSwipe()
+                    return nil
+                }
+                return event
+            }
+
+            if event.hasPreciseScrollingDeltas && !event.momentumPhase.isEmpty {
+                return isHorizontalSwipeActive ? nil : event
+            }
+
+            guard let updated = ScrollInputPolicy.adjustedHorizontalProgress(
+                current: currentProgress,
+                rawDeltaX: Double(event.hasPreciseScrollingDeltas ? event.scrollingDeltaX : event.deltaX),
+                rawDeltaY: Double(event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.deltaY),
+                isDirectionInvertedFromDevice: event.isDirectionInvertedFromDevice,
+                hasPreciseDeltas: event.hasPreciseScrollingDeltas,
+                trackWidth: Double(bounds.width)
+            ) else {
+                return event
+            }
+
+            isHorizontalSwipeActive = true
+            currentProgress = updated
+            onScrubChanged?(updated)
+
+            swipeEndWorkItem?.cancel()
+            let item = DispatchWorkItem { [weak self] in
+                Task { @MainActor [weak self] in
+                    self?.commitHorizontalSwipe()
+                }
+            }
+            swipeEndWorkItem = item
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.18, execute: item)
+            return nil
+        }
+
+        @MainActor
+        private func commitHorizontalSwipe() {
+            swipeEndWorkItem?.cancel()
+            swipeEndWorkItem = nil
+            guard isHorizontalSwipeActive else { return }
+            isHorizontalSwipeActive = false
+            onScrubEnded?(currentProgress)
         }
 
         public override func mouseDown(with event: NSEvent) {

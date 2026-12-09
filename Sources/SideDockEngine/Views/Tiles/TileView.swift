@@ -2340,11 +2340,21 @@ struct TileView: View {
     private func handleWidgetTap(_ widget: WidgetTile) {
         switch widget.kind {
         case .calendar:
-            WorkspaceService.shared.activateOrOpen(bundleIdentifier: WidgetOwnerBundleIdentifiers.calendar)
+            let status = CalendarService.shared.permissionStatus
+            if status == .granted {
+                WorkspaceService.shared.activateOrOpen(bundleIdentifier: WidgetOwnerBundleIdentifiers.calendar)
+            } else {
+                requestOrOpenSettings(for: .calendar, status: status)
+            }
         case .calendarDate:
             WorkspaceService.shared.activateOrOpen(bundleIdentifier: WidgetOwnerBundleIdentifiers.calendar)
         case .reminders:
-            WorkspaceService.shared.activateOrOpen(bundleIdentifier: WidgetOwnerBundleIdentifiers.reminders)
+            let status = RemindersService.shared.permissionStatus
+            if status == .granted {
+                WorkspaceService.shared.activateOrOpen(bundleIdentifier: WidgetOwnerBundleIdentifiers.reminders)
+            } else {
+                requestOrOpenSettings(for: .reminders, status: status)
+            }
         case .batteries:
             BatteriesService.shared.openInBatterySettings()
         case .systemStatus:
@@ -2376,6 +2386,17 @@ struct TileView: View {
              .stashClock, .stashPomodoro, .stashFileShelf, .stashClipboard, .stashQuickNote,
              .stashScreenshot, .stashColorPicker, .stashUnitConverter, .stashBookmarks:
             break
+        }
+    }
+
+    private func requestOrOpenSettings(for permission: Permission, status: PermissionStatus) {
+        NSApp.activate(ignoringOtherApps: true)
+        if status == .denied {
+            PermissionsService.shared.openSystemSettings(for: permission)
+        } else {
+            Task {
+                _ = await PermissionsService.shared.requestPermission(for: permission)
+            }
         }
     }
 

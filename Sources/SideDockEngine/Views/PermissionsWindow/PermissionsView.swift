@@ -206,14 +206,14 @@ struct PermissionsView: View {
             }
             .onboardingButtonStyle()
 
-            if step == .finderAutomation || step == .systemEventsAutomation || step == .screenCapture || step == .location {
+            if step == .finderAutomation || step == .systemEventsAutomation || step == .screenCapture || step == .location || step == .calendar || step == .reminders {
                 requestButton
             }
         }
     }
 
     private var showsAppDragProxy: Bool {
-        step != .finderAutomation && step != .systemEventsAutomation && step != .location
+        step != .finderAutomation && step != .systemEventsAutomation && step != .location && step != .calendar && step != .reminders
     }
 
     private var draggableAppProxy: some View {
@@ -310,8 +310,9 @@ struct PermissionsView: View {
 
     @ViewBuilder
     private var requestButton: some View {
-        if step == .finderAutomation || step == .systemEventsAutomation || step == .screenCapture || step == .location {
+        if step == .finderAutomation || step == .systemEventsAutomation || step == .screenCapture || step == .location || step == .calendar || step == .reminders {
             Button(requestButtonTitle) {
+                NSApp.activate(ignoringOtherApps: true)
                 Task {
                     _ = await service.requestPermission(for: step)
                 }

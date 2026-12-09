@@ -1,5 +1,15 @@
 # Release Notes & Changelog
 
+## Version 2.24.0 (2026-12-09)
+
+### SideDock Permissions, Vorssaint-Grade Keep Awake & Two-Finger Slider Swipe
+
+- **SideDock Permissions Hub & Calendar/Reminders Prompts**: Added full macOS privacy usage descriptions (`Info.plist`), an inline Permissions banner inside Settings -> Second Dock, redesigned localized Permissions cards, and direct prompt triggering when clicking unpermitted Calendar or Reminders tiles.
+- **Clickable Keep Awake & Smart Power Management**: Keep Awake in the Menu Bar now toggles on/off with one click and provides an AppKit dropdown for timers (`15m`–`5h`, `∞`), sleep modes (`Display & Mac` vs `System Only`), AC power / external display auto-triggers, automatic 20% battery cutoff protection, and session resume across app restarts.
+- **Two-Finger Swipe on Sliders & Audio Scrubbers**: Swipe left or right with two fingers directly over Audio Volume, Display Brightness, Keyboard Backlight, and Audio Scrubber tracks to adjust smoothly with tactile haptic detents.
+
+---
+
 ## Version 2.23.2 (2026-12-09)
 
 ### Menu Bar Popover Positioning, Quick Toggle Sync & Grid Symmetry

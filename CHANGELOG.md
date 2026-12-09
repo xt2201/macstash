@@ -5,6 +5,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [2.24.0] - 2026-12-09
+
+### Added & Fixed
+- **SideDock Permissions Hub & TCC Entitlement Descriptions (`Scripts/Info.plist`, `PermissionsSettingsView`, `PermissionsView`, `TileView`, `SideDockEngineCoordinator`)**: Added `NSCalendarsFullAccessUsageDescription`, `NSCalendarsUsageDescription`, `NSRemindersFullAccessUsageDescription`, `NSRemindersUsageDescription`, `NSLocationWhenInUseUsageDescription`, and `NSLocationUsageDescription` so macOS properly triggers and lists Calendar/Reminders/Weather permissions. Replaced the collapsing grouped `Form` in `PermissionsSettingsView` with localized EN/VI cards, enabled native permission prompts in `PermissionsView` and tapping unpermitted Calendar/Reminders tiles in `TileView`, and added a quick Permissions & Widget Access banner directly inside Settings -> Second Dock.
+- **Vorssaint-Style Keep Awake Engine & Clickable Split Tile (`PowerAssertionService`, `KeepAwakeManager`, `MenuBarModulesGrid`)**: Replaced the non-responsive invisible `Menu` overlay in `KeepAwakeTile` with a native click-to-toggle primary button + AppKit `NSMenu` dropdown trigger (`15m`, `30m`, `1h`, `2h`, `5h`, `Indefinite ∞`). Upgraded `PowerAssertionService` and `KeepAwakeManager` to support dual sleep prevention modes (`Keep Display & Mac Awake` vs `Allow Display Sleep`), session persistence across relaunches, smart AC power & external display triggers, and automatic 20% low-battery cutoff protection via `IOKit.ps`.
+- **Two-Finger Horizontal Trackpad Swipe on All Sliders & Scrubbers (`TactileHardwareSlider`, `ScrubberInteractionOverlay`, `ScrollInputPolicy`)**: Added AppKit `.scrollWheel` two-finger horizontal swipe adjustment (with macOS Natural Scrolling support, momentum filtering, vertical `ScrollView` pass-through, and haptic notch detents) plus modal `window?.trackEvents` click/drag tracking to Volume, Display Brightness, Keyboard Backlight, and Audio Scrubber bars.
+
+---
+
 ## [2.23.2] - 2026-12-09
 
 ### Fixed

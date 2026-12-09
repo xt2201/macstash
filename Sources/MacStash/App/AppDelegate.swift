@@ -84,7 +84,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         appState.brightnessService.restoreAllSoftwareDimming()
         SideDockEngineCoordinator.shared.shutdown()
         appState.saveSettings()
-        appState.keepAwake.deactivate()
+        appState.keepAwake.releaseForTermination()
         NowPlayingManager.shared.shutdown()
     }
 

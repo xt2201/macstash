@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/xt2201/macstash/releases/latest"><img src="https://img.shields.io/badge/release-v2.23.2-0A84FF?style=flat-square&logo=apple&logoColor=white" alt="Latest Release"></a>
+  <a href="https://github.com/xt2201/macstash/releases/latest"><img src="https://img.shields.io/badge/release-v2.24.0-0A84FF?style=flat-square&logo=apple&logoColor=white" alt="Latest Release"></a>
   <img src="https://img.shields.io/badge/platform-macOS%2014.0%2B-5856D6?style=flat-square" alt="macOS 14.0+">
   <img src="https://img.shields.io/badge/arch-Universal%202%20(Apple%20Silicon%20%26%20Intel)-34C759?style=flat-square" alt="Universal 2 Architecture">
   <img src="https://img.shields.io/badge/Swift-6.0-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift 6.0">
@@ -23,7 +23,7 @@
 
 <p align="center">
   <a href="https://github.com/xt2201/macstash/releases/latest">
-    <img src="https://img.shields.io/badge/Download-MacStash--v2.23.2.dmg-0A84FF?style=for-the-badge&logo=apple&logoColor=white" alt="Download MacStash DMG">
+    <img src="https://img.shields.io/badge/Download-MacStash--v2.24.0.dmg-0A84FF?style=for-the-badge&logo=apple&logoColor=white" alt="Download MacStash DMG">
   </a>
 </p>
 
@@ -98,10 +98,11 @@ MacStash assigns high-frequency system controls to the four physical display ver
 - **Fine-Grained Audio Seeking & Transport**: Full scrubber bar, Skip Forward 10s (`goforward.10`), Skip Backward 10s (`gobackward.10`), and live timestamp readouts directly on both screen edge bars and corner dials.
 - Rapid audio output device switcher directly from the corner popover.
 
-### 5. Keep Awake (Caffeine) Radial Dial
-- Hardware-level macOS I/O Kit power assertions (`IOPMAssertionCreateWithName`) prevent display and system sleep during video exports, large downloads, or presentations.
-- Radial presets: 15m, 30m, 1h, 2h, and Indefinite (∞) with tactile mechanical detent feedback.
-- Quick status badge and one-click toggle in the macOS menu bar companion.
+### 5. Keep Awake (Caffeine) Radial Dial &amp; Smart Power Management
+- Hardware-level macOS I/O Kit power assertions (`IOPMAssertionCreateWithName`) with dual modes (**Keep Display &amp; Mac Awake** or **Allow Display Sleep while Keeping Mac Awake**).
+- Presets: `15m`, `30m`, `1h`, `2h`, `5h`, and `Indefinite (∞)` with session resume across app restarts, smart triggers (auto-activate on AC power or external display), and automatic 20% low-battery cutoff protection.
+- Split quick tile in the macOS menu bar companion: tap anywhere to toggle ON/OFF immediately, or click the chevron for presets and triggers.
+- Menu bar hardware sliders (**Volume**, **Display Brightness**, **Keyboard Backlight**) and **Audio Scrubbers** all support smooth **two-finger horizontal trackpad swipes** alongside click-and-drag.
 
 ### 6. Cursor Radial Palette (for Ultrawide Displays)
 - Press `Option + Space` to summon the 4-quadrant radial dials with per-sector progress rings directly centered at your mouse cursor.

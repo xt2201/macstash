@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 import os.log
 import SideDockCore
@@ -18,6 +19,7 @@ public final class SideDockManager: ObservableObject {
 
     @Published public var config: SideDockFileConfig
     @Published public var isRevealed: Bool = true
+    private var cancellables = Set<AnyCancellable>()
 
     public init(configStore: DockConfigStore = DockConfigStore()) {
         self.configStore = configStore
@@ -27,6 +29,14 @@ public final class SideDockManager: ObservableObject {
             self?.onOpenSettings?()
         }
         SideDockEngineCoordinator.shared.start(initiallyVisible: self.config.isDockVisible)
+        SideDockEngineCoordinator.shared.$isDockVisible
+            .dropFirst()
+            .sink { [weak self] visible in
+                guard let self, self.config.isDockVisible != visible else { return }
+                self.configStore.updateConfig { $0.isDockVisible = visible }
+                self.config = self.configStore.config
+            }
+            .store(in: &cancellables)
         Self.logger.info("SideDockManager initialized (SideDock Engine, visible: \(self.config.isDockVisible))")
     }
 

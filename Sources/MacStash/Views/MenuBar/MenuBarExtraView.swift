@@ -7,15 +7,18 @@ public struct MenuBarExtraView: View {
     @ObservedObject var appState: AppState
     public var onOpenSettings: () -> Void
     public var onOpenGuide: () -> Void
+    public var onDismissPopover: () -> Void
 
     public init(
         appState: AppState,
         onOpenSettings: @escaping () -> Void,
-        onOpenGuide: @escaping () -> Void = {}
+        onOpenGuide: @escaping () -> Void = {},
+        onDismissPopover: @escaping () -> Void = {}
     ) {
         self.appState = appState
         self.onOpenSettings = onOpenSettings
         self.onOpenGuide = onOpenGuide
+        self.onDismissPopover = onDismissPopover
     }
 
     public var body: some View {
@@ -34,7 +37,7 @@ public struct MenuBarExtraView: View {
             MenuBarHardwareCard(appState: appState)
 
             // 5. Modular Quick Utilities Grid
-            MenuBarModulesGrid(appState: appState)
+            MenuBarModulesGrid(appState: appState, onDismissPopover: onDismissPopover)
 
             Divider()
                 .opacity(0.6)

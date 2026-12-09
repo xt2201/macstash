@@ -1,5 +1,15 @@
 # Release Notes & Changelog
 
+## Version 2.23.2 (2026-12-09)
+
+### Menu Bar Popover Positioning, Quick Toggle Sync & Grid Symmetry
+
+- **Zero Menu Bar Overlap**: Menu Bar popover now anchors directly below the status bar item with strict `visibleFrame.maxY` clamping and pre-measurement sync, preventing it from overlapping the macOS top menu bar on MacBook notch displays.
+- **Live Quick Module Sync**: Fixed Cursor Palette and Radial Launcher quick actions to dismiss the popover and open cleanly, and synchronized Second Dock visibility across `SideDockManager`, `SideDockEngineCoordinator`, and the Menu Bar grid.
+- **Uniform 2-Column Pill Grid**: Rebuilt the Menu Bar quick modules grid with equal-width `LazyVGrid` columns and consistent `32pt` Liquid Glass pill styling across all 6 tiles, including Keep Awake.
+
+---
+
 ## Version 2.23.1 (2026-12-08)
 
 ### Per-Session Transport Pinning & AppleScript Playback Sync

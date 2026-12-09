@@ -5,6 +5,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [2.23.2] - 2026-12-09
+
+### Fixed
+- **Menu Bar Popover Top-Bar Overlap Prevention (`AppDelegate`)**: Synchronizes `NowPlayingManager.shared.syncNow()` before measuring popover content, anchors directly to `NSStatusBarButton` on the active screen, caps popover height safely within `visibleFrame.height - 56`, and enforces `clampPopoverWindow(on:)` both synchronously and on the next runloop pass (plus on `hasMedia` changes) so the popover never overlaps the macOS top menu bar.
+- **Quick Module Toggles Sync & Live Actions (`MenuBarModulesGrid`, `AppState`, `SideDockManager`)**: Forwarded `sideDock.objectWillChange` and `radialLauncher.objectWillChange` in `AppState`, synced `SideDockManager.config.isDockVisible` with `SideDockEngineCoordinator.shared.$isDockVisible`, fixed Cursor Palette ("La bàn") to invoke `ScreenManager.shared.showCursorPalette()` / `dismissCursorPalette()` instead of a no-op boolean toggle, and dismissed the popover cleanly before presenting Radial Launcher or Cursor Palette.
+- **Symmetrical 2-Column Module Grid & Uniform Liquid Glass Pills**: Replaced manual `HStack` rows with a strict 2-column `LazyVGrid` (`GridItem(.flexible(minimum: 0))`) and shared `ModuleTileChrome` (`32pt` height, matching corner radius/background/border) across all 6 quick utility buttons including `KeepAwakeTile`.
+
+---
+
 ## [2.23.1] - 2026-12-08
 
 ### Fixed

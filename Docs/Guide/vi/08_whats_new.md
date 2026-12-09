@@ -1,5 +1,15 @@
 # Lịch Sử Phiên Bản & Tính Năng Mới
 
+## Phiên bản 2.23.2 (2026-12-09)
+
+### Sửa Tràn Thanh Menu Bar, Đồng Bộ Nút Tắt/Bật Nhanh & Cân Đối Lưới Menu Bar
+
+- **Không Che Khuất Thanh Menu Bar**: Cửa sổ Menu Bar nay neo trực tiếp dưới biểu tượng status bar, đồng bộ kích thước trước khi hiển thị và kẹp chặt biên `visibleFrame.maxY` để không bao giờ tràn lên che thanh menu bar trên MacBook.
+- **Đồng Bộ & Hoạt Động Thực Tế Các Nút Nhanh**: Sửa nút `La bàn` và `Khởi chạy` để đóng popover và mở công cụ ngay lập tức, đồng thời đồng bộ hai chiều trạng thái `Thanh Dock phụ` giữa `SideDockManager`, `SideDockEngineCoordinator` và lưới Menu Bar.
+- **Lưới 2 Cột Cân Đối & Đồng Bộ Nền Pill**: Chuyển lưới nút tiện ích sang `LazyVGrid` 2 cột bằng nhau tuyệt đối và dùng chung khung Liquid Glass `32pt` cho cả 6 nút bao gồm `Giữ máy luôn thức`.
+
+---
+
 ## Phiên bản 2.23.1 (2026-12-08)
 
 ### Ghim Nguồn Phát Khi Bấm Play/Pause & Đồng Bộ AppleScript

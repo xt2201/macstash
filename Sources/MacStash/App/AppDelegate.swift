@@ -163,6 +163,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.popover?.performClose(nil)
                 self?.cleanupAnchorWindow()
                 self?.openHelp()
+            },
+            onDismissPopover: { [weak self] in
+                self?.popover?.performClose(nil)
+                self?.cleanupAnchorWindow()
             }
         )
         newPopover.contentViewController = NSHostingController(rootView: menuBarView)
@@ -177,6 +181,23 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] isRunning, remaining, mode, isPaused in
                 self?.updateStatusItem(isRunning: isRunning, remaining: remaining, mode: mode, isPaused: isPaused)
+            }
+            .store(in: &cancellables)
+
+        NowPlayingManager.shared.$hasMedia
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self, let popover = self.popover, popover.isShown else { return }
+                let screen = popover.contentViewController?.view.window?.screen
+                    ?? self.statusItem?.button?.window?.screen
+                    ?? NSScreen.main
+                self.updatePopoverContentSize(on: screen)
+                if let screen {
+                    DispatchQueue.main.async { [weak self] in
+                        self?.clampPopoverWindow(on: screen)
+                    }
+                }
             }
             .store(in: &cancellables)
     }
@@ -277,9 +298,11 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         contentVC.view.layoutSubtreeIfNeeded()
         let fitting = contentVC.view.fittingSize
         let currentScreen = screen ?? statusItem?.button?.window?.screen ?? NSScreen.main
-        let maxHeight = max(200, (currentScreen?.visibleFrame.height ?? 800) - 40)
+        // Reserve 56pt for the popover arrow (~14pt) and top/bottom screen breathing room
+        // so AppKit never pushes the popover upward over the macOS menu bar.
+        let maxHeight = max(240, (currentScreen?.visibleFrame.height ?? 800) - 56)
         let target = NSSize(
-            width: max(296, fitting.width),
+            width: max(328, fitting.width),
             height: min(max(100, fitting.height), maxHeight)
         )
         contentVC.preferredContentSize = target
@@ -310,23 +333,28 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         NSApp.activate(ignoringOtherApps: true)
+        NowPlayingManager.shared.syncNow()
         appState.keyboard.updateBrightnessFromHardware()
         appState.audio.updateVolumeFromHardware()
 
         // Ensure popover content size is accurately computed before showing to prevent upward expansion over the menu bar
         updatePopoverContentSize(on: targetScreen)
 
-        // Calculate accurate anchor on the target screen
+        if let buttonWin = button.window, buttonWin.screen == targetScreen {
+            cleanupAnchorWindow()
+            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+            popover.contentViewController?.view.window?.makeKey()
+            clampPopoverWindow(on: targetScreen)
+            DispatchQueue.main.async { [weak self] in
+                self?.clampPopoverWindow(on: targetScreen)
+            }
+            return
+        }
+
+        // Fallback for multi-display click when statusItem lives on another screen
         let menuBarHeight = max(24, targetScreen.frame.maxY - targetScreen.visibleFrame.maxY)
         let anchorWidth: CGFloat = 24
         var anchorX: CGFloat = mouseLoc.x - (anchorWidth / 2)
-
-        // If button's window resides on the target screen, prefer aligning to button bounds
-        if let buttonWin = button.window, buttonWin.screen == targetScreen {
-            let buttonScreenRect = buttonWin.convertToScreen(button.bounds)
-            anchorX = buttonScreenRect.midX - (anchorWidth / 2)
-        }
-
         anchorX = min(max(anchorX, targetScreen.frame.minX + 8), targetScreen.frame.maxX - anchorWidth - 8)
         let anchorY = targetScreen.frame.maxY - menuBarHeight
         let anchorRect = NSRect(x: anchorX, y: anchorY, width: anchorWidth, height: menuBarHeight)
@@ -358,15 +386,39 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         popover?.show(relativeTo: anchorView.bounds, of: anchorView, preferredEdge: .minY)
         popover?.contentViewController?.view.window?.makeKey()
 
-        // Post-display safety check: ensure popover window is strictly bounded within target screen
-        if let popoverWindow = popover?.contentViewController?.view.window {
-            let visFrame = screen.visibleFrame
-            var currentFrame = popoverWindow.frame
-            if !screen.frame.intersects(currentFrame) || popoverWindow.screen != screen {
-                currentFrame.origin.x = min(max(rect.midX - (currentFrame.width / 2), visFrame.minX + 8), visFrame.maxX - currentFrame.width - 8)
-                currentFrame.origin.y = min(rect.minY - currentFrame.height, visFrame.maxY - currentFrame.height)
-                popoverWindow.setFrame(currentFrame, display: true, animate: false)
-            }
+        clampPopoverWindow(on: screen)
+        DispatchQueue.main.async { [weak self] in
+            self?.clampPopoverWindow(on: screen)
+        }
+    }
+
+    private func clampPopoverWindow(on screen: NSScreen) {
+        guard let popoverWindow = popover?.contentViewController?.view.window else { return }
+        let visFrame = screen.visibleFrame
+        var currentFrame = popoverWindow.frame
+        var needsAdjust = false
+
+        // Strictly prevent the popover from rising above visibleFrame.maxY and overlapping the top menu bar.
+        // Allow 1pt tolerance for the popover arrow tip touching the bottom edge of the menu bar.
+        if currentFrame.maxY > visFrame.maxY + 1 {
+            currentFrame.origin.y = visFrame.maxY - currentFrame.height
+            needsAdjust = true
+        }
+        if currentFrame.minY < visFrame.minY + 4 {
+            currentFrame.origin.y = max(visFrame.minY + 4, visFrame.maxY - currentFrame.height)
+            needsAdjust = true
+        }
+        if currentFrame.maxX > visFrame.maxX - 8 {
+            currentFrame.origin.x = visFrame.maxX - currentFrame.width - 8
+            needsAdjust = true
+        }
+        if currentFrame.minX < visFrame.minX + 8 {
+            currentFrame.origin.x = visFrame.minX + 8
+            needsAdjust = true
+        }
+
+        if needsAdjust || !screen.frame.intersects(currentFrame) || popoverWindow.screen != screen {
+            popoverWindow.setFrame(currentFrame, display: true, animate: false)
         }
     }
 

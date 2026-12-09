@@ -9,6 +9,7 @@ enum AuditRegressionTests {
         testPowerSourcePolicyAndKeepAwakeModes()
         testScrollInputHorizontalProgressPolicy()
         testStatusItemClickPolicy()
+        testPmsetOutputParser()
     }
 
     private static func testLocalizationSystemLanguageClearsAppleLanguages() {
@@ -164,6 +165,30 @@ enum AuditRegressionTests {
             StatusItemClickPolicy.resolve(isSecondaryClick: false, isPopoverShown: true, secondsSincePopoverClosed: 5.0),
             .closePopover,
             "Primary click while popover shown closes popover"
+        )
+    }
+
+    private static func testPmsetOutputParser() {
+        let enabledOutput = """
+        System-wide power settings:
+        Currently in use:
+         standby              1
+         SleepDisabled        1
+         hibernatemode        3
+        """
+        TestAssertion.assertTrue(
+            PmsetOutputParser.isSleepDisabled(fromPmsetOutput: enabledOutput),
+            "Detects SleepDisabled = 1 from pmset -g"
+        )
+
+        let disabledOutput = """
+        Currently in use:
+         SleepDisabled        0
+         sleep                1
+        """
+        TestAssertion.assertFalse(
+            PmsetOutputParser.isSleepDisabled(fromPmsetOutput: disabledOutput),
+            "Detects SleepDisabled = 0 from pmset -g"
         )
     }
 }

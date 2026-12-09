@@ -1,5 +1,14 @@
 # Lịch Sử Phiên Bản & Tính Năng Mới
 
+## Phiên bản 2.25.0 (2026-12-09)
+
+### Chế Độ Gập Nắp Vẫn Chạy Thực Thụ (`pmset`) & Thiết Kế Lại Bảng Tùy Chọn Keep Awake
+
+- **Chống Ngủ Khi Gập MacBook (`pmset -a disablesleep`)**: MacBook thực sự tiếp tục chạy tác vụ nền ngay cả khi gập màn hình, đi kèm huy hiệu trạng thái phần cứng trực tiếp, tự khôi phục ngủ bình thường khi tắt/hết giờ/pin yếu/thoát app và tự kiểm tra phục hồi khi mở lại app.
+- **Giao Diện Keep Awake Inline Không Cắt Chữ**: Tách riêng `KeepAwakeOptionsDrawer` chuẩn Apple HIG với hai nút chế độ màn hình ngắn gọn + chú thích đầy đủ không bị dấu `...`, nút gạt `.switch` chuẩn macOS và công tắc **Gập nắp vẫn chạy** riêng biệt.
+
+---
+
 ## Phiên bản 2.24.2 (2026-12-09)
 
 ### Mở Nhanh Menu Bar Không Lag, Bấm 2 Ngón Giữ Máy Thức & Ngăn Kéo Tùy Chọn Inline

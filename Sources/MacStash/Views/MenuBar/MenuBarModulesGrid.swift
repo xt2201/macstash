@@ -109,6 +109,12 @@ public struct MenuBarModulesGrid: View {
             if isKeepAwakeExpanded {
                 KeepAwakeOptionsDrawer(keepAwake: appState.keepAwake)
                     .transition(.opacity.combined(with: .move(edge: .top)))
+                    .onChange(of: appState.keepAwake.isActive) { _, _ in
+                        onContentSizeChanged()
+                    }
+                    .onChange(of: appState.keepAwake.isClosedLidSleepDisabled) { _, _ in
+                        onContentSizeChanged()
+                    }
             }
         }
     }
@@ -274,176 +280,5 @@ private struct KeepAwakeTile: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel(localized("menubar.keepAwake"))
         .accessibilityValue(keepAwake.isActive ? keepAwake.formattedRemaining : "Off")
-    }
-}
-
-/// Inline Liquid Glass options drawer for Keep Awake allowing multi-setting edits
-/// in one session without triggering NSPopover transient dismissal.
-private struct KeepAwakeOptionsDrawer: View {
-    @ObservedObject var keepAwake: KeepAwakeManager
-
-    private func localized(_ key: String) -> String {
-        LocalizationService.shared.localized(key)
-    }
-
-    private let presets: [(label: String, minutes: Int)] = [
-        ("15m", 15),
-        ("30m", 30),
-        ("1h", 60),
-        ("2h", 120),
-        ("5h", 300),
-        ("∞", -1)
-    ]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            // Duration presets strip + quick Off chip
-            HStack(spacing: 4) {
-                ForEach(presets, id: \.minutes) { preset in
-                    let isSelected = keepAwake.isActive && keepAwake.durationMinutes == preset.minutes
-                    Button {
-                        keepAwake.activate(minutes: preset.minutes)
-                    } label: {
-                        Text(preset.label)
-                            .font(.system(size: 10, weight: isSelected ? .bold : .semibold))
-                            .monospacedDigit()
-                            .foregroundColor(isSelected ? .white : .primary)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 5)
-                            .background(
-                                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                    .fill(isSelected ? Color.orange : Color.primary.opacity(0.06))
-                            )
-                    }
-                    .buttonStyle(.plain)
-                }
-
-                if keepAwake.isActive {
-                    Button {
-                        keepAwake.deactivate()
-                    } label: {
-                        Image(systemName: "power")
-                            .font(.system(size: 9.5, weight: .bold))
-                            .foregroundColor(.red)
-                            .frame(width: 24)
-                            .padding(.vertical, 5)
-                            .background(
-                                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                    .fill(Color.red.opacity(0.12))
-                            )
-                    }
-                    .buttonStyle(.plain)
-                    .help(localized("general.turnOffKeepAwake"))
-                }
-            }
-
-            // Sleep Mode selector
-            HStack(spacing: 5) {
-                modeChip(
-                    title: localized("keepAwake.modeDisplayAndSystem"),
-                    icon: "display",
-                    mode: .displayAndSystem
-                )
-                modeChip(
-                    title: localized("keepAwake.modeSystemOnly"),
-                    icon: "moon.zzz",
-                    mode: .systemOnly
-                )
-            }
-
-            Divider().opacity(0.45)
-
-            // Smart triggers & battery safety
-            VStack(spacing: 4) {
-                triggerRow(
-                    title: localized("keepAwake.autoOnAC"),
-                    icon: "bolt.fill",
-                    isOn: Binding(
-                        get: { keepAwake.autoActivateOnACPower },
-                        set: { keepAwake.autoActivateOnACPower = $0 }
-                    )
-                )
-                triggerRow(
-                    title: localized("keepAwake.autoOnDisplay"),
-                    icon: "rectangle.on.rectangle",
-                    isOn: Binding(
-                        get: { keepAwake.autoActivateOnExternalDisplay },
-                        set: { keepAwake.autoActivateOnExternalDisplay = $0 }
-                    )
-                )
-                triggerRow(
-                    title: localized("keepAwake.batteryGuard"),
-                    icon: "battery.25",
-                    isOn: Binding(
-                        get: { keepAwake.batteryCutoffPercent > 0 },
-                        set: { keepAwake.batteryCutoffPercent = $0 ? 20 : 0 }
-                    )
-                )
-            }
-        }
-        .padding(9)
-        .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.primary.opacity(0.04))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(Color.orange.opacity(0.24), lineWidth: 0.8)
-        )
-    }
-
-    private func modeChip(title: String, icon: String, mode: KeepAwakeSleepMode) -> some View {
-        let isSelected = keepAwake.sleepMode == mode
-        return Button {
-            keepAwake.sleepMode = mode
-        } label: {
-            HStack(spacing: 4) {
-                Image(systemName: icon)
-                    .font(.system(size: 9.5, weight: .semibold))
-                Text(title)
-                    .font(.system(size: 9.5, weight: .semibold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-            }
-            .foregroundColor(isSelected ? .orange : .secondary)
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 5)
-            .background(
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(isSelected ? Color.orange.opacity(0.15) : Color.primary.opacity(0.05))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .strokeBorder(isSelected ? Color.orange.opacity(0.4) : Color.clear, lineWidth: 0.8)
-            )
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func triggerRow(title: String, icon: String, isOn: Binding<Bool>) -> some View {
-        Button {
-            isOn.wrappedValue.toggle()
-        } label: {
-            HStack(spacing: 6) {
-                Image(systemName: icon)
-                    .font(.system(size: 9.5, weight: .semibold))
-                    .foregroundColor(isOn.wrappedValue ? .orange : .secondary)
-                    .frame(width: 14)
-                Text(title)
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundColor(.primary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-                Spacer(minLength: 4)
-                Image(systemName: isOn.wrappedValue ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundColor(isOn.wrappedValue ? .orange : .secondary.opacity(0.5))
-            }
-            .padding(.horizontal, 6)
-            .padding(.vertical, 3.5)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
     }
 }

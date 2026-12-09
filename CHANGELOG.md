@@ -5,6 +5,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [2.25.0] - 2026-12-09
+
+### Added & Fixed
+- **True MacBook Closed-Lid Keep Awake via `pmset -a disablesleep` (`ClosedLidSleepService`, `KeepAwakeManager`, `AppDelegate`)**: Added real clamshell sleep prevention (`SleepDisabled = 1`) via non-interactive `sudo -n` (when configured) or macOS native Administrator authorization prompt, with live `pmset -g` hardware verification, launch crash recovery, termination teardown, and automatic sleep restoration when deactivated, expired, or below 20% battery.
+- **Zero-Truncation Senior Redesign of `KeepAwakeOptionsDrawer`**: Extracted a dedicated Liquid Glass options panel (`Sources/MacStash/Views/MenuBar/KeepAwakeOptionsDrawer.swift`) featuring concise segmented display pills + full contextual caption (fixing the `"Cho phép tắt màn hình (Mac..."` ellipsis truncation), dedicated Closed-Lid Awake card with live `Lid Unlocked` badge and `Restore Normal Sleep` failsafe, and native `.mini` macOS switches for AC/external-display/battery triggers.
+
+---
+
 ## [2.24.2] - 2026-12-09
 
 ### Changed & Fixed

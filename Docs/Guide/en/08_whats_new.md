@@ -1,5 +1,14 @@
 # Release Notes & Changelog
 
+## Version 2.25.0 (2026-12-09)
+
+### True Closed-Lid MacBook Keep Awake & Redesigned Options Drawer
+
+- **Closed-Lid Mode (`pmset -a disablesleep`)**: MacBooks now stay genuinely awake even with the lid shut (with live hardware `SleepDisabled` badge, automatic restoration on deactivation/battery cutoff/exit, and crash recovery on launch).
+- **Senior Zero-Truncation Keep Awake Drawer**: Redesigned the inline Keep Awake panel with short segmented mode pills, multi-line captions without ellipsis cutoff, native mini toggles, and a dedicated Closed-Lid Awake switch.
+
+---
+
 ## Version 2.24.2 (2026-12-09)
 
 ### Zero-Lag Menu Bar Clicks, Two-Finger Awake Toggle & Inline Keep Awake Drawer

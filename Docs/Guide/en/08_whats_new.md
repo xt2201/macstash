@@ -1,5 +1,14 @@
 # Release Notes & Changelog
 
+## Version 2.24.1 (2026-12-09)
+
+### Live Calendar/Reminders Permission Sync & Full macOS Default Dock Sync
+
+- **Instant Calendar & Reminders Refresh After Grant**: Calendar and Reminders widgets now detect TCC authorization changes immediately on app activation or within 1.5s while visible on the desktop, reloading events without restarting MacStash.
+- **Full macOS Default Dock Synchronization**: SideDock now mirrors your default macOS Dock `autohide`, `autohide-delay`, `autohide-time-modifier` animation speed, and process indicators automatically (including live `com.apple.dock.prefchanged` updates and a **Sync Now** control in Settings -> Second Dock -> Behavior).
+
+---
+
 ## Version 2.24.0 (2026-12-09)
 
 ### SideDock Permissions, Vorssaint-Grade Keep Awake & Two-Finger Slider Swipe

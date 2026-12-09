@@ -61,6 +61,7 @@ public final class SideDockEngineCoordinator: ObservableObject {
             ExternalWidgetLoader.shared.discoverAndLoad()
 
             TileStore.shared.syncPreferencesFromSystemDockIfNeeded()
+            DockSettingsService.shared.refresh(syncToSideDockPreferences: SideDockPreferences.shared.syncsSystemDockSettings)
             PermissionsService.shared.refresh()
         }
 

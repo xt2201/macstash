@@ -166,9 +166,18 @@ final class PermissionsService: ObservableObject {
     private let initialOnboardingCompletedKey = "com.macstash.sidedock.initialOnboardingCompleted"
     private let skippedPermissionsKey = "com.macstash.sidedock.skippedPermissions"
 
+    private var cancellables = Set<AnyCancellable>()
+
     private init() {
         clearLegacyBookmarks()
         refresh()
+
+        NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.refresh()
+            }
+            .store(in: &cancellables)
     }
 
     // MARK: - Status

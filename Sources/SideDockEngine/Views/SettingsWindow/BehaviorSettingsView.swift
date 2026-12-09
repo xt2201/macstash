@@ -154,6 +154,26 @@ struct BehaviorSettingsView: View {
     private var visibilitySection: some View {
         Section {
             VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Toggle("Sync with macOS Default Dock", isOn: $preferences.syncsSystemDockSettings)
+                        .font(.headline)
+
+                    Spacer()
+
+                    Button("Sync Now") {
+                        DockSettingsService.shared.refresh(syncToSideDockPreferences: true)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                }
+
+                Text("Automatically matches your macOS Dock autohide, delay, animation speed, tile size, magnification, and indicator lights.")
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.vertical, 4)
+
+            VStack(alignment: .leading, spacing: 8) {
                 Toggle("Autohide Window", isOn: $preferences.autohidesWindow)
                     .font(.headline)
 

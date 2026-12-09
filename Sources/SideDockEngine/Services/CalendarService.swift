@@ -17,7 +17,7 @@ final class CalendarService: ObservableObject {
     @Published private(set) var isLoading = false
     @Published private(set) var lastErrorDescription: String?
 
-    private let eventStore = EKEventStore()
+    private var eventStore = EKEventStore()
     private var lastRefreshDate: Date?
     private var cancellables = Set<AnyCancellable>()
     private var rolloverTimer: Timer?
@@ -25,9 +25,15 @@ final class CalendarService: ObservableObject {
     private init() {
         authorizationStatus = EKEventStore.authorizationStatus(for: .event)
 
-        NotificationCenter.default.publisher(for: .EKEventStoreChanged, object: eventStore)
+        NotificationCenter.default.publisher(for: .EKEventStoreChanged)
             .sink { [weak self] _ in
                 self?.refresh(force: true)
+            }
+            .store(in: &cancellables)
+
+        NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
+            .sink { [weak self] _ in
+                self?.refresh(force: false)
             }
             .store(in: &cancellables)
     }
@@ -37,7 +43,16 @@ final class CalendarService: ObservableObject {
     }
 
     func refreshAuthorizationStatus() {
-        authorizationStatus = EKEventStore.authorizationStatus(for: .event)
+        let oldStatus = permissionStatus
+        let latest = EKEventStore.authorizationStatus(for: .event)
+        if authorizationStatus != latest {
+            authorizationStatus = latest
+        }
+        if oldStatus != .granted && permissionStatus == .granted {
+            eventStore = EKEventStore()
+            lastRefreshDate = nil
+            loadNextEvent()
+        }
     }
 
     /// Event calendars for the per-widget picker; empty without read access.
@@ -71,13 +86,15 @@ final class CalendarService: ObservableObject {
     }
 
     func refresh(force: Bool) {
+        refreshAuthorizationStatus()
+
         if !force,
+           permissionStatus == .granted,
            let lastRefreshDate,
            Date().timeIntervalSince(lastRefreshDate) < 300 {
             return
         }
 
-        refreshAuthorizationStatus()
         lastErrorDescription = nil
 
         switch authorizationStatus {

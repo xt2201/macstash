@@ -49,19 +49,59 @@ final class DockSettingsService {
     }
 
     @ObservationIgnored private let defaults = UserDefaults.standard
+    @ObservationIgnored private var dockPrefObserver: NSObjectProtocol?
 
     private init() {
         if defaults.bool(forKey: Keys.hasImportedSystemDockSettings) {
             loadPersistedValues()
         } else {
-            refresh()
+            refresh(syncToSideDockPreferences: true)
+        }
+
+        dockPrefObserver = DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name("com.apple.dock.prefchanged"),
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            guard !SystemDockVisibilityService.shared.isWritingDockPreferences else { return }
+            self?.refresh(syncToSideDockPreferences: SideDockPreferences.shared.syncsSystemDockSettings)
         }
     }
 
-    func refresh() {
-        guard let values = DockPlistReader.read() else { return }
+    static func macOSDockAnimationDuration(timeModifier: Double) -> TimeInterval {
+        // macOS default Dock show/hide slide duration is ~0.5s * autohide-time-modifier
+        min(1.0, max(0.0, 0.5 * timeModifier))
+    }
+
+    static func clampedAutohideDelay(_ rawDelay: Double) -> TimeInterval {
+        min(5.0, max(0.0, rawDelay))
+    }
+
+    func refresh(syncToSideDockPreferences: Bool = false) {
+        var values = DockPlistReader.read() ?? [:]
+        // Never import MacStash's own hidden sentinel values (autohide-delay >= 100s)
+        let currentDelay = (values["autohide-delay"] as? NSNumber)?.doubleValue ?? 0
+        if SystemDockVisibilityService.shared.hasSnapshot || currentDelay >= 100.0,
+           let snapshot = SystemDockVisibilityService.shared.userDockSnapshotForSync() {
+            for (k, v) in snapshot {
+                values[k] = v
+            }
+        }
+        guard !values.isEmpty else { return }
         applyValues(values)
         persistValues(hasImportedSystemDockSettings: true)
+
+        if syncToSideDockPreferences {
+            syncPreferencesToSideDock()
+        }
+    }
+
+    func syncPreferencesToSideDock() {
+        let prefs = SideDockPreferences.shared
+        prefs.autohidesWindow = autohide
+        prefs.autohideWindowDelay = Self.clampedAutohideDelay(autohideDelay)
+        prefs.autohideAnimationDuration = Self.macOSDockAnimationDuration(timeModifier: autohideTimeModifier)
+        prefs.showsRunningApps = showProcessIndicators
     }
 
     func setTileSize(_ size: CGFloat) {

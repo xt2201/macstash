@@ -1,5 +1,14 @@
 # Lịch Sử Phiên Bản & Tính Năng Mới
 
+## Phiên bản 2.24.1 (2026-12-09)
+
+### Đồng Bộ Tức Thì Quyền Lịch/Nhắc Nhở & Toàn Bộ Cấu Hình Dock Mặc Định macOS
+
+- **Tự Động Cập Nhật Widget Sau Khi Cấp Quyền**: Widget Lịch và Nhắc nhở nay tự động phát hiện trạng thái cấp quyền mới ngay khi quay lại ứng dụng hoặc trong vòng 1.5 giây trên màn hình, tải ngay sự kiện mà không cần khởi động lại.
+- **Đồng Bộ Chuẩn Cấu Hình Dock Mặc Định macOS**: Thanh Dock phụ tự động đồng bộ `autohide`, `autohide-delay` (độ trễ ẩn/hiện), `autohide-time-modifier` (tốc độ hiệu ứng trượt), chỉ báo ứng dụng đang chạy và cập nhật trực tiếp khi cấu hình Dock macOS thay đổi (kèm nút **Sync Now** trong Cài đặt).
+
+---
+
 ## Phiên bản 2.24.0 (2026-12-09)
 
 ### Quyền Truy Cập Thanh Dock Phụ, Keep Awake Chuẩn Vorssaint & Vuốt 2 Ngón Trên Thanh Trượt

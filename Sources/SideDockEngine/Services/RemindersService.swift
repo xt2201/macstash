@@ -3,6 +3,7 @@
 //  MacStash
 //
 
+import AppKit
 import Combine
 import EventKit
 import Foundation
@@ -15,7 +16,7 @@ final class RemindersService: ObservableObject {
     @Published private(set) var isLoading = false
     @Published private(set) var lastErrorDescription: String?
 
-    private let eventStore = EKEventStore()
+    private var eventStore = EKEventStore()
     private var lastRefreshDate: Date?
     private var pendingRefreshTask: Task<Void, Never>?
     private var cancellables = Set<AnyCancellable>()
@@ -23,9 +24,15 @@ final class RemindersService: ObservableObject {
     private init() {
         authorizationStatus = EKEventStore.authorizationStatus(for: .reminder)
 
-        NotificationCenter.default.publisher(for: .EKEventStoreChanged, object: eventStore)
+        NotificationCenter.default.publisher(for: .EKEventStoreChanged)
             .sink { [weak self] _ in
                 self?.refresh(force: true)
+            }
+            .store(in: &cancellables)
+
+        NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
+            .sink { [weak self] _ in
+                self?.refresh(force: false)
             }
             .store(in: &cancellables)
     }
@@ -39,7 +46,16 @@ final class RemindersService: ObservableObject {
     }
 
     func refreshAuthorizationStatus() {
-        authorizationStatus = EKEventStore.authorizationStatus(for: .reminder)
+        let oldStatus = permissionStatus
+        let latest = EKEventStore.authorizationStatus(for: .reminder)
+        if authorizationStatus != latest {
+            authorizationStatus = latest
+        }
+        if oldStatus != .granted && permissionStatus == .granted {
+            eventStore = EKEventStore()
+            lastRefreshDate = nil
+            loadReminders()
+        }
     }
 
     /// MacStash's tri-state view of reminders access. `.writeOnly` counts as

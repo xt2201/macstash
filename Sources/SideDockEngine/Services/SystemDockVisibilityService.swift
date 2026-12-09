@@ -46,6 +46,7 @@ final class SystemDockVisibilityService {
     private let defaults = UserDefaults.standard
     private let sessionID = UUID().uuidString.lowercased()
     private var isWatchdogLaunchPendingOrRunning = false
+    private(set) var isWritingDockPreferences = false
 
     private init() {}
 
@@ -58,6 +59,23 @@ final class SystemDockVisibilityService {
 
     var hasSnapshot: Bool {
         defaults.dictionary(forKey: Self.snapshotKey) != nil
+    }
+
+    /// Returns the user's real snapshotted `com.apple.dock` preferences before MacStash hid
+    /// the system Dock, filtering out sentinel markers so sync never imports `1000.0` delay.
+    func userDockSnapshotForSync() -> [String: Any]? {
+        guard let raw = defaults.dictionary(forKey: Self.snapshotKey) ?? readVisibilityState()?.snapshot else {
+            return nil
+        }
+        let clean = Self.sanitizedSnapshot(raw)
+        var filtered: [String: Any] = [:]
+        for (key, value) in clean {
+            if let str = value as? String, str == Self.snapshotNullMarker {
+                continue
+            }
+            filtered[key] = value
+        }
+        return filtered.isEmpty ? nil : filtered
     }
 
     func recoverStaleSnapshotIfNeeded() {
@@ -82,6 +100,12 @@ final class SystemDockVisibilityService {
         defaults.synchronize()
         writeActiveState(snapshot: snapshot)
         startWatchdogIfNeeded()
+        isWritingDockPreferences = true
+        defer {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                self.isWritingDockPreferences = false
+            }
+        }
         applyHiddenValues()
         restartDock()
     }

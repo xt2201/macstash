@@ -1729,6 +1729,18 @@ enum LaunchpadSortMode: String, CaseIterable, Codable, Identifiable {
         }
     }
 
+    /// Whether SideDock automatically syncs autohide, delay, animation duration,
+    /// tile size, magnification, and indicators from macOS's default Dock (`com.apple.dock`).
+    var syncsSystemDockSettings: Bool {
+        didSet {
+            guard syncsSystemDockSettings != oldValue else { return }
+            defaults.set(syncsSystemDockSettings, forKey: Keys.syncsSystemDockSettings)
+            if syncsSystemDockSettings {
+                DockSettingsService.shared.refresh(syncToSideDockPreferences: true)
+            }
+        }
+    }
+
     /// Whether running apps show their notification badge (the red count,
     /// like Mail's unread total) on their dock tile. See `DockBadgeService`.
     var showsAppBadges: Bool {
@@ -3629,6 +3641,7 @@ enum LaunchpadSortMode: String, CaseIterable, Codable, Identifiable {
         static let windowDisplayTarget = "com.macstash.sidedock.windowDisplayTarget"
         static let windowSpaceBehavior = "com.macstash.sidedock.windowSpaceBehavior"
         static let autohidesWindow = "com.macstash.sidedock.autohidesWindow"
+        static let syncsSystemDockSettings = "com.macstash.sidedock.syncsSystemDockSettings"
         static let showsAppBadges = "com.macstash.sidedock.showsAppBadges"
         static let dimsIdleAppIcons = "com.macstash.sidedock.dimsIdleAppIcons"
         static let allowsWidgetLinkInstalls = "com.macstash.sidedock.allowsWidgetLinkInstalls"
@@ -3742,6 +3755,7 @@ enum LaunchpadSortMode: String, CaseIterable, Codable, Identifiable {
         static let windowDisplayTarget: DockWindowDisplayTarget = .primaryDisplay
         static let windowSpaceBehavior: DockWindowSpaceBehavior = .allSpaces
         static let autohidesWindow = false
+        static let syncsSystemDockSettings = true
         static let showsAppBadges = true
         static let dimsIdleAppIcons = false
         static let allowsWidgetLinkInstalls = false
@@ -3883,6 +3897,7 @@ enum LaunchpadSortMode: String, CaseIterable, Codable, Identifiable {
         let storedWindowDisplayTarget = defaults.string(forKey: Keys.windowDisplayTarget)
         let storedWindowSpaceBehavior = defaults.string(forKey: Keys.windowSpaceBehavior)
         let storedAutohidesWindow = defaults.object(forKey: Keys.autohidesWindow) as? Bool
+        let storedSyncsSystemDockSettings = defaults.object(forKey: Keys.syncsSystemDockSettings) as? Bool
         let storedShowsAppBadges = defaults.object(forKey: Keys.showsAppBadges) as? Bool
         let storedDimsIdleAppIcons = defaults.object(forKey: Keys.dimsIdleAppIcons) as? Bool
         let storedAllowsWidgetLinkInstalls = defaults.object(forKey: Keys.allowsWidgetLinkInstalls) as? Bool
@@ -4013,6 +4028,7 @@ enum LaunchpadSortMode: String, CaseIterable, Codable, Identifiable {
         self.windowDisplayTarget = (storedWindowDisplayTarget.flatMap(DockWindowDisplayTarget.init(rawValue:)) ?? DefaultValues.windowDisplayTarget)
         self.windowSpaceBehavior = (storedWindowSpaceBehavior.flatMap(DockWindowSpaceBehavior.init(rawValue:)) ?? DefaultValues.windowSpaceBehavior)
         self.autohidesWindow = storedAutohidesWindow ?? DefaultValues.autohidesWindow
+        self.syncsSystemDockSettings = storedSyncsSystemDockSettings ?? DefaultValues.syncsSystemDockSettings
         self.showsAppBadges = storedShowsAppBadges ?? DefaultValues.showsAppBadges
         self.dimsIdleAppIcons = storedDimsIdleAppIcons ?? DefaultValues.dimsIdleAppIcons
         self.allowsWidgetLinkInstalls = storedAllowsWidgetLinkInstalls ?? DefaultValues.allowsWidgetLinkInstalls

@@ -103,7 +103,10 @@ struct WidgetPermissionCTAView: View {
             permissions.openSystemSettings(for: permission)
         case .notDetermined, .granted:
             Task {
-                _ = await permissions.requestPermission(for: permission)
+                let granted = await permissions.requestPermission(for: permission)
+                if !granted && permissions.status(for: permission) == .denied {
+                    permissions.openSystemSettings(for: permission)
+                }
             }
         }
     }

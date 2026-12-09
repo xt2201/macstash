@@ -5,6 +5,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [2.24.1] - 2026-12-09
+
+### Fixed
+- **Live Calendar & Reminders Permission State Refresh (`CalendarService`, `RemindersService`, `PermissionsService`, `CalendarWidgetTileView`, `RemindersWidgetTileView`, `WidgetPermissionCTAView`)**: Added `NSApplication.didBecomeActiveNotification` observers, automatic `EKEventStore` reload when TCC authorization transitions to `.fullAccess`/`.authorized`, immediate permission-status re-checking in `ensureFreshEvent()` / `ensureFreshReminders()`, lightweight 1.5s polling while a visible Calendar/Reminders widget is awaiting authorization, and automatic fallback to System Settings when denied.
+- **Full macOS Default Dock Sync (`DockSettingsService`, `SideDockPreferences`, `SystemDockVisibilityService`, `SideDockEngineCoordinator`, `BehaviorSettingsView`)**: Synced `autohidesWindow` (`autohide`), `autohideWindowDelay` (`autohide-delay`), `autohideAnimationDuration` (`0.5 * autohide-time-modifier`), `showsRunningApps` (`show-process-indicators`), tile size, magnification, and live `com.apple.dock.prefchanged` updates (filtering out MacStash's `1000.0` hidden sentinel via `userDockSnapshotForSync()`), plus a **Sync with macOS Default Dock** toggle & **Sync Now** button in Settings.
+
+---
+
 ## [2.24.0] - 2026-12-09
 
 ### Added & Fixed

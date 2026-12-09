@@ -44,6 +44,14 @@ struct RemindersWidgetTileView: View {
         .task {
             reminders.ensureFreshReminders()
         }
+        .task(id: reminders.permissionStatus) {
+            guard reminders.permissionStatus != .granted else { return }
+            while !Task.isCancelled && reminders.permissionStatus != .granted {
+                try? await Task.sleep(for: .seconds(1.5))
+                guard !Task.isCancelled else { break }
+                reminders.refreshAuthorizationStatus()
+            }
+        }
     }
 
     @ViewBuilder

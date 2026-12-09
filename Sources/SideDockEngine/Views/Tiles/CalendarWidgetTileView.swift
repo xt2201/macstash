@@ -84,6 +84,14 @@ struct CalendarWidgetTileView: View {
         .task {
             calendar.ensureFreshEvent()
         }
+        .task(id: calendar.permissionStatus) {
+            guard !showsDateVariant, calendar.permissionStatus != .granted else { return }
+            while !Task.isCancelled && calendar.permissionStatus != .granted {
+                try? await Task.sleep(for: .seconds(1.5))
+                guard !Task.isCancelled else { break }
+                calendar.refreshAuthorizationStatus()
+            }
+        }
     }
 
     @ViewBuilder

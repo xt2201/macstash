@@ -135,6 +135,14 @@ public struct GeneralTab: View {
                         isOn: $appState.settings.isRadialLauncherEnabled,
                         targetTab: "App Launcher"
                     )
+
+                    moduleTile(
+                        title: appState.localized("general.screenshotShelf"),
+                        systemImage: "photo.stack.fill",
+                        tint: .cyan,
+                        isOn: $appState.settings.isScreenshotShelfEnabled,
+                        targetTab: "Screenshot Shelf"
+                    )
                 }
             }
 

@@ -16,6 +16,7 @@ public final class AppState: ObservableObject {
     public let keyboard = KeyboardBrightnessManager.shared
     public let keepAwake = KeepAwakeManager.shared
     public let radialLauncher = RadialLauncherManager.shared
+    public let screenshotShelf = ScreenshotShelfManager.shared
     public let updater = AutoUpdateManager.shared
     public let profiles = AppProfileManager.shared
     public let haptics = HapticManager.shared
@@ -68,6 +69,16 @@ public final class AppState: ObservableObject {
             radialLauncher.config.isEnabled = settings.isRadialLauncherEnabled
             if !settings.isRadialLauncherEnabled && radialLauncher.isPresented {
                 ScreenManager.shared.dismissRadialLauncher()
+            }
+        }
+        if old.isScreenshotShelfEnabled != settings.isScreenshotShelfEnabled || old.screenshotShelfConfig != settings.screenshotShelfConfig {
+            screenshotShelf.applySettings(
+                isEnabled: settings.isScreenshotShelfEnabled,
+                config: settings.screenshotShelfConfig
+            )
+            if !settings.isScreenshotShelfEnabled || !settings.screenshotShelfConfig.isEnabled {
+                ScreenshotShelfPanelController.shared.dismissShelf(force: true)
+                ScreenshotShelfPanelController.shared.dismissEdgePeek()
             }
         }
         let parsedHaptic = HapticIntensity(rawValue: settings.hapticIntensity.capitalized) ?? .medium

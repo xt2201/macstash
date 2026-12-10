@@ -92,6 +92,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         SideDockEngineCoordinator.shared.shutdown()
         appState.saveSettings()
         appState.keepAwake.releaseForTermination()
+        appState.screenshotShelf.shutdown()
         NowPlayingManager.shared.shutdown()
     }
 

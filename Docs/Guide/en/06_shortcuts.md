@@ -6,7 +6,7 @@ You can record custom global hotkeys in Settings (`Command+,`) > **Shortcuts**:
 
 | Default Shortcut | Action | Description |
 | --- | --- | --- |
-| `Option+S` | Toggle Corner Dials | Immediately enable or pause active corner dials across all displays |
+| `Option+S` | Toggle Screenshot Shelf | Reveal Screenshot Shelf at your cursor to preview, copy, OCR, or drag captures |
 | `Option+Space` | Cursor Radial Palette | Bloom the 4-sector radial palette directly beneath your cursor |
 | `Control+Option` | Radial App Launcher | Hold & release (or toggle) to launch apps, files, or switch running apps |
 
@@ -14,7 +14,6 @@ You can record custom global hotkeys in Settings (`Command+,`) > **Shortcuts**:
 
 | Shortcut | Action |
 | --- | --- |
-| `Control+Option+D` | Show or hide the Second Dock |
 | `Control+Option+L` | Open or dismiss the Fullscreen Launchpad |
 | `Option+Tab` | Open Live Window Switcher (configurable in Second Dock settings) |
 | `Command+1` .. `Command+8` | Switch active Second Dock profile |

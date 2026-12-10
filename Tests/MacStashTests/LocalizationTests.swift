@@ -100,6 +100,7 @@ public enum LocalizationTests {
             "tab.general",
             "tab.hotCorners",
             "tab.sideDock",
+            "tab.screenshotShelf",
             "tab.appearance",
             "tab.displays",
             "tab.pomodoro",

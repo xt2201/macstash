@@ -61,6 +61,9 @@ enum TestRunnerMain {
         print("[TEST] Running MediaSessionPolicyTests...")
         MediaSessionPolicyTests.run()
 
+        print("[TEST] Running ScreenshotShelfTests...")
+        ScreenshotShelfTests.run()
+
         print("[TEST] Running AudioSpectrumEngineTests...")
         AudioSpectrumEngineTests.run()
 

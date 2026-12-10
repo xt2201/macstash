@@ -47,6 +47,7 @@ public final class ScreenManager: ObservableObject {
         observeStateChanges()
         startCursorTracking()
         setupGlobalHotkeys()
+        appState.screenshotShelf.startIfAutoPeekEnabled()
     }
 
     private func observeStateChanges() {
@@ -174,6 +175,9 @@ public final class ScreenManager: ObservableObject {
         dismissActiveDial()
         dismissRightSlider()
         dismissEdgeSlider(edge: .left)
+        if !appState.screenshotShelf.isPinnedOpen {
+            ScreenshotShelfPanelController.shared.dismissShelf()
+        }
         for instance in instances.values {
             instance.resetAllCorners(reason: reason)
         }
@@ -320,6 +324,12 @@ public final class ScreenManager: ObservableObject {
             if appState.isCursorPalettePresented, let paletteFrame = cursorPalettePanel?.frame {
                 if !CornerGeometry.rectContains(paletteFrame, mouseLoc) {
                     dismissCursorPalette()
+                }
+            }
+
+            if appState.screenshotShelf.isPresented && !appState.screenshotShelf.isPinnedOpen {
+                if !ScreenshotShelfPanelController.shared.containsScreenPoint(mouseLoc) {
+                    ScreenshotShelfPanelController.shared.dismissShelf()
                 }
             }
 
@@ -799,6 +809,10 @@ public final class ScreenManager: ObservableObject {
                 } else {
                     dismissRadialLauncher()
                 }
+            } else if appState.screenshotShelf.isPresented {
+                ScreenshotShelfPanelController.shared.dismissShelf(force: true)
+            } else if appState.screenshotShelf.activePeekItem != nil {
+                ScreenshotShelfPanelController.shared.dismissEdgePeek()
             } else if appState.isCursorPalettePresented {
                 dismissCursorPalette()
             } else if appState.activeCorner != nil {
@@ -824,12 +838,22 @@ public final class ScreenManager: ObservableObject {
             }
         }
 
-        if matchesConfiguredShortcut(event: event, shortcutString: appState.settings.globalToggleDialsShortcut) {
-            toggleDials()
+        let s = appState.settings
+        if s.isScreenshotShelfEnabled, s.screenshotShelfConfig.isEnabled,
+           !s.screenshotShelfShortcut.isEmpty,
+           matchesConfiguredShortcut(event: event, shortcutString: s.screenshotShelfShortcut) {
+            if !event.isARepeat {
+                ScreenshotShelfPanelController.shared.toggleAtCursor()
+            }
             return
         }
 
-        let s = appState.settings
+        if appState.screenshotShelf.isPresented {
+            if ScreenshotShelfPanelController.shared.handleKeyDown(event) {
+                return
+            }
+        }
+
         if s.isRadialLauncherEnabled, !s.radialLauncherShortcut.isEmpty,
            matchesConfiguredShortcut(event: event, shortcutString: s.radialLauncherShortcut) {
             if !event.isARepeat {
@@ -838,9 +862,6 @@ public final class ScreenManager: ObservableObject {
         } else if s.isCursorPaletteEnabled, !s.cursorPaletteShortcut.isEmpty,
            matchesConfiguredShortcut(event: event, shortcutString: s.cursorPaletteShortcut) {
             toggleCursorPalette()
-        } else if matchesConfiguredShortcut(event: event, shortcutString: "ctrl+opt+d") {
-            appState.sideDock.toggleDock()
-            HapticManager.shared.performBoundaryClick()
         }
 
         if appState.sideDock.config.isDockVisible {
@@ -936,22 +957,6 @@ public final class ScreenManager: ObservableObject {
         case "return", "enter": return 36
         case "esc", "escape": return 53
         default: return nil
-        }
-    }
-
-    public func toggleDials() {
-        if appState.activeCorner != nil {
-            dismissActiveDial()
-        } else {
-            let mouse = NSEvent.mouseLocation
-            let targetScreen = NSScreen.screens.first(where: {
-                mouse.x >= $0.frame.minX - 5 && mouse.x <= $0.frame.maxX + 5 &&
-                mouse.y >= $0.frame.minY - 5 && mouse.y <= $0.frame.maxY + 5
-            }) ?? NSScreen.main ?? NSScreen.screens.first
-            guard let screen = targetScreen else { return }
-            guard let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID else { return }
-            let enabledCorner = CornerPosition.allCases.first(where: { appState.action(for: $0) != .none }) ?? .topRight
-            activateDial(corner: enabledCorner, displayID: id)
         }
     }
 
@@ -1193,9 +1198,6 @@ public final class ScreenManager: ObservableObject {
         }
 
         let eventFlags = event.modifierFlags.intersection([.command, .option, .control, .shift])
-        if matchesConfiguredShortcut(event: event, shortcutString: "ctrl+opt+d") {
-            return false
-        }
         let allowedHoldFlags = isRadialLauncherHoldActive ? expectedModifierFlags(for: appState.settings.radialLauncherShortcut) : []
         let isCleanOrHoldModifier = eventFlags.isEmpty || (!allowedHoldFlags.isEmpty && eventFlags == allowedHoldFlags)
 

@@ -1,5 +1,17 @@
 # Release Notes & Changelog
 
+## Version 2.26.0 (2026-12-10)
+
+### Screenshot Shelf: Instant Preview, Native Drag-Out & Quick OCR
+
+- **Cursor-Anchored Screenshot Shelf (`Option+S`)**: Summon a Liquid Glass filmstrip or grid of your recent screenshots and screen recordings directly beneath your cursor without stealing focus from Slack, Figma, or your browser.
+- **Automatic `com.apple.screencapture` & Lazy TCC**: Automatically reads your macOS screenshot folder (with `~` expansion and `~/Desktop` fallback), supports custom folders with security-scoped bookmarks, and guides permission recovery cleanly if macOS Files & Folders access is restricted.
+- **Native Drag-Out & Hover Preview**: Drag single or `Cmd`/`Shift` multi-selected images and videos straight into any app on first click (with automatic shelf fade-out during drag), or hover/`Space` for a high-resolution preview or muted looping video player.
+- **Workflow Micro-Features**: Includes **Auto-Peek Edge Pill** when new captures arrive, **Local Quick OCR** via Apple Vision (`T`), **Smart Copy** (`Cmd+C`), **Pin to Front** (`P`), **Native Share**, and full keyboard navigation.
+- **Shortcut Cleanup**: Removed the legacy Corner Dials toggle (`globalToggleDialsShortcut`) and `Control+Option+D` shortcut, assigning `Option+S` to Screenshot Shelf.
+
+---
+
 ## Version 2.25.3 (2026-12-10)
 
 ### 7-Band Real-Time Spectrum Engine & Balanced Canvas Equalizer

@@ -12,7 +12,7 @@ public struct ShortcutsTab: View {
     private var detectedConflicts: [ShortcutConflict] {
         ShortcutValidator.auditConflicts(
             shortcuts: [
-                (appState.localized("shortcuts.toggleDials"), appState.settings.globalToggleDialsShortcut),
+                (appState.localized("shortcuts.screenshotShelf"), appState.settings.screenshotShelfShortcut),
                 (appState.localized("shortcuts.cursorPalette"), appState.settings.cursorPaletteShortcut),
                 (appState.localized("shortcuts.radialLauncher"), appState.settings.radialLauncherShortcut)
             ],
@@ -33,7 +33,7 @@ public struct ShortcutsTab: View {
                 HStack {
                     Spacer()
                     Button(appState.localized("shortcuts.resetDefault")) {
-                        appState.settings.globalToggleDialsShortcut = "Option+S"
+                        appState.settings.screenshotShelfShortcut = Defaults.ScreenshotShelf.defaultShortcut
                         appState.settings.cursorPaletteShortcut = "Option+Space"
                         appState.settings.radialLauncherShortcut = Defaults.RadialLauncher.defaultShortcut
                     }
@@ -42,10 +42,10 @@ public struct ShortcutsTab: View {
                 }
 
                 hotkeyRow(
-                    title: appState.localized("shortcuts.toggleDials"),
-                    subtitle: appState.localized("shortcuts.toggleDialsDesc"),
-                    shortcut: $appState.settings.globalToggleDialsShortcut,
-                    defaultValue: "Option+S"
+                    title: appState.localized("shortcuts.screenshotShelf"),
+                    subtitle: appState.localized("shortcuts.screenshotShelfDesc"),
+                    shortcut: $appState.settings.screenshotShelfShortcut,
+                    defaultValue: Defaults.ScreenshotShelf.defaultShortcut
                 )
 
                 Divider()
@@ -121,8 +121,6 @@ public struct ShortcutsTab: View {
                 systemImage: "command.square.fill",
                 accentColor: .teal
             ) {
-                referenceRow(title: appState.localized("shortcuts.dockToggle"), tokens: ["⌃", "⌥", "D"])
-                Divider()
                 referenceRow(title: appState.localized("shortcuts.dockProfiles"), tokens: ["⌘", "1–8"])
                 Divider()
                 referenceRow(title: appState.localized("shortcuts.openSettings"), tokens: ["⌘", ","])

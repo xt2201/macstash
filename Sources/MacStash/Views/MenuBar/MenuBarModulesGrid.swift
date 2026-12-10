@@ -104,6 +104,24 @@ public struct MenuBarModulesGrid: View {
                         }
                     }
                 }
+
+                if appState.settings.isScreenshotShelfEnabled {
+                    quickToggleTile(
+                        title: appState.localized("menubar.screenshotShelf"),
+                        icon: "photo.stack.fill",
+                        tint: .cyan,
+                        isActive: appState.screenshotShelf.isPresented
+                    ) {
+                        if appState.screenshotShelf.isPresented {
+                            ScreenshotShelfPanelController.shared.dismissShelf(force: true)
+                        } else {
+                            onDismissPopover()
+                            DispatchQueue.main.async {
+                                ScreenshotShelfPanelController.shared.showAtCursor()
+                            }
+                        }
+                    }
+                }
             }
 
             if isKeepAwakeExpanded {

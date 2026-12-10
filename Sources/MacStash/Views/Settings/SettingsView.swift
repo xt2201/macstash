@@ -17,6 +17,7 @@ public struct SettingsView: View {
         case general = "General"
         case hotCorners = "Hot Corners"
         case sideDock = "Second Dock"
+        case screenshotShelf = "Screenshot Shelf"
         case radialLauncher = "App Launcher"
         case appearance = "Appearance"
         case displays = "Displays"
@@ -31,6 +32,7 @@ public struct SettingsView: View {
             case .general: return "tab.general"
             case .hotCorners: return "tab.hotCorners"
             case .sideDock: return "tab.sideDock"
+            case .screenshotShelf: return "tab.screenshotShelf"
             case .radialLauncher: return "tab.radialLauncher"
             case .appearance: return "tab.appearance"
             case .displays: return "tab.displays"
@@ -45,6 +47,7 @@ public struct SettingsView: View {
             case .general: return "gearshape.fill"
             case .hotCorners: return "inset.filled.topleft.topright.bottomleft.bottomright.rectangle"
             case .sideDock: return "dock.rectangle"
+            case .screenshotShelf: return "photo.stack.fill"
             case .radialLauncher: return "circle.grid.hex.fill"
             case .appearance: return "sparkles"
             case .displays: return "display.2"
@@ -59,6 +62,7 @@ public struct SettingsView: View {
             case .general: return .blue
             case .hotCorners: return .cyan
             case .sideDock: return .teal
+            case .screenshotShelf: return .cyan
             case .radialLauncher: return .mint
             case .appearance: return .purple
             case .displays: return .orange
@@ -70,7 +74,7 @@ public struct SettingsView: View {
 
         var section: SidebarSection {
             switch self {
-            case .general, .hotCorners, .sideDock, .radialLauncher: return .core
+            case .general, .hotCorners, .sideDock, .screenshotShelf, .radialLauncher: return .core
             case .appearance, .displays, .pomodoro: return .customize
             case .shortcuts, .about: return .system
             }
@@ -459,6 +463,8 @@ public struct SettingsView: View {
 
                 SideDockEngineCoordinator.shared.makeEmbeddedSettingsView()
             }
+        case .screenshotShelf:
+            ScreenshotShelfTab(appState: appState)
         case .radialLauncher:
             RadialLauncherTab(appState: appState)
         case .appearance:

@@ -92,6 +92,24 @@ public enum SettingsSearchIndex {
             keywords: ["dock", "launchpad", "window switcher", "reserve space", "widget", "edit mode"]
         ),
 
+        // Screenshot Shelf
+        SettingsSearchEntry(
+            id: "shelf.folder",
+            tab: .screenshotShelf,
+            titleKey: "shelf.settings.folderSection",
+            iconName: "photo.stack.fill",
+            tintColor: .cyan,
+            keywords: ["screenshot", "screencapture", "capture", "shelf", "video", "drag", "ocr", "peek", "ảnh chụp", "quay màn hình"]
+        ),
+        SettingsSearchEntry(
+            id: "shelf.trigger",
+            tab: .screenshotShelf,
+            titleKey: "shelf.settings.triggerSection",
+            iconName: "bolt.circle.fill",
+            tintColor: .blue,
+            keywords: ["auto-peek", "edge pill", "option+s", "shortcut", "tự hé", "phím tắt"]
+        ),
+
         // App Launcher
         SettingsSearchEntry(
             id: "launcher.trigger",

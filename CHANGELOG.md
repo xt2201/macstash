@@ -5,6 +5,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [2.26.0] - 2026-12-10
+
+### Added
+- **Screenshot Shelf (`ScreenshotShelfManager`, `ScreenshotShelfPanelController`, `ScreenshotShelfView`, `ScreenshotShelfTab`)**:
+  - Cursor-anchored Liquid Glass shelf (`Option+S`) for instant preview and native AppKit `NSDraggingSource` drag-out of screenshots and screen recordings into any application without stealing background window focus (`acceptsFirstMouse -> true`, single & multi-select `Cmd`/`Shift` stacked drag-out, auto-fade on drag-out).
+  - Automatic `com.apple.screencapture` (`location`) detection with tilde expansion and `~/Desktop` fallback, custom folder override via `NSOpenPanel` + security-scoped bookmark persistence, and lazy TCC folder-access handling with Privacy Settings CTA.
+  - Off-main-thread thumbnail decoding (`ScreenshotThumbnailCache` actor: `CGImageSource` downsampling for images; `AVAssetImageGenerator` keyframe-fast + `QLThumbnailGenerator` fallback for videos), floating Hover Preview (`220ms` hover or `Space` with muted looping `AVPlayer`), **Auto-Peek Edge Pill** on new captures, **Local Quick OCR** via Apple Vision (`T`), **Smart Copy** (`Cmd+C`), **Pin to Front** (`P`), **Native Share** (`NSSharingServicePicker`), Quick Capture actions, and full keyboard navigation.
+
+### Changed & Removed
+- Reassigned `Option+S` as the default global shortcut for **Screenshot Shelf**, removing `globalToggleDialsShortcut` / `toggleDials()` and the `Control+Option+D` Second Dock shortcut implementation.
+
+---
+
 ## [2.25.3] - 2026-12-10
 
 ### Changed & Fixed

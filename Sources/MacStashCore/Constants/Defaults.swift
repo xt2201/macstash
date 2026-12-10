@@ -89,4 +89,26 @@ public enum Defaults {
         public static let maxDeadZoneRadiusPoints: CGFloat = 56.0
         public static let maxItems: Int = 12
     }
+
+    public enum ScreenshotShelf {
+        public static let defaultEnabled: Bool = true
+        public static let defaultShortcut: String = "Option+S"
+        public static let defaultMaxItems: Int = 36
+        public static let filmstripWidthPoints: CGFloat = 584.0
+        public static let filmstripHeightPoints: CGFloat = 178.0
+        public static let gridWidthPoints: CGFloat = 584.0
+        public static let gridHeightPoints: CGFloat = 312.0
+        public static let previewWidthPoints: CGFloat = 380.0
+        public static let previewHeightPoints: CGFloat = 280.0
+        public static let edgePeekWidthPoints: CGFloat = 244.0
+        public static let edgePeekHeightPoints: CGFloat = 74.0
+        public static let hoverPreviewDelaySeconds: TimeInterval = 0.22
+        public static let autoPeekDurationSeconds: TimeInterval = 5.0
+        public static let watcherDebounceSeconds: TimeInterval = 0.15
+        public static let thumbnailMaxPixelSize: Int = 320
+        public static let previewMaxPixelSize: Int = 1200
+        public static let thumbnailCacheCountLimit: Int = 80
+        public static let thumbnailCacheMemoryBytes: Int = 40 * 1024 * 1024
+        public static let thumbnailMaxConcurrentJobs: Int = 3
+    }
 }

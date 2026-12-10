@@ -12,4 +12,5 @@ public enum AppLogger {
     public static let settings = Logger(subsystem: subsystem, category: "settings")
     public static let audio = Logger(subsystem: subsystem, category: "audio")
     public static let updates = Logger(subsystem: subsystem, category: "updates")
+    public static let screenshotShelf = Logger(subsystem: subsystem, category: "screenshotShelf")
 }

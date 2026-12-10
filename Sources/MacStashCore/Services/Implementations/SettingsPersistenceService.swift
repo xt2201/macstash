@@ -62,6 +62,10 @@ public struct AppSettings: Codable, Equatable, Sendable {
     // Radial App Launcher
     public var isRadialLauncherEnabled: Bool
 
+    // Screenshot Shelf
+    public var isScreenshotShelfEnabled: Bool
+    public var screenshotShelfConfig: ScreenshotShelfConfig
+
     // Audio & Feedback
     public var isSoundEnabled: Bool
     public var soundVolume: Float
@@ -69,7 +73,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var hapticIntensity: String
 
     // Shortcuts
-    public var globalToggleDialsShortcut: String
+    public var screenshotShelfShortcut: String
     public var cursorPaletteShortcut: String
     public var radialLauncherShortcut: String
 
@@ -128,11 +132,13 @@ public struct AppSettings: Codable, Equatable, Sendable {
         edgeSliderPosition: EdgePosition = Defaults.EdgeSliders.defaultPosition,
         isCursorPaletteEnabled: Bool = true,
         isRadialLauncherEnabled: Bool = Defaults.RadialLauncher.defaultEnabled,
+        isScreenshotShelfEnabled: Bool = Defaults.ScreenshotShelf.defaultEnabled,
+        screenshotShelfConfig: ScreenshotShelfConfig = ScreenshotShelfConfig(),
         isSoundEnabled: Bool = true,
         soundVolume: Float = Defaults.Audio.defaultSoundVolume,
         hapticFeedbackEnabled: Bool = true,
         hapticIntensity: String = "medium",
-        globalToggleDialsShortcut: String = "Option+S",
+        screenshotShelfShortcut: String = Defaults.ScreenshotShelf.defaultShortcut,
         cursorPaletteShortcut: String = "Option+Space",
         radialLauncherShortcut: String = Defaults.RadialLauncher.defaultShortcut,
         debugLoggingEnabled: Bool = false
@@ -178,11 +184,13 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.edgeSliderPosition = edgeSliderPosition
         self.isCursorPaletteEnabled = isCursorPaletteEnabled
         self.isRadialLauncherEnabled = isRadialLauncherEnabled
+        self.isScreenshotShelfEnabled = isScreenshotShelfEnabled
+        self.screenshotShelfConfig = screenshotShelfConfig
         self.isSoundEnabled = isSoundEnabled
         self.soundVolume = max(0.0, min(1.0, soundVolume))
         self.hapticFeedbackEnabled = hapticFeedbackEnabled
         self.hapticIntensity = hapticIntensity
-        self.globalToggleDialsShortcut = globalToggleDialsShortcut
+        self.screenshotShelfShortcut = screenshotShelfShortcut
         self.cursorPaletteShortcut = cursorPaletteShortcut
         self.radialLauncherShortcut = radialLauncherShortcut
         self.debugLoggingEnabled = debugLoggingEnabled
@@ -241,11 +249,13 @@ public struct AppSettings: Codable, Equatable, Sendable {
         }
         let isCursorPaletteEnabled = try container.decodeIfPresent(Bool.self, forKey: .isCursorPaletteEnabled) ?? def.isCursorPaletteEnabled
         let isRadialLauncherEnabled = try container.decodeIfPresent(Bool.self, forKey: .isRadialLauncherEnabled) ?? def.isRadialLauncherEnabled
+        let isScreenshotShelfEnabled = try container.decodeIfPresent(Bool.self, forKey: .isScreenshotShelfEnabled) ?? def.isScreenshotShelfEnabled
+        let screenshotShelfConfig = try container.decodeIfPresent(ScreenshotShelfConfig.self, forKey: .screenshotShelfConfig) ?? def.screenshotShelfConfig
         let isSoundEnabled = try container.decodeIfPresent(Bool.self, forKey: .isSoundEnabled) ?? def.isSoundEnabled
         let soundVolume = try container.decodeIfPresent(Float.self, forKey: .soundVolume) ?? def.soundVolume
         let hapticFeedbackEnabled = try container.decodeIfPresent(Bool.self, forKey: .hapticFeedbackEnabled) ?? def.hapticFeedbackEnabled
         let hapticIntensity = try container.decodeIfPresent(String.self, forKey: .hapticIntensity) ?? def.hapticIntensity
-        let globalToggleDialsShortcut = try container.decodeIfPresent(String.self, forKey: .globalToggleDialsShortcut) ?? def.globalToggleDialsShortcut
+        let screenshotShelfShortcut = try container.decodeIfPresent(String.self, forKey: .screenshotShelfShortcut) ?? def.screenshotShelfShortcut
         let cursorPaletteShortcut = try container.decodeIfPresent(String.self, forKey: .cursorPaletteShortcut) ?? def.cursorPaletteShortcut
         let radialLauncherShortcut = try container.decodeIfPresent(String.self, forKey: .radialLauncherShortcut) ?? def.radialLauncherShortcut
         let debugLoggingEnabled = try container.decodeIfPresent(Bool.self, forKey: .debugLoggingEnabled) ?? def.debugLoggingEnabled
@@ -292,11 +302,13 @@ public struct AppSettings: Codable, Equatable, Sendable {
             edgeSliderPosition: edgeSliderPosition,
             isCursorPaletteEnabled: isCursorPaletteEnabled,
             isRadialLauncherEnabled: isRadialLauncherEnabled,
+            isScreenshotShelfEnabled: isScreenshotShelfEnabled,
+            screenshotShelfConfig: screenshotShelfConfig,
             isSoundEnabled: isSoundEnabled,
             soundVolume: soundVolume,
             hapticFeedbackEnabled: hapticFeedbackEnabled,
             hapticIntensity: hapticIntensity,
-            globalToggleDialsShortcut: globalToggleDialsShortcut,
+            screenshotShelfShortcut: screenshotShelfShortcut,
             cursorPaletteShortcut: cursorPaletteShortcut,
             radialLauncherShortcut: radialLauncherShortcut,
             debugLoggingEnabled: debugLoggingEnabled

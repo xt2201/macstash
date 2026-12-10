@@ -1,5 +1,17 @@
 # Lịch Sử Phiên Bản & Tính Năng Mới
 
+## Phiên bản 2.26.0 (2026-12-10)
+
+### Kho Ảnh Chụp (Screenshot Shelf): Xem Nhanh, Kéo Thả Native & OCR Cục Bộ
+
+- **Mở Kho Ảnh Chụp Tại Con Trỏ (`Option+S`)**: Bật ngay thanh dải ngang hoặc lưới Liquid Glass chứa ảnh chụp và video quay màn hình gần nhất ngay tại vị trí chuột mà không làm mất focus của ứng dụng nền.
+- **Tự Động Đọc `com.apple.screencapture` & Lazy TCC**: Tự nhận diện thư mục chụp màn hình của macOS (hỗ trợ `~` và fallback `~/Desktop`), cho phép chọn thư mục tùy chỉnh qua `NSOpenPanel` kèm bookmark an toàn và banner hướng dẫn cấp quyền khi macOS chặn đọc thư mục.
+- **Kéo Thả Native & Hover Preview**: Kéo đơn hoặc chọn nhiều tệp (`Cmd`/`Shift`) thả trực tiếp sang Slack, Figma, Chrome ngay từ cú nhấp đầu tiên (tự làm mờ shelf khi kéo ra ngoài); di chuột hoặc nhấn `Space` để xem trước ảnh độ phân giải cao và video lặp tắt tiếng.
+- **Micro-Features Tối Ưu Workflow**: Tự hé **Auto-Peek Edge Pill** ở cạnh màn hình khi có ảnh/video mới, **Quick OCR** cục bộ qua Apple Vision (`T`), **Smart Copy** (`Cmd+C`), **Ghim lên đầu** (`P`), **Chia sẻ hệ thống**, và điều hướng đầy đủ bằng bàn phím.
+- **Dọn Dẹp Phím Tắt**: Gỡ bỏ phím tắt bật/tắt vòng xoay góc cũ và `Control+Option+D`, gán `Option+S` cho **Kho Ảnh Chụp**.
+
+---
+
 ## Phiên bản 2.25.3 (2026-12-10)
 
 ### Bộ Phân Tích Sóng Nhạc 7 Dải Tần Thực Tế & Equalizer Canvas Cân Đối

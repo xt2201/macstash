@@ -6,7 +6,7 @@ Bạn có thể nhấp để ghi tổ hợp phím mới trong Cài đặt (`Comm
 
 | Phím Tắt Mặc Định | Chức Năng | Mô Tả |
 | --- | --- | --- |
-| `Option+S` | Bật/Tắt Vòng Xoay Góc | Tạm dừng hoặc kích hoạt lại ngay lập tức toàn bộ góc nóng |
+| `Option+S` | Mở Kho Ảnh Chụp | Hiện Kho Ảnh Chụp ngay tại con trỏ để xem nhanh, sao chép, OCR hoặc kéo thả |
 | `Option+Space` | Vòng Xoay Tại Con Trỏ | Mở nhanh vòng xoay 4 mục (Độ sáng, Âm lượng, Timer, Keep Awake) ngay dưới chuột |
 | `Control+Option` | Bánh Xe Khởi Chạy | Giữ & thả (hoặc bật/tắt) để mở nhanh ứng dụng, tệp, thư mục hoặc chuyển app đang chạy |
 
@@ -14,7 +14,6 @@ Bạn có thể nhấp để ghi tổ hợp phím mới trong Cài đặt (`Comm
 
 | Phím Tắt | Chức Năng |
 | --- | --- |
-| `Control+Option+D` | Ẩn hoặc hiện Thanh Dock thứ hai (Second Dock) |
 | `Control+Option+L` | Mở hoặc đóng Launchpad toàn màn hình |
 | `Option+Tab` | Mở Trình chuyển cửa sổ trực tiếp (tùy chỉnh trong cài đặt Second Dock) |
 | `Command+1` .. `Command+8` | Chuyển nhanh giữa các hồ sơ Second Dock |

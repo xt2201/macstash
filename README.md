@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/xt2201/macstash/releases/latest"><img src="https://img.shields.io/badge/release-v2.25.3-0A84FF?style=flat-square&logo=apple&logoColor=white" alt="Latest Release"></a>
+  <a href="https://github.com/xt2201/macstash/releases/latest"><img src="https://img.shields.io/badge/release-v2.26.0-0A84FF?style=flat-square&logo=apple&logoColor=white" alt="Latest Release"></a>
   <img src="https://img.shields.io/badge/platform-macOS%2014.0%2B-5856D6?style=flat-square" alt="macOS 14.0+">
   <img src="https://img.shields.io/badge/arch-Universal%202%20(Apple%20Silicon%20%26%20Intel)-34C759?style=flat-square" alt="Universal 2 Architecture">
   <img src="https://img.shields.io/badge/Swift-6.0-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift 6.0">
@@ -23,7 +23,7 @@
 
 <p align="center">
   <a href="https://github.com/xt2201/macstash/releases/latest">
-    <img src="https://img.shields.io/badge/Download-MacStash--v2.25.3.dmg-0A84FF?style=for-the-badge&logo=apple&logoColor=white" alt="Download MacStash DMG">
+    <img src="https://img.shields.io/badge/Download-MacStash--v2.26.0.dmg-0A84FF?style=for-the-badge&logo=apple&logoColor=white" alt="Download MacStash DMG">
   </a>
 </p>
 
@@ -64,7 +64,7 @@ MacStash assigns high-frequency system controls to the four physical display ver
 | **Bottom-Left (BL)** | **Pomodoro Focus Timer** | Radial arc countdown (0–60 min) with round progression pips and satellite reset/skip micro-controls. |
 | **Bottom-Right (BR)** | **Master Volume &amp; Route** | Real-time audio gain adjustment and immediate audio output device switching. |
 | **Screen Edges** | **Dual Edge Sliders** | Symmetric Left/Right edge vertical sliders with Now Playing album artwork, Dynamic Island scrubber, and equalizer visualizer. |
-| **Cursor / Floating Dock** | **Cursor Palette &amp; Second Dock** | `Option+Space` four-sector radial dial under cursor + multi-profile **Second Dock** (`Control+Option+D`) with 18 live widgets, Launchpad, and Window Switcher. |
+| **Cursor / Floating Dock** | **Cursor Palette, Screenshot Shelf &amp; Second Dock** | `Option+Space` four-sector radial dial + `Option+S` **Screenshot Shelf** (native drag-out, hover preview, local OCR, Auto-Peek) + multi-profile **Second Dock** with 18 live widgets. |
 
 ---
 
@@ -134,7 +134,8 @@ MacStash assigns high-frequency system controls to the four physical display ver
 - **8-Category Split-Sidebar Settings**: Interactive Desktop Screen Map, Interactive Liquid Glass Studio (test corner dials live on Midnight/Daylight backdrops with synchronized Light/Dark window themes), Keycap Shortcut Recorders with `ShortcutValidator` conflict checks, Max/Min display clamps + quick presets, and Markdown User Guide viewer.
 
 ### 12. Second Dock with 18 Live Widgets, Smart Stacks, Launchpad &amp; Live Window Switcher
-- **MacStash Dynamic Second Dock**: An independent, highly customizable dock (`Control+Option+D`) featuring smooth 120Hz parabolic magnification across pinned and running apps, floating Liquid Glass pill tooltips, launch bounce animations, notification badges, a live Trash tile (drop-to-recycle), minimized window restore tiles, and direct on-dock drag-and-drop reordering or Finder pinning.
+- **MacStash Dynamic Second Dock**: An independent, highly customizable dock featuring smooth 120Hz parabolic magnification across pinned and running apps, floating Liquid Glass pill tooltips, launch bounce animations, notification badges, a live Trash tile (drop-to-recycle), minimized window restore tiles, and direct on-dock drag-and-drop reordering or Finder pinning.
+- **Screenshot Shelf (`Option+S`)**: Cursor-anchored Liquid Glass capture shelf that reads `com.apple.screencapture` (or custom folder), supports non-activating first-click single/multi-file `NSDraggingSource` drag-out, floating high-res image &amp; muted looping video hover previews, **Auto-Peek Edge Pill** on new captures, and **Local Quick OCR** (`Vision`).
 - **Smart Stacks, App Groups &amp; Live App Widget Faces**: Stack multiple widgets into one tile with trackpad scroll-wheel cycling (`SmartStackItem`), organize apps into 2x2 App Group folders with combined badges and inline running workspaces, and flip supported app icons (Calendar, Weather, Music, Spotify, Clock, Reminders, Activity Monitor) directly into live widget faces.
 - **Live Window Previews &amp; Global Window Switcher (`Option+Tab`)**: Hover any running app tile for live `ScreenCaptureKit` window thumbnails with on-screen window frame highlights and Focus/Minimize/Close controls, or invoke the global Live Window Switcher (`Option+Tab`, or optional `Cmd+Tab` override) with modifier-release auto-commit.
 - **Fullscreen Launchpad (`Control+Option+L`) &amp; Rich Folders**: Searchable fullscreen app launcher with category filter chips, custom folders, keyboard navigation, and inline grid sizing; plus Grid, List, and curved Fan folder popovers with Quick Look (`QLPreviewPanel`) and file drag-out.
@@ -200,11 +201,10 @@ MacStash is committed to absolute user privacy. It operates **100% locally and o
 |---|---|---|
 | `Control + Option` | Summon Radial App Launcher Wheel (Hold & Release or Toggle) | Global |
 | `Option + Space` | Bloom Cursor Radial Palette | Global |
-| `Control + Option + D` | Toggle Second Dock | Global |
+| `Option + S` | Toggle Screenshot Shelf at Cursor | Global |
 | `Control + Option + L` | Open Fullscreen Launchpad | Global |
 | `Option + Tab` | Open Live Window Switcher | Global |
 | `Command + 1..8` | Switch Active Second Dock Profile | Global |
-| `Option + S` | Toggle Screen Hot Corner Dials | Global |
 | `Command + ,` | Open MacStash Settings Window | Global / In-App |
 | `Command + W` | Close Active Settings or Guide Window | In-App |
 | `Command + ?` | Open In-App Markdown User Guide | Global / In-App |

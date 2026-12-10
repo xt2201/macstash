@@ -65,14 +65,6 @@ public struct KeepAwakeOptionsDrawer: View {
 
             Spacer(minLength: 4)
 
-            if keepAwake.isClosedLidSleepDisabled {
-                statusBadge(
-                    text: localized("keepAwake.closedLidActiveBadge"),
-                    color: .orange,
-                    icon: "macbook.gen2"
-                )
-            }
-
             let stateText: String = {
                 guard keepAwake.isActive else { return localized("keepAwake.statusOff") }
                 return keepAwake.durationMinutes < 0
@@ -85,6 +77,7 @@ public struct KeepAwakeOptionsDrawer: View {
                 color: keepAwake.isActive ? .orange : .secondary,
                 icon: keepAwake.isActive ? "bolt.fill" : nil
             )
+            .fixedSize(horizontal: true, vertical: false)
         }
     }
 
@@ -163,10 +156,21 @@ public struct KeepAwakeOptionsDrawer: View {
                     .foregroundColor(keepAwake.isClosedLidSleepDisabled ? .orange : .secondary)
                     .frame(width: 16)
 
-                VStack(alignment: .leading, spacing: 1.5) {
-                    Text(localized("keepAwake.closedLidTitle"))
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(.primary)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 5) {
+                        Text(localized("keepAwake.closedLidTitle"))
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundColor(.primary)
+
+                        if keepAwake.isClosedLidSleepDisabled {
+                            statusBadge(
+                                text: localized("keepAwake.closedLidActiveBadge"),
+                                color: .orange,
+                                icon: nil
+                            )
+                            .fixedSize(horizontal: true, vertical: false)
+                        }
+                    }
 
                     Text(localized("keepAwake.closedLidSubtitle"))
                         .font(.system(size: 9.5))

@@ -380,6 +380,12 @@ public final class KeepAwakeManager: ObservableObject {
     public func refreshClosedLidHardwareState() async {
         let disabled = await ClosedLidSleepService.shared.queryIsSleepDisabled()
         self.isClosedLidSleepDisabled = disabled
+        if disabled && isActive && !keepAwakeWhenLidClosed {
+            isSyncingClosedLid = true
+            keepAwakeWhenLidClosed = true
+            UserDefaults.standard.set(true, forKey: Keys.keepAwakeWhenLidClosed)
+            isSyncingClosedLid = false
+        }
     }
 
     public func restoreSystemSleepNow() {
@@ -395,6 +401,11 @@ public final class KeepAwakeManager: ObservableObject {
             await applyClosedLidHardware(disabled: false)
         } else if isActive && keepAwakeWhenLidClosed && !actualDisabled {
             await applyClosedLidHardware(disabled: true)
+        } else if isActive && actualDisabled && !keepAwakeWhenLidClosed {
+            isSyncingClosedLid = true
+            keepAwakeWhenLidClosed = true
+            UserDefaults.standard.set(true, forKey: Keys.keepAwakeWhenLidClosed)
+            isSyncingClosedLid = false
         }
     }
 

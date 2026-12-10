@@ -1,5 +1,15 @@
 # Release Notes & Changelog
 
+## Version 2.25.1 (2026-12-10)
+
+### Click-Outside Auto-Dismiss, Top-Gap Fix & Clean Closed-Lid Switch Sync
+
+- **Reliable Click-Outside Popover Dismissal**: Clicking anywhere outside the Stash Menu Bar popover (or switching apps) now dismisses it immediately and consistently across all Spaces and displays.
+- **Zero Blank Top Space & Intact Display Sliders**: Exact dynamic height tracking inside `MenuBarExtraView` prevents blank vertical gaps when expanding the Keep Awake drawer, keeps multi-monitor brightness sliders visible, and smoothly scrolls if height approaches screen limits.
+- **Zero Badge Truncation & Synced Closed-Lid Toggle**: Moved the `Lid Unlocked` badge directly into the Closed-Lid Awake row and synced the switch state with live `pmset -g` status.
+
+---
+
 ## Version 2.25.0 (2026-12-09)
 
 ### True Closed-Lid MacBook Keep Awake & Redesigned Options Drawer

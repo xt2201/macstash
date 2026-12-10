@@ -1,5 +1,15 @@
 # Lịch Sử Phiên Bản & Tính Năng Mới
 
+## Phiên bản 2.25.1 (2026-12-10)
+
+### Tự Tắt Khi Bấm Ra Ngoài, Xử Lý Khoảng Trống Popover & Đồng Bộ Công Tắc Gập Nắp
+
+- **Tự Động Đóng Khi Bấm Ra Ngoài Popover**: Bấm vào bất kỳ vùng nào ngoài khung Stash trên Menu Bar (hoặc chuyển sang ứng dụng khác) sẽ đóng popover ngay lập tức như các app macOS chuẩn.
+- **Loại Bỏ Khoảng Trống Phía Trên & Mất Thanh Độ Sáng**: Đo chiều cao nội dung chính xác và cố định khung cuộn căn đỉnh (`alignment: .top`) giúp khung Keep Awake mở rộng mượt mà, không để khoảng đen thừa ở đầu popover và luôn giữ hiển thị thanh độ sáng màn hình.
+- **Hết Cắt Chữ Badge & Đồng Bộ Trạng Thái Gập Nắp**: Di chuyển huy hiệu `Đang chống ngủ` vào ngay hàng `Gập nắp vẫn chạy` để không bị cắt `Đang chống...` và đồng bộ công tắc đúng theo `pmset -g` thực tế.
+
+---
+
 ## Phiên bản 2.25.0 (2026-12-09)
 
 ### Chế Độ Gập Nắp Vẫn Chạy Thực Thụ (`pmset`) & Thiết Kế Lại Bảng Tùy Chọn Keep Awake

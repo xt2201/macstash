@@ -5,6 +5,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [2.25.1] - 2026-12-10
+
+### Fixed
+- **Menu Bar Click-Outside Auto-Dismiss (`AppDelegate`)**: Installed global & local mouse-down dismissal monitors and app-deactivation/workspace-activation observers on `popoverWillShow(_:)` (cleaned up in `popoverDidClose(_:)`), plus post-show `makeKey()`, so clicking anywhere outside the Stash popover (including other background/foreground apps or Desktop) reliably dismisses it like standard macOS menu bar utilities.
+- **Popover Height Measurement & Top-Gap Elimination (`MenuBarExtraView`, `MenuBarHardwareCard`, `AppDelegate`)**: Disabled AppKit auto-resizing (`hostingVC.sizingOptions = []`), wrapped `MenuBarExtraView` in a top-aligned scrollable container bound to exact `PopoverContentHeightKey` geometry, and gave multi-monitor display lists an explicit height so the popover never creates a blank top void, never clips Keep Awake options, and never collapses Display Brightness sliders.
+- **Keep Awake Badge & Closed-Lid Switch Sync (`KeepAwakeOptionsDrawer`, `KeepAwakeManager`)**: Removed the colliding header badge that truncated `"Đang chống..."`, placed the live `Đang chống ngủ` (`Lid Unlocked`) badge cleanly inside the Closed-Lid Awake card, and synchronized `keepAwakeWhenLidClosed` with live `pmset -g` `SleepDisabled` hardware state.
+
+---
+
 ## [2.25.0] - 2026-12-09
 
 ### Added & Fixed

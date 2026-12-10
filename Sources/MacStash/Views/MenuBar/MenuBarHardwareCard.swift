@@ -138,7 +138,7 @@ public struct MenuBarHardwareCard: View {
                         }
                     }
                 }
-                .frame(maxHeight: 165)
+                .frame(height: min(CGFloat(displays.count) * 44.0, 148.0))
             }
 
             // Keyboard Backlight

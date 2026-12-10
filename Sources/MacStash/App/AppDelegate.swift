@@ -15,7 +15,12 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     private let appState = AppState.shared
     private var cancellables = Set<AnyCancellable>()
     private var lastPopoverCloseUptime: TimeInterval = -1.0
+    private var latestMeasuredPopoverHeight: CGFloat = 0
     private var cachedMenuBarImages: [String: NSImage] = [:]
+    nonisolated(unsafe) private var globalOutsideClickMonitor: Any?
+    nonisolated(unsafe) private var localOutsideClickMonitor: Any?
+    nonisolated(unsafe) private var workspaceActivationObserver: NSObjectProtocol?
+    nonisolated(unsafe) private var appResignActiveObserver: NSObjectProtocol?
 
     public func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
@@ -171,11 +176,13 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.popover?.performClose(nil)
                 self?.cleanupAnchorWindow()
             },
-            onContentSizeChanged: { [weak self] in
-                self?.handlePopoverContentSizeChanged()
+            onContentSizeChanged: { [weak self] measuredHeight in
+                self?.handlePopoverContentSizeChanged(measuredHeight: measuredHeight)
             }
         )
-        newPopover.contentViewController = NSHostingController(rootView: menuBarView)
+        let hostingVC = NSHostingController(rootView: menuBarView)
+        hostingVC.sizingOptions = []
+        newPopover.contentViewController = hostingVC
         popover = newPopover
         updatePopoverContentSize()
 
@@ -214,7 +221,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             .store(in: &cancellables)
     }
 
-    private func handlePopoverContentSizeChanged() {
+    private func handlePopoverContentSizeChanged(measuredHeight: CGFloat? = nil) {
+        if let measuredHeight, measuredHeight > 40 {
+            latestMeasuredPopoverHeight = measuredHeight
+        }
         guard let popover, popover.isShown else { return }
         let screen = popover.contentViewController?.view.window?.screen
             ?? statusItem?.button?.window?.screen
@@ -361,15 +371,20 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func updatePopoverContentSize(on screen: NSScreen? = nil) {
         guard let popover, let contentVC = popover.contentViewController else { return }
-        contentVC.view.layoutSubtreeIfNeeded()
-        let fitting = contentVC.view.fittingSize
+        let fittingHeight: CGFloat
+        if latestMeasuredPopoverHeight > 40 {
+            fittingHeight = latestMeasuredPopoverHeight
+        } else {
+            contentVC.view.layoutSubtreeIfNeeded()
+            fittingHeight = contentVC.view.fittingSize.height
+        }
         let currentScreen = screen ?? statusItem?.button?.window?.screen ?? NSScreen.main
         // Reserve 56pt for the popover arrow (~14pt) and top/bottom screen breathing room
         // so AppKit never pushes the popover upward over the macOS menu bar.
         let maxHeight = max(240, (currentScreen?.visibleFrame.height ?? 800) - 56)
         let target = NSSize(
-            width: max(328, fitting.width),
-            height: min(max(100, fitting.height), maxHeight)
+            width: 328,
+            height: min(max(100, ceil(fittingHeight)), maxHeight)
         )
         contentVC.preferredContentSize = target
         popover.contentSize = target
@@ -421,6 +436,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         if let buttonWin = button.window, buttonWin.screen == targetScreen {
             cleanupAnchorWindow()
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+            popover.contentViewController?.view.window?.makeKey()
             clampPopoverWindow(on: targetScreen)
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
@@ -619,6 +635,7 @@ extension AppDelegate: NSPopoverDelegate {
     public func popoverWillShow(_ notification: Notification) {
         appState.isMenuBarPopoverShown = true
         NowPlayingManager.shared.setVisualizerConsumer("menubar", active: true)
+        installPopoverDismissMonitors()
     }
 
     public func popoverDidClose(_ notification: Notification) {
@@ -626,6 +643,103 @@ extension AppDelegate: NSPopoverDelegate {
         lastPopoverCloseUptime = ProcessInfo.processInfo.systemUptime
         NowPlayingManager.shared.setVisualizerConsumer("menubar", active: false)
         NowPlayingManager.shared.clearManualSessionPin()
+        removePopoverDismissMonitors()
         cleanupAnchorWindow()
+    }
+
+    private func dismissPopoverFromOutsideEvent() {
+        guard let popover, popover.isShown else { return }
+        popover.performClose(nil)
+        cleanupAnchorWindow()
+    }
+
+    private func isPointInStatusButton(_ screenPoint: NSPoint) -> Bool {
+        guard let button = statusItem?.button,
+              let win = button.window else { return false }
+        let rect = win.convertToScreen(button.bounds)
+        return rect.contains(screenPoint)
+    }
+
+    private func installPopoverDismissMonitors() {
+        removePopoverDismissMonitors()
+
+        globalOutsideClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                let mouseLoc = NSEvent.mouseLocation
+                if let popWin = self.popover?.contentViewController?.view.window,
+                   popWin.frame.contains(mouseLoc) {
+                    return
+                }
+                if self.isPointInStatusButton(mouseLoc) {
+                    return
+                }
+                self.dismissPopoverFromOutsideEvent()
+            }
+        }
+
+        localOutsideClickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
+            guard let self,
+                  let popover = self.popover,
+                  popover.isShown,
+                  let popWin = popover.contentViewController?.view.window else {
+                return event
+            }
+
+            if event.window === popWin || event.window === self.statusItem?.button?.window {
+                return event
+            }
+
+            // Allow interactions with child popup menus / sheets owned by the popover
+            if let evWin = event.window, evWin.level.rawValue >= NSWindow.Level.popUpMenu.rawValue {
+                return event
+            }
+
+            self.dismissPopoverFromOutsideEvent()
+            return event
+        }
+
+        workspaceActivationObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                  app.bundleIdentifier != Bundle.main.bundleIdentifier else {
+                return
+            }
+            Task { @MainActor [weak self] in
+                self?.dismissPopoverFromOutsideEvent()
+            }
+        }
+
+        appResignActiveObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didResignActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.dismissPopoverFromOutsideEvent()
+            }
+        }
+    }
+
+    private func removePopoverDismissMonitors() {
+        if let monitor = globalOutsideClickMonitor {
+            NSEvent.removeMonitor(monitor)
+            globalOutsideClickMonitor = nil
+        }
+        if let monitor = localOutsideClickMonitor {
+            NSEvent.removeMonitor(monitor)
+            localOutsideClickMonitor = nil
+        }
+        if let obs = workspaceActivationObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(obs)
+            workspaceActivationObserver = nil
+        }
+        if let obs = appResignActiveObserver {
+            NotificationCenter.default.removeObserver(obs)
+            appResignActiveObserver = nil
+        }
     }
 }

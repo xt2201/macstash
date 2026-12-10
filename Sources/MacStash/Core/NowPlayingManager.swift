@@ -29,7 +29,8 @@ public final class NowPlayingManager: ObservableObject {
     @Published public private(set) var hasMedia: Bool = false
     @Published public private(set) var duration: Double = 0.0
     @Published public private(set) var elapsedTime: Double = 0.0
-    @Published public private(set) var audioLevels: [CGFloat] = [0.18, 0.18, 0.18, 0.18, 0.18]
+    public var audioLevels: [CGFloat] { AudioSpectrumStore.shared.levels }
+    @Published public private(set) var isSystemAudioPermissionSuspected: Bool = false
     @Published public private(set) var sessions: [NowPlayingSession] = []
     @Published public var selectedSessionID: String? = nil
     @Published public private(set) var sessionSwitchDirection: Int = 1
@@ -98,9 +99,10 @@ public final class NowPlayingManager: ObservableObject {
     private var lastElapsedUpdateTime: TimeInterval = 0
     private var isVisualizerActive: Bool = false
     private var activeVisualizerConsumers: Set<String> = []
-    private var smoothedBands: [Double] = [0.18, 0.18, 0.18, 0.18, 0.18]
-    private var beatPhase: Double = 0.0
+    private var fallbackSpectrumState = AudioSpectrumState()
+    private var lastRhythmStepUptime: TimeInterval = 0
     private var trackSeed: Double = 1.0
+    private var appDidBecomeActiveObserver: NSObjectProtocol?
 
     // Fallback in-process MediaRemote symbols (used only if Perl helper is unavailable)
     private typealias MRMediaRemoteGetNowPlayingInfoFunction = @convention(c) (DispatchQueue, @escaping ([String: Any]?) -> Void) -> Void
@@ -120,6 +122,20 @@ public final class NowPlayingManager: ObservableObject {
         configureHelperBridge()
         loadFallbackMediaRemoteFramework()
         helperBridge.startIfPossible()
+        appDidBecomeActiveObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didBecomeActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self, self.isPlaying, self.isVisualizerActive else { return }
+                let snap = self.systemAudioTap.snapshot()
+                if snap.signalState == .silentPermissionSuspected || snap.signalState == .unavailable {
+                    self.systemAudioTap.resetSessionAttempt()
+                    self.systemAudioTap.startIfNeeded()
+                }
+            }
+        }
     }
 
     private func configureHelperBridge() {
@@ -169,6 +185,10 @@ public final class NowPlayingManager: ObservableObject {
     }
 
     public func shutdown() {
+        if let observer = appDidBecomeActiveObserver {
+            NotificationCenter.default.removeObserver(observer)
+            appDidBecomeActiveObserver = nil
+        }
         pendingScriptableArtworkWorkItem?.cancel()
         pendingScriptableArtworkWorkItem = nil
         rhythmTimer?.invalidate()
@@ -176,6 +196,7 @@ public final class NowPlayingManager: ObservableObject {
         playbackProgressTimer?.invalidate()
         playbackProgressTimer = nil
         systemAudioTap.stop()
+        AudioSpectrumStore.shared.reset()
         helperBridge.shutdown()
     }
 
@@ -836,6 +857,10 @@ public final class NowPlayingManager: ObservableObject {
         }
 
         if isPlaying && isVisualizerActive {
+            let snap = systemAudioTap.snapshot()
+            if snap.signalState == .silentPermissionSuspected {
+                systemAudioTap.resetSessionAttempt()
+            }
             systemAudioTap.startIfNeeded()
             if rhythmTimer == nil {
                 startRhythmEngine()
@@ -843,9 +868,10 @@ public final class NowPlayingManager: ObservableObject {
         } else {
             rhythmTimer?.invalidate()
             rhythmTimer = nil
+            lastRhythmStepUptime = 0
             systemAudioTap.stop()
-            smoothedBands = [0.18, 0.18, 0.18, 0.18, 0.18]
-            audioLevels = [0.18, 0.18, 0.18, 0.18, 0.18]
+            fallbackSpectrumState = AudioSpectrumState()
+            AudioSpectrumStore.shared.reset()
         }
     }
 
@@ -879,7 +905,8 @@ public final class NowPlayingManager: ObservableObject {
 
     private func startRhythmEngine() {
         rhythmTimer?.invalidate()
-        let timer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
+        lastRhythmStepUptime = ProcessInfo.processInfo.systemUptime
+        let timer = Timer.scheduledTimer(withTimeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
                 self?.stepRhythmEnvelope()
             }
@@ -891,43 +918,39 @@ public final class NowPlayingManager: ObservableObject {
     private func stepRhythmEnvelope() {
         guard isPlaying else { return }
 
-        if let tapBands = systemAudioTap.readBands() {
-            smoothedBands = tapBands
-            audioLevels = tapBands.map { CGFloat($0) }
+        let now = ProcessInfo.processInfo.systemUptime
+        let dt = lastRhythmStepUptime > 0 ? min(0.08, max(0.004, now - lastRhythmStepUptime)) : (1.0 / 60.0)
+        lastRhythmStepUptime = now
+
+        let tapSnapshot = systemAudioTap.snapshot()
+        let isBlocked = (tapSnapshot.signalState == .silentPermissionSuspected)
+        if isSystemAudioPermissionSuspected != isBlocked {
+            isSystemAudioPermissionSuspected = isBlocked
+        }
+        if let tapBands = tapSnapshot.bands, tapSnapshot.signalState == .capturingLiveAudio {
+            fallbackSpectrumState.smoothedBands = tapBands
+            AudioSpectrumStore.shared.update(levels: tapBands, signalState: .capturingLiveAudio)
             return
         }
 
-        let dt = 1.0 / 30.0
-        beatPhase += dt * (2.15 * trackSeed)
+        let volScale = Double(max(0.75, min(1.0, AudioManager.shared.volume)))
+        let bands = AudioSpectrumEngine.stepFallbackEnvelope(
+            state: &fallbackSpectrumState,
+            dt: dt,
+            trackSeed: trackSeed,
+            volumeScale: volScale
+        )
+        AudioSpectrumStore.shared.update(levels: bands, signalState: tapSnapshot.signalState)
+    }
 
-        let kickPulse = pow(max(0.0, sin(beatPhase * .pi)), 2.6)
-        let offBeat = pow(max(0.0, sin((beatPhase * 2.0 + 0.35) * .pi)), 3.2)
-        let groove = (sin(beatPhase * 0.75) + 1.0) * 0.5
-
-        let bandFreqs: [Double] = [3.4, 4.9, 6.3, 5.5, 7.8]
-        let bandPhases: [Double] = [0.0, 1.1, 2.3, 3.6, 4.7]
-        let bandWeights: [Double] = [
-            0.78 * kickPulse + 0.22 * groove,
-            0.55 * kickPulse + 0.45 * offBeat,
-            0.40 * kickPulse + 0.60 * offBeat,
-            0.30 * kickPulse + 0.70 * groove,
-            0.25 * groove + 0.75 * offBeat
-        ]
-
-        let volScale = Double(max(0.78, min(1.0, AudioManager.shared.volume)))
-
-        for i in 0..<5 {
-            let osc1 = (sin(beatPhase * bandFreqs[i] + bandPhases[i]) + 1.0) * 0.5
-            let osc2 = (cos(beatPhase * (bandFreqs[i] * 0.67) - bandPhases[i] * 1.3) + 1.0) * 0.5
-            let rawEnergy = (osc1 * 0.45 + osc2 * 0.20 + bandWeights[i] * 0.35) * volScale
-            let shaped = pow(max(0.0, min(1.0, rawEnergy)), 0.82)
-            let target = max(0.18, min(1.0, 0.14 + shaped * 0.96))
-
-            let alpha = target > smoothedBands[i] ? 0.64 : 0.28
-            smoothedBands[i] += (target - smoothedBands[i]) * alpha
+    public func openSystemAudioSettings() {
+        if let modernURL = URL(string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_ScreenCapture"),
+           NSWorkspace.shared.open(modernURL) {
+            return
         }
-
-        audioLevels = smoothedBands.map { CGFloat($0) }
+        if let legacyURL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
+            _ = NSWorkspace.shared.open(legacyURL)
+        }
     }
 
     // MARK: - State Refresh & AppleScript Sync

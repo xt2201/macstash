@@ -5,6 +5,7 @@ import MacStashDesignSystem
 
 public struct CornerQuadrantCard: View {
     @ObservedObject var appState: AppState
+    @ObservedObject private var nowPlaying = NowPlayingManager.shared
     public let selectedProfileIndex: Int
     public let selectedProfile: AppProfile
     @Binding var focusedCorner: CornerPosition?
@@ -81,6 +82,25 @@ public struct CornerQuadrantCard: View {
                     .font(.system(size: 12.5, weight: .medium))
                     .disabled(!appState.isEdgeSlidersEnabled || !appState.edgeBarShowMediaControls)
                     .padding(.leading, 18)
+
+                if appState.edgeBarVisualizerEnabled && nowPlaying.isSystemAudioPermissionSuspected {
+                    HStack(alignment: .center, spacing: 8) {
+                        Image(systemName: "waveform.badge.exclamationmark")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundColor(.orange)
+                        Text(appState.localized("corners.edgeVisualizerPermissionHint"))
+                            .font(.system(size: 11))
+                            .foregroundColor(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 4)
+                        Button(appState.localized("corners.edgeVisualizerOpenSettings")) {
+                            nowPlaying.openSystemAudioSettings()
+                        }
+                        .controlSize(.small)
+                    }
+                    .padding(.leading, 18)
+                    .padding(.vertical, 2)
+                }
 
                 Text(appState.localized("corners.edgeMediaControlsHint"))
                     .font(.system(size: 11))

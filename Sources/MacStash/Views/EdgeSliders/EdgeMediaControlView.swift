@@ -33,9 +33,12 @@ public struct EdgeMediaControlView: View {
                 DancingVisualizerView(
                     isPlaying: nowPlaying.isPlaying,
                     volumeFraction: audio.volume,
-                    levels: nowPlaying.audioLevels,
                     primaryTint: nowPlaying.artworkTint,
-                    secondaryTint: nowPlaying.artworkSecondaryTint
+                    secondaryTint: nowPlaying.artworkSecondaryTint,
+                    barWidth: 2.2,
+                    barSpacing: 1.8,
+                    maxHeight: 16.0,
+                    minHeight: 2.2
                 )
                 .padding(.vertical, 1)
             }

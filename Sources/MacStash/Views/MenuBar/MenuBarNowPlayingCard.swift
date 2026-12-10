@@ -66,24 +66,10 @@ public struct MenuBarNowPlayingCard: View {
                                 .font(.system(size: 11.5, weight: .semibold))
                                 .lineLimit(1)
 
-                            HStack(spacing: 6) {
-                                Text(subtitleText)
-                                    .font(.system(size: 10, weight: .medium))
-                                    .foregroundColor(.secondary)
-                                    .lineLimit(1)
-
-                                if appState.settings.edgeBarVisualizerEnabled {
-                                    Spacer(minLength: 4)
-                                    DancingVisualizerView(
-                                        isPlaying: nowPlaying.isPlaying,
-                                        volumeFraction: audio.volume,
-                                        levels: nowPlaying.audioLevels,
-                                        primaryTint: nowPlaying.artworkTint,
-                                        secondaryTint: nowPlaying.artworkSecondaryTint
-                                    )
-                                    .frame(width: 26, height: 18)
-                                }
-                            }
+                            Text(subtitleText)
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundColor(.secondary)
+                                .lineLimit(1)
                         }
                     }
                     .id(nowPlaying.selectedSessionID ?? "single")
@@ -96,7 +82,17 @@ public struct MenuBarNowPlayingCard: View {
                     .clipped()
                     .animation(DSMotion.snappy(), value: nowPlaying.selectedSessionID)
 
-                    Spacer(minLength: 6)
+                    Spacer(minLength: 4)
+
+                    if appState.settings.edgeBarVisualizerEnabled {
+                        DancingVisualizerView(
+                            isPlaying: nowPlaying.isPlaying,
+                            volumeFraction: audio.volume,
+                            primaryTint: nowPlaying.artworkTint,
+                            secondaryTint: nowPlaying.artworkSecondaryTint
+                        )
+                        .padding(.trailing, 2)
+                    }
 
                     HStack(spacing: 4) {
                         Button(action: { nowPlaying.previousTrack() }) {

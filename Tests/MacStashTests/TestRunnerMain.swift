@@ -61,6 +61,9 @@ enum TestRunnerMain {
         print("[TEST] Running MediaSessionPolicyTests...")
         MediaSessionPolicyTests.run()
 
+        print("[TEST] Running AudioSpectrumEngineTests...")
+        AudioSpectrumEngineTests.run()
+
         let elapsed = ProcessInfo.processInfo.systemUptime - startTime
         let total = TestAssertion.passCount + TestAssertion.failCount
 

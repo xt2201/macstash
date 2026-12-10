@@ -130,11 +130,9 @@ public struct EdgeMediaIslandView: View {
                     DancingVisualizerView(
                         isPlaying: nowPlaying.isPlaying,
                         volumeFraction: audio.volume,
-                        levels: nowPlaying.audioLevels,
                         primaryTint: nowPlaying.artworkTint,
                         secondaryTint: nowPlaying.artworkSecondaryTint
                     )
-                    .frame(width: 26, height: 18)
                 }
             }
             // Row 2: Audio Scrubber Bar with Time Readouts

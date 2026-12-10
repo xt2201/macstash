@@ -1,5 +1,14 @@
 # Lịch Sử Phiên Bản & Tính Năng Mới
 
+## Phiên bản 2.25.3 (2026-12-10)
+
+### Bộ Phân Tích Sóng Nhạc 7 Dải Tần Thực Tế & Equalizer Canvas Cân Đối
+
+- **FFT 2048 Điểm Ngoài IOProc & Chia 7 Dải Tần Logarit**: Nâng cấp CoreAudio Process Tap lên phân giải `2048` điểm (`35 Hz - 12.5 kHz`), loại trừ PID của chính Stash, tự khởi động lại khi đổi thiết bị xuất âm thanh (loa/tai nghe Bluetooth) và bám sàn AGC `-58 dB` để nhảy trọn biên độ cả với bài phát ở âm lượng vừa phải.
+- **Equalizer 7 Thanh Canvas Cân Đối & Tách Luồng 60fps**: Thiết kế lại `DancingVisualizerView` dạng 7 thanh pill sắc nét nở đối xứng quanh tâm Y (`22pt`), căn thẳng hàng cân đối cạnh cụm nút điều khiển trong `MenuBarNowPlayingCard`, `EdgeMediaIslandView` và `EdgeMediaControlView`, tách hoàn toàn cập nhật 60fps qua `AudioSpectrumStore` để không gây render lại thẻ nhạc.
+
+---
+
 ## Phiên bản 2.25.2 (2026-12-10)
 
 ### Đồng Bộ Ảnh Bìa Nhạc Nhanh & Ổn Định Tuyệt Đối

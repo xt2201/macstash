@@ -1,5 +1,14 @@
 # Release Notes & Changelog
 
+## Version 2.25.3 (2026-12-10)
+
+### 7-Band Real-Time Spectrum Engine & Balanced Canvas Equalizer
+
+- **True 2048-Point CoreAudio FFT & Logarithmic Spectrum**: Replaced the coarse 512-point visualizer math with a 2048-point off-IOProc `vDSP` FFT pipeline (`35 Hz - 12.5 kHz` across 7 logarithmic bands), self-PID exclusion, output-device switch auto-recovery, and `-58 dB` adaptive AGC floor tracking so quiet and loud streams animate across the full bar range.
+- **Balanced 7-Bar Canvas Equalizer & 60fps Store Isolation**: Redesigned `DancingVisualizerView` as a sharp, symmetrically centered 7-bar SwiftUI `Canvas` pill waveform (`22pt` dynamic range) aligned cleanly beside playback transport controls in `MenuBarNowPlayingCard`, `EdgeMediaIslandView`, and `EdgeMediaControlView`, powered by `AudioSpectrumStore` with zero parent-card re-render overhead.
+
+---
+
 ## Version 2.25.2 (2026-12-10)
 
 ### Instant & Reliable Album Artwork Sync

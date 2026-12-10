@@ -5,6 +5,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [2.25.3] - 2026-12-10
+
+### Changed & Fixed
+- **Pro-Grade 7-Band Real-Time Audio Spectrum & Canvas Equalizer (`AudioSpectrumEngine`, `AudioSpectrumStore`, `SystemAudioTapAnalyzer`, `DancingVisualizerView`, `MenuBarNowPlayingCard`)**:
+  - Upgraded CoreAudio Process Tap (`CATapDescription`) FFT resolution to `2048` points (`23.4 Hz` per bin), excluded MacStash's own PID to prevent UI tick contamination, added `kAudioTapPropertyFormat` inspection and `kAudioHardwarePropertyDefaultOutputDevice` live restart listeners, moved `vDSP` FFT processing off the real-time `IOProc` thread onto a dedicated `dspQueue`, and added silent-TCC permission detection (`.silentPermissionSuspected`).
+  - Replaced coarse 5-bar normalization with a pure 7-band logarithmic dB spectrum pipeline (`35 Hz - 12.5 kHz`) featuring adaptive `-58 dB` AGC floor tracking (`26 dB` dynamic window), bass onset flux boost, and asymmetric attack/decay smoothing (`AudioSpectrumEngine`).
+  - Isolated 60Hz updates inside `AudioSpectrumStore` so `DancingVisualizerView` draws crisp, symmetrically centered 7-bar continuous pill waveforms (`2.4pt` width, `22pt` max excursion, zero blur/strokes) via SwiftUI `Canvas` without triggering parent card re-renders, and aligned the equalizer cleanly beside transport controls in `MenuBarNowPlayingCard`.
+
+---
+
 ## [2.25.2] - 2026-12-10
 
 ### Fixed & Improved

@@ -7,7 +7,7 @@
         <language>en</language>
         <item>
             <title>Version 2.26.0</title>
-            <pubDate>Thu, 10 Dec 2026 14:44:07 +0700</pubDate>
+            <pubDate>Thu, 10 Dec 2026 08:08:36 +0000</pubDate>
             <sparkle:version>2260</sparkle:version>
             <sparkle:shortVersionString>2.26.0</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
@@ -22,8 +22,8 @@
             ]]></description>
             <enclosure
                 url="https://github.com/xt2201/macstash/releases/download/v2.26.0/Stash-2.26.0.zip"
-                sparkle:edSignature="2reFEQ3tqbo95fMd46bcaWZ4wCAyVmQzVqjogwpgyQkK8YHKkzCoS2eYIGfNtFpOtdfXRu8bsEoPGEls5+bkCA=="
-                length="18896283"
+                sparkle:edSignature="cMimDFUsWyKmEVxFAMwmO+cklHjs+goqkybSqqiAaQE96GPUDQb7kW9TdzTlTook5TAi/3S0vRPFbmLteuj9BQ=="
+                length="17197541"
                 type="application/octet-stream" />
         </item>
         <item>

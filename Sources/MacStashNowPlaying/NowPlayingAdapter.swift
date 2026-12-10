@@ -1,6 +1,8 @@
 import Foundation
 import AppKit
 import Darwin
+import ImageIO
+import UniformTypeIdentifiers
 
 // MARK: - MediaRemote Private Framework Bridge (Loaded inside /usr/bin/perl Platform Binary)
 
@@ -51,8 +53,10 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
     private var lastPlayerPathsByPID: [Int32: AnyObject] = [:]
     private var lastPlayingByPID: [Int32: Bool] = [:]
     private var lastArtworkSignatureByKey: [String: Int] = [:]
+    private var missingArtworkRetriesByTrackKey: [String: Int] = [:]
     private var isCollecting: Bool = false
     private var pendingCollect: Bool = false
+    private var pendingForceFullSync: Bool = false
 
     private init() {
         guard let handle = dlopen("/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote", RTLD_NOW) else {
@@ -206,6 +210,9 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
             }
             if self.isCollecting {
                 self.pendingCollect = true
+                if !deduplicateArtwork {
+                    self.pendingForceFullSync = true
+                }
                 completion?()
                 return
             }
@@ -215,7 +222,9 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
                     self.isCollecting = false
                     if self.pendingCollect {
                         self.pendingCollect = false
-                        self.collectAndEmit(deduplicateArtwork: deduplicateArtwork, completion: nil)
+                        let replayDeduplicate = !self.pendingForceFullSync
+                        self.pendingForceFullSync = false
+                        self.collectAndEmit(deduplicateArtwork: replayDeduplicate, completion: nil)
                     }
                     completion?()
                 }
@@ -448,6 +457,19 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
                     let playing = (cState == 1)
                         || (rate > 0.0001)
                         || (!hasExplicitState && hasTrackContent && globalIsPlaying && (desc.pid == globalPID || isPrimary))
+                    var mergedInfo: NSDictionary? = cInfo ?? (desc.pid == globalPID ? globalInfoDict : nil)
+                    if let cDict = cInfo,
+                       cDict["kMRMediaRemoteNowPlayingInfoArtworkData"] == nil,
+                       (desc.pid == globalPID || isPrimary),
+                       let gDict = globalInfoDict,
+                       gDict["kMRMediaRemoteNowPlayingInfoArtworkData"] != nil {
+                        let mutable = NSMutableDictionary(dictionary: cDict)
+                        mutable["kMRMediaRemoteNowPlayingInfoArtworkData"] = gDict["kMRMediaRemoteNowPlayingInfoArtworkData"]
+                        if let gMime = gDict["kMRMediaRemoteNowPlayingInfoArtworkMIMEType"] {
+                            mutable["kMRMediaRemoteNowPlayingInfoArtworkMIMEType"] = gMime
+                        }
+                        mergedInfo = mutable
+                    }
                     let snap = self.buildSnapshot(
                         playerPath: cmdPlayerPath,
                         pid: desc.pid,
@@ -455,7 +477,7 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
                         parentBundleID: desc.parentBundleID,
                         displayName: desc.displayName,
                         isPlaying: playing,
-                        info: cInfo ?? (desc.pid == globalPID ? globalInfoDict : nil),
+                        info: mergedInfo,
                         isPrimary: isPrimary
                     )
                     snapshots.append(snap)
@@ -622,7 +644,68 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
         return hasher.finalize()
     }
 
-    private func buildPayload(for snap: CandidateSnapshot, deduplicateArtwork: Bool) -> [String: Any] {
+    private func downsampleArtworkIfNeeded(_ rawData: Data, fallbackMIMEType: String) -> (data: Data, mimeType: String) {
+        guard !rawData.isEmpty else { return (rawData, fallbackMIMEType) }
+        guard let source = CGImageSourceCreateWithData(
+            rawData as CFData,
+            [kCGImageSourceShouldCache: false] as CFDictionary
+        ) else {
+            return (rawData, fallbackMIMEType)
+        }
+        let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+        let pixelWidth = (props?[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue ?? 0
+        let pixelHeight = (props?[kCGImagePropertyPixelHeight] as? NSNumber)?.intValue ?? 0
+        if max(pixelWidth, pixelHeight) > 0 && max(pixelWidth, pixelHeight) <= 256 && rawData.count <= 40_000 {
+            return (rawData, fallbackMIMEType)
+        }
+
+        let thumbOptions: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceThumbnailMaxPixelSize: 256,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: false
+        ]
+        let encoded = NSMutableData()
+        guard let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, thumbOptions as CFDictionary),
+              let destination = CGImageDestinationCreateWithData(
+                encoded as CFMutableData,
+                UTType.jpeg.identifier as CFString,
+                1,
+                nil
+              ) else {
+            return (rawData, fallbackMIMEType)
+        }
+        let encodeOptions: [CFString: Any] = [
+            kCGImageDestinationLossyCompressionQuality: 0.82
+        ]
+        CGImageDestinationAddImage(destination, thumbnail, encodeOptions as CFDictionary)
+        guard CGImageDestinationFinalize(destination) else {
+            return (rawData, fallbackMIMEType)
+        }
+        let shrunkData = encoded as Data
+        if shrunkData.isEmpty || shrunkData.count >= rawData.count {
+            return (rawData, fallbackMIMEType)
+        }
+        return (shrunkData, "image/jpeg")
+    }
+
+    private func sessionKey(for snap: CandidateSnapshot) -> String {
+        let effectiveDisplayID = !snap.parentBundleID.isEmpty ? snap.parentBundleID : snap.bundleID
+        return "\(snap.pid):\(effectiveDisplayID)"
+    }
+
+    private func trackRetryKey(for snap: CandidateSnapshot) -> String {
+        let key = sessionKey(for: snap)
+        let title = snap.title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let artist = snap.artist.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return "\(key):\(title):\(artist)"
+    }
+
+    private func buildPayload(
+        for snap: CandidateSnapshot,
+        deduplicateArtwork: Bool,
+        updateSignatureCache: Bool
+    ) -> [String: Any] {
         let effectiveDisplayID = !snap.parentBundleID.isEmpty ? snap.parentBundleID : snap.bundleID
         let sessionKey = "\(snap.pid):\(effectiveDisplayID)"
 
@@ -645,24 +728,62 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
         ]
 
         let sig = computeArtworkSignature(snap.artworkData)
-        if let artData = snap.artworkData {
+        if let artData = snap.artworkData, !artData.isEmpty {
             payload["hasArtwork"] = true
             if deduplicateArtwork && sig != 0 && sig == lastArtworkSignatureByKey[sessionKey] {
                 payload["artworkUnchanged"] = true
             } else {
-                lastArtworkSignatureByKey[sessionKey] = sig
+                if updateSignatureCache {
+                    lastArtworkSignatureByKey[sessionKey] = sig
+                }
+                let prepared = downsampleArtworkIfNeeded(artData, fallbackMIMEType: snap.artworkMIMEType)
                 payload["artworkUnchanged"] = false
-                payload["artworkBase64"] = artData.base64EncodedString()
-                if !snap.artworkMIMEType.isEmpty {
-                    payload["artworkMIMEType"] = snap.artworkMIMEType
+                payload["artworkBase64"] = prepared.data.base64EncodedString()
+                if !prepared.mimeType.isEmpty {
+                    payload["artworkMIMEType"] = prepared.mimeType
                 }
             }
         } else {
-            lastArtworkSignatureByKey.removeValue(forKey: sessionKey)
+            if updateSignatureCache {
+                lastArtworkSignatureByKey.removeValue(forKey: sessionKey)
+            }
             payload["hasArtwork"] = false
             payload["artworkUnchanged"] = false
         }
         return payload
+    }
+
+    private func scheduleMissingArtworkRetriesIfNeeded(for sessions: [CandidateSnapshot]) {
+        var activeRetryKeys = Set<String>()
+        var scheduledDelays: [TimeInterval] = []
+
+        for snap in sessions {
+            let cleanTitle = snap.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !cleanTitle.isEmpty else { continue }
+            let rKey = trackRetryKey(for: snap)
+            activeRetryKeys.insert(rKey)
+
+            if let artData = snap.artworkData, !artData.isEmpty {
+                missingArtworkRetriesByTrackKey.removeValue(forKey: rKey)
+            } else {
+                let attempts = missingArtworkRetriesByTrackKey[rKey] ?? 0
+                if attempts < 2 {
+                    missingArtworkRetriesByTrackKey[rKey] = attempts + 1
+                    let delay: TimeInterval = (attempts == 0) ? 0.22 : 0.55
+                    if !scheduledDelays.contains(delay) {
+                        scheduledDelays.append(delay)
+                    }
+                }
+            }
+        }
+
+        missingArtworkRetriesByTrackKey = missingArtworkRetriesByTrackKey.filter { activeRetryKeys.contains($0.key) }
+
+        for delay in scheduledDelays {
+            queue.asyncAfter(deadline: .now() + delay) { [weak self] in
+                self?.collectAndEmit(deduplicateArtwork: true)
+            }
+        }
     }
 
     private func emitSnapshot(
@@ -670,14 +791,31 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
         allSessions: [CandidateSnapshot],
         deduplicateArtwork: Bool
     ) {
-        var payload = buildPayload(for: snap, deduplicateArtwork: deduplicateArtwork)
-        payload["sessions"] = allSessions.map { buildPayload(for: $0, deduplicateArtwork: deduplicateArtwork) }
+        var payloadsByKey: [String: [String: Any]] = [:]
+        var sessionPayloads: [[String: Any]] = []
+        sessionPayloads.reserveCapacity(allSessions.count)
 
-        let activeKeys = Set(allSessions.map {
-            let eff = !$0.parentBundleID.isEmpty ? $0.parentBundleID : $0.bundleID
-            return "\($0.pid):\(eff)"
-        })
+        for sessionSnap in allSessions {
+            let entry = buildPayload(
+                for: sessionSnap,
+                deduplicateArtwork: deduplicateArtwork,
+                updateSignatureCache: true
+            )
+            payloadsByKey[sessionKey(for: sessionSnap)] = entry
+            sessionPayloads.append(entry)
+        }
+
+        let primaryKey = sessionKey(for: snap)
+        var payload = payloadsByKey[primaryKey] ?? buildPayload(
+            for: snap,
+            deduplicateArtwork: deduplicateArtwork,
+            updateSignatureCache: false
+        )
+        payload["sessions"] = sessionPayloads
+
+        let activeKeys = Set(allSessions.map { sessionKey(for: $0) })
         lastArtworkSignatureByKey = lastArtworkSignatureByKey.filter { activeKeys.contains($0.key) }
+        scheduleMissingArtworkRetriesIfNeeded(for: allSessions)
 
         guard JSONSerialization.isValidJSONObject(payload),
               let jsonData = try? JSONSerialization.data(withJSONObject: payload, options: []),
@@ -855,6 +993,9 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
 
         let notificationNames = [
             "kMRMediaRemoteNowPlayingInfoDidChangeNotification",
+            "kMRMediaRemoteNowPlayingInfoArtworkDidChangeNotification",
+            "MRNowPlayingInfoArtworkDidChangeNotification",
+            "kMRMediaRemoteOriginNowPlayingInfoDidChangeNotification",
             "kMRMediaRemoteNowPlayingApplicationIsPlayingDidChangeNotification",
             "kMRMediaRemoteNowPlayingApplicationDidChangeNotification",
             "kMRMediaRemoteNowPlayingClientDidChangeNotification",

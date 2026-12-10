@@ -13,8 +13,8 @@ import SideDockEngine
 public final class NowPlayingManager: ObservableObject {
     public static let shared = NowPlayingManager()
 
-    public static let defaultPrimaryTint = Color(red: 1.0, green: 0.40, blue: 0.06)
-    public static let defaultSecondaryTint = Color(red: 1.0, green: 0.68, blue: 0.16)
+    nonisolated public static let defaultPrimaryTint = Color(red: 1.0, green: 0.40, blue: 0.06)
+    nonisolated public static let defaultSecondaryTint = Color(red: 1.0, green: 0.68, blue: 0.16)
 
     @Published public private(set) var title: String = ""
     @Published public private(set) var artist: String = ""
@@ -36,9 +36,49 @@ public final class NowPlayingManager: ObservableObject {
     @Published public var isInteractiveScrubbing: Bool = false
     @Published public var liveScrubTime: Double = 0.0
 
+    private struct SendableDecodedArtwork: @unchecked Sendable {
+        // Freshly decoded immutable NSImage created on decodeQueue and handed off once to @MainActor.
+        let image: NSImage
+        let primary: Color
+        let secondary: Color
+    }
+
+    private struct DecodedHelperSession: Sendable {
+        let sessionID: String
+        let pid: Int32
+        let title: String
+        let artist: String
+        let album: String
+        let appName: String
+        let bundleID: String
+        let rawBundleID: String
+        let parentBundleID: String
+        let isPrimaryClient: Bool
+        let duration: Double
+        let elapsedTime: Double
+        let hasElapsedTime: Bool
+        let isPlaying: Bool
+        let artworkUnchanged: Bool
+        let hasArtwork: Bool?
+        let decodedArtwork: SendableDecodedArtwork?
+    }
+
+    private struct DecodedHelperBatch: Sendable {
+        let sessions: [DecodedHelperSession]
+        let fallbackSingle: DecodedHelperSession?
+    }
+
     private var sessionArtworkCache: [String: (image: NSImage?, primary: Color, secondary: Color)] = [:]
+    private var trackArtworkCache: [String: (image: NSImage, primary: Color, secondary: Color)] = [:]
+    private var trackArtworkLRUOrder: [String] = []
+    private static let maxTrackArtworkCacheCount = 24
+    private var previousSessionTrackByID: [String: (title: String, artist: String)] = [:]
     private var lastKnownPlayingBySessionID: [String: Bool] = [:]
     private var manualPinnedSessionID: String?
+    private var latestJSONGeneration: UInt64 = 0
+    private var lastArtworkRefreshRequestUptime: TimeInterval = 0
+    private var pendingScriptableArtworkWorkItem: DispatchWorkItem?
+    private var lastAttemptedScriptableArtworkKey: String?
 
     private var scrubCommitDebounceWorkItem: DispatchWorkItem?
     private var lastHapticDetentSecond: Int = -1
@@ -73,6 +113,7 @@ public final class NowPlayingManager: ObservableObject {
     private var sendCommandFunc: MRMediaRemoteSendCommandFunction?
     private var setElapsedTimeFunc: MRMediaRemoteSetElapsedTimeFunction?
     private let backgroundQueue = DispatchQueue(label: "com.macstash.nowplaying", qos: .userInteractive)
+    private let decodeQueue = DispatchQueue(label: "com.macstash.nowplaying.decode", qos: .userInitiated)
 
     private init() {
         configureSideDockMediaBridge()
@@ -128,6 +169,8 @@ public final class NowPlayingManager: ObservableObject {
     }
 
     public func shutdown() {
+        pendingScriptableArtworkWorkItem?.cancel()
+        pendingScriptableArtworkWorkItem = nil
         rhythmTimer?.invalidate()
         rhythmTimer = nil
         playbackProgressTimer?.invalidate()
@@ -139,24 +182,123 @@ public final class NowPlayingManager: ObservableObject {
     // MARK: - Helper Snapshot Parsing & Multi-Session Selection
 
     private func parseHelperJSONLine(_ lineData: Data) {
-        let dict: [String: Any]
-        do {
-            guard let parsed = try JSONSerialization.jsonObject(with: lineData, options: []) as? [String: Any] else {
+        latestJSONGeneration &+= 1
+        let generation = latestJSONGeneration
+
+        decodeQueue.async { [weak self] in
+            let dict: [String: Any]
+            do {
+                guard let parsed = try JSONSerialization.jsonObject(with: lineData, options: []) as? [String: Any] else {
+                    return
+                }
+                dict = parsed
+            } catch {
+                AppLogger.audio.debug("Failed to parse NowPlaying helper JSON line: \(error.localizedDescription, privacy: .public)")
                 return
             }
-            dict = parsed
-        } catch {
-            AppLogger.audio.debug("Failed to parse NowPlaying helper JSON line: \(error.localizedDescription, privacy: .public)")
-            return
+
+            let rawSessions = (dict["sessions"] as? [[String: Any]]) ?? []
+            let decodedList = rawSessions.map { Self.decodeHelperSession(from: $0) }
+            let fallbackSingle = rawSessions.isEmpty ? Self.decodeHelperSession(from: dict) : nil
+            let batch = DecodedHelperBatch(sessions: decodedList, fallbackSingle: fallbackSingle)
+
+            Task { @MainActor [weak self] in
+                self?.applyDecodedHelperBatch(batch, generation: generation)
+            }
         }
+    }
+
+    nonisolated private static func decodeHelperSession(from dict: [String: Any]) -> DecodedHelperSession {
+        let newTitle = (dict["kMRMediaRemoteNowPlayingInfoTitle"] as? String) ?? ""
+        let newArtist = (dict["kMRMediaRemoteNowPlayingInfoArtist"] as? String) ?? ""
+        let newAlbum = (dict["kMRMediaRemoteNowPlayingInfoAlbum"] as? String) ?? ""
+        let newAppName = (dict["appName"] as? String) ?? ""
+        let newBundleID = (dict["displayID"] as? String) ?? (dict["bundleID"] as? String) ?? ""
+        let rawBundle = (dict["bundleID"] as? String) ?? newBundleID
+        let parentBundle = (dict["parentBundleID"] as? String) ?? ""
+        let isPrimary = (dict["isActiveSystemClient"] as? Bool) ?? false
+        let newPID = (dict["pid"] as? NSNumber)?.int32Value ?? 0
+        let newDuration = (dict["kMRMediaRemoteNowPlayingInfoDuration"] as? NSNumber)?.doubleValue ?? 0.0
+        let newElapsed = (dict["kMRMediaRemoteNowPlayingInfoElapsedTime"] as? NSNumber)?.doubleValue ?? 0.0
+        let hasElapsedField = (dict["hasElapsedTime"] as? Bool) ?? (dict["kMRMediaRemoteNowPlayingInfoElapsedTime"] != nil)
+        let newPlaying = (dict["isPlaying"] as? Bool) ?? ((dict["isPlaying"] as? NSNumber)?.boolValue ?? false)
+        let artworkUnchanged = (dict["artworkUnchanged"] as? Bool) ?? false
+        let hasArtwork = dict["hasArtwork"] as? Bool
+        let sessionID = (dict["sessionID"] as? String) ?? "\(newPID):\(newBundleID)"
+
+        var decodedArtwork: SendableDecodedArtwork? = nil
+        if let artworkBase64 = dict["artworkBase64"] as? String,
+           !artworkBase64.isEmpty,
+           let imgData = Data(base64Encoded: artworkBase64, options: .ignoreUnknownCharacters),
+           !imgData.isEmpty,
+           let image = NSImage(data: imgData) {
+            let extracted = Self.extractDominantTint(from: image)
+            decodedArtwork = SendableDecodedArtwork(
+                image: image,
+                primary: extracted.primary,
+                secondary: extracted.secondary
+            )
+        }
+
+        return DecodedHelperSession(
+            sessionID: sessionID,
+            pid: newPID,
+            title: newTitle,
+            artist: newArtist,
+            album: newAlbum,
+            appName: newAppName,
+            bundleID: newBundleID,
+            rawBundleID: rawBundle,
+            parentBundleID: parentBundle,
+            isPrimaryClient: isPrimary,
+            duration: newDuration,
+            elapsedTime: newElapsed,
+            hasElapsedTime: hasElapsedField,
+            isPlaying: newPlaying,
+            artworkUnchanged: artworkUnchanged,
+            hasArtwork: hasArtwork,
+            decodedArtwork: decodedArtwork
+        )
+    }
+
+    private func applyDecodedHelperBatch(_ batch: DecodedHelperBatch, generation: UInt64) {
         helperBridge.resetFailureCounter()
 
-        let rawSessions = (dict["sessions"] as? [[String: Any]]) ?? []
+        if generation != latestJSONGeneration {
+            // Retain any freshly decoded artwork in cache so an interleaved elapsed-time tick never loses a cover.
+            let items = batch.sessions.isEmpty ? (batch.fallbackSingle.map { [$0] } ?? []) : batch.sessions
+            for entry in items {
+                guard let decoded = entry.decodedArtwork else { continue }
+                let resolved = (decoded.image, decoded.primary, decoded.secondary)
+                if let tKey = NowPlayingArtworkPolicy.trackCacheKey(bundleID: entry.bundleID, title: entry.title, artist: entry.artist) {
+                    cacheTrackArtwork(resolved, forKey: tKey)
+                }
+                if previousSessionTrackByID[entry.sessionID]?.title == entry.title,
+                   previousSessionTrackByID[entry.sessionID]?.artist == entry.artist {
+                    sessionArtworkCache[entry.sessionID] = resolved
+                }
+            }
+            return
+        }
+
+        var rawEntries = batch.sessions
+        if rawEntries.isEmpty, let single = batch.fallbackSingle {
+            let hasUsefulSingle = !single.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                || (single.isPlaying && single.duration > 0)
+            if hasUsefulSingle {
+                rawEntries = [single]
+            }
+        }
+
+        var needsHelperRefresh = false
         var parsedSessions: [NowPlayingSession] = []
-        if !rawSessions.isEmpty {
-            parsedSessions = rawSessions.compactMap { parseSession(from: $0) }
-        } else if let single = parseSession(from: dict), !single.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (single.isPlaying && single.duration > 0) {
-            parsedSessions = [single]
+        parsedSessions.reserveCapacity(rawEntries.count)
+        for entry in rawEntries {
+            let resolution = resolveSession(from: entry)
+            if resolution.needsRefresh {
+                needsHelperRefresh = true
+            }
+            parsedSessions.append(resolution.session)
         }
 
         let summaries = parsedSessions.map {
@@ -178,6 +320,7 @@ public final class NowPlayingManager: ObservableObject {
         parsedSessions = parsedSessions.filter { dedupedIDs.contains($0.id) }
 
         sessionArtworkCache = sessionArtworkCache.filter { dedupedIDs.contains($0.key) }
+        previousSessionTrackByID = previousSessionTrackByID.filter { dedupedIDs.contains($0.key) }
         self.sessions = parsedSessions
 
         let resolvedID = MediaSessionSelectionPolicy.resolveSelectedSessionID(
@@ -204,69 +347,111 @@ public final class NowPlayingManager: ObservableObject {
         } else {
             clearActiveSession()
         }
+
+        if needsHelperRefresh {
+            requestHelperArtworkRefreshIfNeeded()
+        }
     }
 
-    private func parseSession(from dict: [String: Any]) -> NowPlayingSession? {
-        let newTitle = (dict["kMRMediaRemoteNowPlayingInfoTitle"] as? String) ?? ""
-        let newArtist = (dict["kMRMediaRemoteNowPlayingInfoArtist"] as? String) ?? ""
-        let newAlbum = (dict["kMRMediaRemoteNowPlayingInfoAlbum"] as? String) ?? ""
-        let newAppName = (dict["appName"] as? String) ?? ""
-        let newBundleID = (dict["displayID"] as? String) ?? (dict["bundleID"] as? String) ?? ""
-        let rawBundle = (dict["bundleID"] as? String) ?? newBundleID
-        let parentBundle = (dict["parentBundleID"] as? String) ?? ""
-        let isPrimary = (dict["isActiveSystemClient"] as? Bool) ?? false
-        let newPID = (dict["pid"] as? NSNumber)?.int32Value ?? 0
-        let newDuration = (dict["kMRMediaRemoteNowPlayingInfoDuration"] as? NSNumber)?.doubleValue ?? 0.0
-        let newElapsed = (dict["kMRMediaRemoteNowPlayingInfoElapsedTime"] as? NSNumber)?.doubleValue ?? 0.0
-        let hasElapsedField = (dict["hasElapsedTime"] as? Bool) ?? (dict["kMRMediaRemoteNowPlayingInfoElapsedTime"] != nil)
-        let newPlaying = (dict["isPlaying"] as? Bool) ?? ((dict["isPlaying"] as? NSNumber)?.boolValue ?? false)
-        let artworkUnchanged = (dict["artworkUnchanged"] as? Bool) ?? false
-        let hasArtwork = dict["hasArtwork"] as? Bool
-        let sessionID = (dict["sessionID"] as? String) ?? "\(newPID):\(newBundleID)"
+    private func resolveSession(from entry: DecodedHelperSession) -> (session: NowPlayingSession, needsRefresh: Bool) {
+        let prevTrack = previousSessionTrackByID[entry.sessionID]
+        let isSameTrack = !entry.title.isEmpty
+            && prevTrack?.title == entry.title
+            && prevTrack?.artist == entry.artist
+        previousSessionTrackByID[entry.sessionID] = (entry.title, entry.artist)
 
-        let transition = NowPlayingArtworkPolicy.resolveHelperTransition(
-            artworkBase64: dict["artworkBase64"] as? String,
-            artworkUnchanged: artworkUnchanged,
-            hasArtwork: hasArtwork
+        let tKey = NowPlayingArtworkPolicy.trackCacheKey(
+            bundleID: entry.bundleID,
+            title: entry.title,
+            artist: entry.artist
         )
+
+        var existingArtwork: (image: NSImage?, primary: Color, secondary: Color)? = nil
+        if isSameTrack, let cachedSession = sessionArtworkCache[entry.sessionID], cachedSession.image != nil {
+            existingArtwork = cachedSession
+        } else if let tKey, let cachedTrack = cachedTrackArtwork(forKey: tKey) {
+            existingArtwork = cachedTrack
+        }
+
         let resolvedArtwork: (image: NSImage?, primary: Color, secondary: Color)
-        switch transition {
-        case .set(let imgData):
-            if let image = NSImage(data: imgData) {
-                let extracted = Self.extractDominantTint(from: image)
-                resolvedArtwork = (image, extracted.primary, extracted.secondary)
-            } else {
+        var needsRefresh = false
+
+        if let decoded = entry.decodedArtwork {
+            let value = (decoded.image, decoded.primary, decoded.secondary)
+            resolvedArtwork = (decoded.image, decoded.primary, decoded.secondary)
+            if let tKey {
+                cacheTrackArtwork(value, forKey: tKey)
+            }
+        } else {
+            let hasCached = (existingArtwork?.image != nil)
+            let transition = NowPlayingArtworkPolicy.resolveHelperTransition(
+                artworkBase64: nil,
+                artworkUnchanged: entry.artworkUnchanged,
+                hasArtwork: entry.hasArtwork,
+                hasCachedArtwork: hasCached,
+                isSameTrack: isSameTrack
+            )
+            switch transition {
+            case .set:
+                resolvedArtwork = (nil, Self.defaultPrimaryTint, Self.defaultSecondaryTint)
+            case .keepExisting:
+                resolvedArtwork = existingArtwork ?? (nil, Self.defaultPrimaryTint, Self.defaultSecondaryTint)
+            case .requestRefresh:
+                needsRefresh = true
+                resolvedArtwork = existingArtwork ?? (nil, Self.defaultPrimaryTint, Self.defaultSecondaryTint)
+            case .clear:
                 resolvedArtwork = (nil, Self.defaultPrimaryTint, Self.defaultSecondaryTint)
             }
-        case .keepExisting:
-            resolvedArtwork = sessionArtworkCache[sessionID]
-                ?? (sessionID == selectedSessionID
-                    ? (self.artworkImage, self.artworkTint, self.artworkSecondaryTint)
-                    : (nil, Self.defaultPrimaryTint, Self.defaultSecondaryTint))
-        case .clear:
-            resolvedArtwork = (nil, Self.defaultPrimaryTint, Self.defaultSecondaryTint)
         }
-        sessionArtworkCache[sessionID] = resolvedArtwork
 
-        return NowPlayingSession(
-            id: sessionID,
-            pid: newPID,
-            title: newTitle,
-            artist: newArtist,
-            album: newAlbum,
-            appName: newAppName,
-            appBundleID: newBundleID,
-            rawBundleID: rawBundle,
-            parentBundleID: parentBundle,
-            isPrimaryClient: isPrimary,
-            duration: newDuration,
-            elapsedTime: newElapsed,
-            hasElapsedTime: hasElapsedField,
-            isPlaying: newPlaying,
+        sessionArtworkCache[entry.sessionID] = resolvedArtwork
+
+        let session = NowPlayingSession(
+            id: entry.sessionID,
+            pid: entry.pid,
+            title: entry.title,
+            artist: entry.artist,
+            album: entry.album,
+            appName: entry.appName,
+            appBundleID: entry.bundleID,
+            rawBundleID: entry.rawBundleID,
+            parentBundleID: entry.parentBundleID,
+            isPrimaryClient: entry.isPrimaryClient,
+            duration: entry.duration,
+            elapsedTime: entry.elapsedTime,
+            hasElapsedTime: entry.hasElapsedTime,
+            isPlaying: entry.isPlaying,
             artworkImage: resolvedArtwork.image,
             artworkTint: resolvedArtwork.primary,
             artworkSecondaryTint: resolvedArtwork.secondary
         )
+        return (session, needsRefresh)
+    }
+
+    private func cacheTrackArtwork(_ value: (image: NSImage, primary: Color, secondary: Color), forKey key: String) {
+        trackArtworkCache[key] = value
+        trackArtworkLRUOrder.removeAll { $0 == key }
+        trackArtworkLRUOrder.append(key)
+        while trackArtworkLRUOrder.count > Self.maxTrackArtworkCacheCount {
+            let evicted = trackArtworkLRUOrder.removeFirst()
+            trackArtworkCache.removeValue(forKey: evicted)
+        }
+    }
+
+    private func cachedTrackArtwork(forKey key: String) -> (image: NSImage?, primary: Color, secondary: Color)? {
+        guard let hit = trackArtworkCache[key] else { return nil }
+        trackArtworkLRUOrder.removeAll { $0 == key }
+        trackArtworkLRUOrder.append(key)
+        return (hit.image, hit.primary, hit.secondary)
+    }
+
+    private func requestHelperArtworkRefreshIfNeeded() {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard (now - lastArtworkRefreshRequestUptime) >= 1.0 else { return }
+        lastArtworkRefreshRequestUptime = now
+        if !helperBridge.sendCommand("refresh") {
+            helperBridge.startIfPossible()
+        }
     }
 
     public func switchToNextSession() {
@@ -397,11 +582,186 @@ public final class NowPlayingManager: ObservableObject {
         self.artworkImage = session.artworkImage
         self.artworkTint = session.artworkTint
         self.artworkSecondaryTint = session.artworkSecondaryTint
+        if session.artworkImage != nil || session.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            pendingScriptableArtworkWorkItem?.cancel()
+            pendingScriptableArtworkWorkItem = nil
+        } else {
+            scheduleScriptableArtworkFallbackIfNeeded(for: session)
+        }
         updateRhythmEngineState()
         syncSideDockEngineNowPlaying()
     }
 
+    private func scheduleScriptableArtworkFallbackIfNeeded(for session: NowPlayingSession) {
+        let player = Self.runningScriptablePlayer(for: session.appBundleID)
+            ?? Self.runningScriptablePlayer(for: session.rawBundleID)
+        guard let target = player,
+              let tKey = NowPlayingArtworkPolicy.trackCacheKey(
+                bundleID: session.appBundleID,
+                title: session.title,
+                artist: session.artist
+              ),
+              tKey != lastAttemptedScriptableArtworkKey else {
+            return
+        }
+
+        pendingScriptableArtworkWorkItem?.cancel()
+        let sessionID = session.id
+        let expectedTitle = session.title
+        let expectedArtist = session.artist
+        let targetBundle = target.bundleID
+        let targetApp = target.appName
+
+        let workItem = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            guard self.title == expectedTitle,
+                  self.artist == expectedArtist,
+                  self.artworkImage == nil else {
+                return
+            }
+            self.lastAttemptedScriptableArtworkKey = tKey
+
+            self.decodeQueue.async { [weak self] in
+                Self.fetchScriptableArtwork(bundleID: targetBundle, appName: targetApp) { [weak self] decoded in
+                    guard let decoded else { return }
+                    Task { @MainActor [weak self] in
+                        self?.applyScriptableArtworkFallback(
+                            decoded,
+                            sessionID: sessionID,
+                            trackKey: tKey,
+                            expectedTitle: expectedTitle,
+                            expectedArtist: expectedArtist
+                        )
+                    }
+                }
+            }
+        }
+        pendingScriptableArtworkWorkItem = workItem
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: workItem)
+    }
+
+    nonisolated private static func fetchScriptableArtwork(
+        bundleID: String,
+        appName: String,
+        completion: @escaping @Sendable (SendableDecodedArtwork?) -> Void
+    ) {
+        if bundleID == "com.apple.music" {
+            let script = """
+            tell application "\(appName)"
+                if player state is not stopped and (count of artworks of current track) > 0 then
+                    return raw data of artwork 1 of current track
+                end if
+            end tell
+            """
+            guard let appleScript = NSAppleScript(source: script) else {
+                completion(nil)
+                return
+            }
+            var error: NSDictionary?
+            let result = appleScript.executeAndReturnError(&error)
+            guard error == nil else {
+                AppLogger.audio.debug("Music AppleScript artwork query returned error")
+                completion(nil)
+                return
+            }
+            let artData = result.data
+            guard !artData.isEmpty, let image = NSImage(data: artData) else {
+                completion(nil)
+                return
+            }
+            let extracted = Self.extractDominantTint(from: image)
+            completion(SendableDecodedArtwork(image: image, primary: extracted.primary, secondary: extracted.secondary))
+            return
+        }
+
+        if bundleID == "com.spotify.client" {
+            let script = """
+            tell application "\(appName)"
+                return artwork url of current track
+            end tell
+            """
+            guard let appleScript = NSAppleScript(source: script) else {
+                completion(nil)
+                return
+            }
+            var error: NSDictionary?
+            let result = appleScript.executeAndReturnError(&error)
+            guard error == nil,
+                  let urlString = result.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  let url = URL(string: urlString),
+                  url.scheme?.hasPrefix("http") == true else {
+                completion(nil)
+                return
+            }
+            var request = URLRequest(url: url, timeoutInterval: 4.0)
+            request.cachePolicy = .returnCacheDataElseLoad
+            URLSession.shared.dataTask(with: request) { data, _, err in
+                if let err {
+                    AppLogger.audio.debug("Spotify artwork download failed: \(err.localizedDescription, privacy: .public)")
+                    completion(nil)
+                    return
+                }
+                guard let data, !data.isEmpty, let image = NSImage(data: data) else {
+                    completion(nil)
+                    return
+                }
+                let extracted = Self.extractDominantTint(from: image)
+                completion(SendableDecodedArtwork(image: image, primary: extracted.primary, secondary: extracted.secondary))
+            }.resume()
+            return
+        }
+
+        completion(nil)
+    }
+
+    private func applyScriptableArtworkFallback(
+        _ decoded: SendableDecodedArtwork,
+        sessionID: String,
+        trackKey: String,
+        expectedTitle: String,
+        expectedArtist: String
+    ) {
+        let value = (decoded.image, decoded.primary, decoded.secondary)
+        cacheTrackArtwork(value, forKey: trackKey)
+        sessionArtworkCache[sessionID] = (decoded.image, decoded.primary, decoded.secondary)
+
+        if let idx = sessions.firstIndex(where: { $0.id == sessionID && $0.title == expectedTitle && $0.artist == expectedArtist }) {
+            let existing = sessions[idx]
+            sessions[idx] = NowPlayingSession(
+                id: existing.id,
+                pid: existing.pid,
+                title: existing.title,
+                artist: existing.artist,
+                album: existing.album,
+                appName: existing.appName,
+                appBundleID: existing.appBundleID,
+                rawBundleID: existing.rawBundleID,
+                parentBundleID: existing.parentBundleID,
+                isPrimaryClient: existing.isPrimaryClient,
+                duration: existing.duration,
+                elapsedTime: existing.elapsedTime,
+                hasElapsedTime: existing.hasElapsedTime,
+                isPlaying: existing.isPlaying,
+                artworkImage: decoded.image,
+                artworkTint: decoded.primary,
+                artworkSecondaryTint: decoded.secondary
+            )
+        }
+
+        guard self.title == expectedTitle,
+              self.artist == expectedArtist,
+              self.artworkImage == nil else {
+            return
+        }
+        self.artworkImage = decoded.image
+        self.artworkTint = decoded.primary
+        self.artworkSecondaryTint = decoded.secondary
+        syncSideDockEngineNowPlaying()
+    }
+
     private func clearActiveSession() {
+        pendingScriptableArtworkWorkItem?.cancel()
+        pendingScriptableArtworkWorkItem = nil
         self.title = ""
         self.artist = ""
         self.album = ""
@@ -428,7 +788,7 @@ public final class NowPlayingManager: ObservableObject {
             } else {
                 clearArtwork()
             }
-        case .keepExisting:
+        case .keepExisting, .requestRefresh:
             break
         case .clear:
             clearArtwork()
@@ -441,7 +801,7 @@ public final class NowPlayingManager: ObservableObject {
         self.artworkSecondaryTint = Self.defaultSecondaryTint
     }
 
-    public static func extractDominantTint(from image: NSImage) -> (primary: Color, secondary: Color) {
+    nonisolated public static func extractDominantTint(from image: NSImage) -> (primary: Color, secondary: Color) {
         ArtworkTintExtractor.extractDominantTint(
             from: image,
             defaultPrimary: defaultPrimaryTint,

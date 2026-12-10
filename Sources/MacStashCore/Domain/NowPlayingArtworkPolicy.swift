@@ -4,17 +4,20 @@ import Foundation
 public enum NowPlayingArtworkTransition: Equatable, Sendable {
     case set(Data)
     case keepExisting
+    case requestRefresh
     case clear
 }
 
-/// Pure domain policy resolving whether album artwork should be updated, preserved, or cleared
-/// from MediaRemote helper payloads and in-process fallback queries.
+/// Pure domain policy resolving whether album artwork should be updated, preserved,
+/// refreshed after cache desync, or cleared from MediaRemote payloads.
 public enum NowPlayingArtworkPolicy {
     /// Resolves the artwork transition for a JSON payload emitted by `MacStashNowPlaying`.
     public static func resolveHelperTransition(
         artworkBase64: String?,
         artworkUnchanged: Bool,
-        hasArtwork: Bool?
+        hasArtwork: Bool?,
+        hasCachedArtwork: Bool = true,
+        isSameTrack: Bool = false
     ) -> NowPlayingArtworkTransition {
         if let b64 = artworkBase64,
            !b64.isEmpty,
@@ -24,6 +27,10 @@ public enum NowPlayingArtworkPolicy {
         }
 
         if hasArtwork != false && artworkUnchanged {
+            return hasCachedArtwork ? .keepExisting : .requestRefresh
+        }
+
+        if hasArtwork == false && isSameTrack && hasCachedArtwork {
             return .keepExisting
         }
 
@@ -36,5 +43,15 @@ public enum NowPlayingArtworkPolicy {
             return .set(data)
         }
         return .clear
+    }
+
+    /// Builds a normalized track-identity cache key so artwork survives browser renderer
+    /// PID changes and session pruning. Returns `nil` when title is empty.
+    public static func trackCacheKey(bundleID: String, title: String, artist: String) -> String? {
+        let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !cleanTitle.isEmpty else { return nil }
+        let cleanBundle = bundleID.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let cleanArtist = artist.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return "\(cleanBundle)|\(cleanTitle)|\(cleanArtist)"
     }
 }

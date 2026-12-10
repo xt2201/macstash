@@ -1,5 +1,15 @@
 # Release Notes & Changelog
 
+## Version 2.25.2 (2026-12-10)
+
+### Instant & Reliable Album Artwork Sync
+
+- **Fast Off-Main Artwork Pipeline**: Large album covers are downsampled directly inside the MediaRemote helper (`256px` JPEG via `ImageIO`), and Base64 decoding plus dominant color extraction now run completely off `@MainActor`.
+- **Zero Lost Covers on Track Switches**: Fixed `sessions` payload deduplication races, added MediaRemote artwork-change observers plus `+0.22s`/`+0.55s` fast retries, added self-healing `refresh` recovery when a client cache falls out of sync, and kept a 24-track LRU artwork cache across renderer PID changes.
+- **Music & Spotify Artwork Fallback**: Added automatic background AppleScript / URLSession artwork recovery for Apple Music and Spotify whenever MediaRemote omits cover art.
+
+---
+
 ## Version 2.25.1 (2026-12-10)
 
 ### Click-Outside Auto-Dismiss, Top-Gap Fix & Clean Closed-Lid Switch Sync

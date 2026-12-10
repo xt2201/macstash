@@ -1,5 +1,15 @@
 # Lịch Sử Phiên Bản & Tính Năng Mới
 
+## Phiên bản 2.25.2 (2026-12-10)
+
+### Đồng Bộ Ảnh Bìa Nhạc Nhanh & Ổn Định Tuyệt Đối
+
+- **Nén Ảnh Gọn & Giải Mã Ngoài Main Thread**: Ảnh bìa kích thước lớn được thu gọn qua `ImageIO` (`256px` JPEG) ngay trong `MacStashNowPlaying`, đồng thời toàn bộ quá trình parse JSON, giải mã ảnh và trích xuất màu nền được đưa sang `decodeQueue` giúp giao diện mượt và đồng bộ tức thì.
+- **Khắc Phục Mất Ảnh Khi Chuyển Bài**: Sửa lỗi ghi đè chữ ký cache khiến payload `sessions` mất `artworkBase64` khi đổi bài, bổ sung thông báo thay đổi artwork riêng của MediaRemote kèm retry nhanh (`+0.22s`, `+0.55s`), cơ chế tự phục hồi `.requestRefresh` và LRU cache 24 bài hát.
+- **Fallback Tự Động Cho Apple Music & Spotify**: Tự động lấy ảnh bìa qua AppleScript / URLSession ở nền nếu MediaRemote chưa trả ảnh cho Apple Music hoặc Spotify.
+
+---
+
 ## Phiên bản 2.25.1 (2026-12-10)
 
 ### Tự Tắt Khi Bấm Ra Ngoài, Xử Lý Khoảng Trống Popover & Đồng Bộ Công Tắc Gập Nắp

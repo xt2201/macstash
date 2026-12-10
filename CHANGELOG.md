@@ -5,6 +5,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [2.25.2] - 2026-12-10
+
+### Fixed & Improved
+- **Fast & Reliable Album Artwork Sync (`NowPlayingAdapter`, `NowPlayingManager`, `NowPlayingArtworkPolicy`)**:
+  - Downsampled large MediaRemote album covers inside `MacStashNowPlaying` via `ImageIO` (`maxPixelSize: 256`, JPEG `0.82`) before Base64 IPC, shrunk IPC payloads by an order of magnitude, and fixed double-`buildPayload` signature cache pollution so `sessions` payloads always retain `artworkBase64` on track transitions.
+  - Subscribed to artwork-specific MediaRemote notifications (`kMRMediaRemoteNowPlayingInfoArtworkDidChangeNotification`, `MRNowPlayingInfoArtworkDidChangeNotification`, `kMRMediaRemoteOriginNowPlayingInfoDidChangeNotification`), added bounded fast follow-up retries (`+0.22s`, `+0.55s`) for tracks initially missing cover bytes, merged `globalInfoDict` artwork fallback, and preserved `pendingForceFullSync` across coalesced helper sweeps.
+  - Moved JSON parsing, Base64 decoding, `NSImage` rasterization, and `ArtworkTintExtractor` tint extraction off `@MainActor` onto a dedicated `decodeQueue` with track-keyed LRU caching (24 tracks), automatic `.requestRefresh` self-healing on cache misses, transient blank-frame protection for active tracks, and async AppleScript/URLSession artwork fallback for Apple Music and Spotify.
+
+---
+
 ## [2.25.1] - 2026-12-10
 
 ### Fixed

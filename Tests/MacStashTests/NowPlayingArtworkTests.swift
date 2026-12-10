@@ -10,6 +10,10 @@ public enum NowPlayingArtworkTests {
         testContradictoryHasArtworkFalseOverridesUnchangedFlag()
         testEmptyOrInvalidBase64ClearsArtwork()
         testFallbackTransitionClearsWhenNilOrEmpty()
+        testUnchangedWithoutCachedArtworkRequestsRefresh()
+        testTransientMissingArtworkOnSameTrackPreservesCover()
+        testNewTrackMissingArtworkClearsCover()
+        testTrackCacheKeyNormalization()
     }
 
     private static func testValidBase64SetsArtworkData() {
@@ -63,9 +67,62 @@ public enum NowPlayingArtworkTests {
         let transition = NowPlayingArtworkPolicy.resolveHelperTransition(
             artworkBase64: nil,
             artworkUnchanged: true,
-            hasArtwork: false
+            hasArtwork: false,
+            hasCachedArtwork: true,
+            isSameTrack: false
         )
-        TestAssertion.assertEqual(transition, .clear, "Explicit hasArtwork=false must clear artwork even if artworkUnchanged=true")
+        TestAssertion.assertEqual(transition, .clear, "Explicit hasArtwork=false on a different track must clear artwork even if artworkUnchanged=true")
+    }
+
+    private static func testUnchangedWithoutCachedArtworkRequestsRefresh() {
+        let transition = NowPlayingArtworkPolicy.resolveHelperTransition(
+            artworkBase64: nil,
+            artworkUnchanged: true,
+            hasArtwork: true,
+            hasCachedArtwork: false,
+            isSameTrack: true
+        )
+        TestAssertion.assertEqual(transition, .requestRefresh, "artworkUnchanged=true when UI has no cached image must request a full refresh")
+    }
+
+    private static func testTransientMissingArtworkOnSameTrackPreservesCover() {
+        let transition = NowPlayingArtworkPolicy.resolveHelperTransition(
+            artworkBase64: nil,
+            artworkUnchanged: false,
+            hasArtwork: false,
+            hasCachedArtwork: true,
+            isSameTrack: true
+        )
+        TestAssertion.assertEqual(transition, .keepExisting, "Transient hasArtwork=false on the exact same track should preserve existing cover")
+    }
+
+    private static func testNewTrackMissingArtworkClearsCover() {
+        let transition = NowPlayingArtworkPolicy.resolveHelperTransition(
+            artworkBase64: nil,
+            artworkUnchanged: false,
+            hasArtwork: false,
+            hasCachedArtwork: true,
+            isSameTrack: false
+        )
+        TestAssertion.assertEqual(transition, .clear, "Switching to a new track with hasArtwork=false must clear previous cover")
+    }
+
+    private static func testTrackCacheKeyNormalization() {
+        TestAssertion.assertTrue(
+            NowPlayingArtworkPolicy.trackCacheKey(bundleID: "com.apple.Safari", title: "   \n ", artist: "Artist") == nil,
+            "Empty/whitespace title must not produce a track cache key"
+        )
+        let keyA = NowPlayingArtworkPolicy.trackCacheKey(
+            bundleID: " com.apple.Music ",
+            title: "Song Title ",
+            artist: " Artist Name"
+        )
+        let keyB = NowPlayingArtworkPolicy.trackCacheKey(
+            bundleID: "com.apple.music",
+            title: "song title",
+            artist: "artist name"
+        )
+        TestAssertion.assertEqual(keyA, keyB, "Track cache key should normalize case and surrounding whitespace")
     }
 
     private static func testEmptyOrInvalidBase64ClearsArtwork() {

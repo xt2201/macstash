@@ -1,5 +1,14 @@
 # Release Notes & Changelog
 
+## Version 2.26.1 (2026-12-11)
+
+### Realtime OCR Feedback & Edge Peek Reliability
+
+- **Instant Spinner & Result Confirmation**: Clicking the OCR button (or pressing `T`) now immediately shows an active spinner on the tile, Edge Peek pill, and shelf status bar, then switches to a green checkmark with a live snippet preview of the extracted clipboard text (or clear amber/red feedback when empty or unreadable).
+- **Edge Peek Smart Timer & Inline Status**: Auto-Peek pills now show live Copy/OCR status inline, pause countdown during OCR processing, and extend visibility after completion so you never have to test `Cmd+V` to confirm extraction.
+
+---
+
 ## Version 2.26.0 (2026-12-10)
 
 ### Screenshot Shelf: Instant Preview, Native Drag-Out & Quick OCR

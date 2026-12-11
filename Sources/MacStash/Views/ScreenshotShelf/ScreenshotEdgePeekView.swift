@@ -81,10 +81,13 @@ public struct ScreenshotEdgePeekView: View {
                             .strokeBorder(Color.white.opacity(0.24), lineWidth: 0.8)
                     )
 
+                    let ocrStatus = manager.ocrStatuses[item.id]
+                    let isCopied = manager.copiedItemIDs.contains(item.id)
+
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(appState.localized("shelf.peek.newCapture"))
+                        Text(peekTitle(for: ocrStatus, isCopied: isCopied))
                             .font(.system(size: 11, weight: .bold))
-                            .foregroundColor(.primary)
+                            .foregroundColor(peekTitleColor(for: ocrStatus, isCopied: isCopied))
                             .lineLimit(1)
 
                         Text(ScreenshotShelfFilterPolicy.formatFileSize(item.fileSizeBytes))
@@ -92,33 +95,47 @@ public struct ScreenshotEdgePeekView: View {
                             .monospacedDigit()
                             .foregroundColor(.secondary)
 
-                        Text(appState.localized("shelf.peek.dragHint"))
+                        Text(peekSubtitle(for: ocrStatus, isCopied: isCopied))
                             .font(.system(size: 9.5, weight: .medium))
-                            .foregroundColor(.cyan)
+                            .foregroundColor(peekSubtitleColor(for: ocrStatus, isCopied: isCopied))
                             .lineLimit(1)
+                            .truncationMode(.tail)
                     }
 
                     Spacer(minLength: 2)
 
                     VStack(spacing: 4) {
                         HStack(spacing: 4) {
-                            peekActionButton(systemImage: "doc.on.doc.fill", help: appState.localized("shelf.action.copy")) {
+                            peekActionButton(
+                                systemImage: isCopied ? "checkmark" : "doc.on.doc.fill",
+                                tint: isCopied ? Color.green.opacity(0.22) : Color.primary.opacity(0.08),
+                                foreground: isCopied ? .green : .primary,
+                                help: appState.localized("shelf.action.copy")
+                            ) {
                                 manager.copyItems([item])
                             }
 
                             if item.kind == .image {
-                                peekActionButton(systemImage: "text.viewfinder", help: appState.localized("shelf.action.ocr")) {
-                                    manager.runOCR(for: item)
-                                }
+                                peekOCRButton(item: item, status: ocrStatus)
                             }
                         }
 
                         HStack(spacing: 4) {
-                            peekActionButton(systemImage: "rectangle.stack", help: appState.localized("shelf.peek.openShelf")) {
+                            peekActionButton(
+                                systemImage: "rectangle.stack",
+                                tint: Color.primary.opacity(0.08),
+                                foreground: .primary,
+                                help: appState.localized("shelf.peek.openShelf")
+                            ) {
                                 onOpenFullShelf()
                             }
 
-                            peekActionButton(systemImage: "xmark", help: appState.localized("shelf.action.close")) {
+                            peekActionButton(
+                                systemImage: "xmark",
+                                tint: Color.primary.opacity(0.08),
+                                foreground: .primary,
+                                help: appState.localized("shelf.action.close")
+                            ) {
                                 onDismiss()
                             }
                         }
@@ -147,17 +164,112 @@ public struct ScreenshotEdgePeekView: View {
         .macStashTheme(appState.resolvedColorScheme)
     }
 
+    private func peekTitle(for status: ScreenshotShelfManager.OCRItemStatus?, isCopied: Bool) -> String {
+        switch status {
+        case .processing:
+            return appState.localized("shelf.toast.ocrProcessing")
+        case .succeeded(let charCount, _):
+            return String(format: appState.localized("shelf.peek.ocrDone"), charCount)
+        case .empty:
+            return appState.localized("shelf.toast.ocrEmpty")
+        case .failed:
+            return appState.localized("shelf.toast.ocrFailed")
+        case nil:
+            return isCopied ? appState.localized("shelf.toast.copied") : appState.localized("shelf.peek.newCapture")
+        }
+    }
+
+    private func peekTitleColor(for status: ScreenshotShelfManager.OCRItemStatus?, isCopied: Bool) -> Color {
+        switch status {
+        case .processing: return .cyan
+        case .succeeded: return .green
+        case .empty: return .orange
+        case .failed: return .red
+        case nil: return isCopied ? .green : .primary
+        }
+    }
+
+    private func peekSubtitle(for status: ScreenshotShelfManager.OCRItemStatus?, isCopied: Bool) -> String {
+        switch status {
+        case .succeeded(_, let preview):
+            return "\"\(preview)\""
+        default:
+            return isCopied ? appState.localized("shelf.toast.copied") : appState.localized("shelf.peek.dragHint")
+        }
+    }
+
+    private func peekSubtitleColor(for status: ScreenshotShelfManager.OCRItemStatus?, isCopied: Bool) -> Color {
+        switch status {
+        case .succeeded: return .primary
+        case .empty: return .orange
+        case .failed: return .red
+        default: return isCopied ? .green : .cyan
+        }
+    }
+
+    private func peekOCRButton(item: ScreenshotMediaItem, status: ScreenshotShelfManager.OCRItemStatus?) -> some View {
+        let tint: Color
+        let fg: Color
+        let symbol: String
+        switch status {
+        case .processing:
+            tint = Color.cyan.opacity(0.24)
+            fg = .cyan
+            symbol = "text.viewfinder"
+        case .succeeded:
+            tint = Color.green.opacity(0.24)
+            fg = .green
+            symbol = "checkmark"
+        case .empty:
+            tint = Color.orange.opacity(0.24)
+            fg = .orange
+            symbol = "exclamationmark"
+        case .failed:
+            tint = Color.red.opacity(0.24)
+            fg = .red
+            symbol = "xmark"
+        case nil:
+            tint = Color.primary.opacity(0.08)
+            fg = .primary
+            symbol = "text.viewfinder"
+        }
+
+        return Button {
+            manager.runOCR(for: item)
+        } label: {
+            ZStack {
+                Circle().fill(tint)
+                if status == .processing {
+                    ProgressView()
+                        .controlSize(.mini)
+                        .scaleEffect(0.75)
+                } else {
+                    Image(systemName: symbol)
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundColor(fg)
+                }
+            }
+            .frame(width: 24, height: 24)
+        }
+        .buttonStyle(.plain)
+        .disabled(status == .processing)
+        .help(appState.localized("shelf.action.ocr"))
+        .accessibilityLabel(appState.localized("shelf.action.ocr"))
+    }
+
     private func peekActionButton(
         systemImage: String,
+        tint: Color,
+        foreground: Color,
         help: String,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
             Image(systemName: systemImage)
                 .font(.system(size: 10, weight: .semibold))
-                .foregroundColor(.primary)
+                .foregroundColor(foreground)
                 .frame(width: 24, height: 24)
-                .background(Circle().fill(Color.primary.opacity(0.08)))
+                .background(Circle().fill(tint))
         }
         .buttonStyle(.plain)
         .help(help)

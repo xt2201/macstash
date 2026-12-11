@@ -24,6 +24,9 @@ public final class ScreenshotShelfPanelController {
         manager.onNewCaptureDetected = { [weak self] item in
             self?.showEdgePeek(item: item)
         }
+        manager.onOCRCompleted = { [weak self] itemID in
+            self?.extendEdgePeekIfShowing(for: itemID)
+        }
     }
 
     public var isPresented: Bool {
@@ -346,7 +349,7 @@ public final class ScreenshotShelfPanelController {
         edgePeekTimer?.invalidate()
         let timer = Timer(timeInterval: 0.2, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
-                guard let self, !self.isEdgePeekHovered else { return }
+                guard let self, !self.isEdgePeekHovered, !self.manager.isAnyOCRProcessing else { return }
                 if ProcessInfo.processInfo.systemUptime >= self.edgePeekDeadlineUptime {
                     self.dismissEdgePeek()
                 }
@@ -354,6 +357,17 @@ public final class ScreenshotShelfPanelController {
         }
         RunLoop.main.add(timer, forMode: .common)
         edgePeekTimer = timer
+    }
+
+    private func extendEdgePeekIfShowing(for itemID: String) {
+        guard edgePeekPanel?.isVisible == true, manager.activePeekItem?.id == itemID else { return }
+        let minDeadline = ProcessInfo.processInfo.systemUptime + 3.0
+        if edgePeekDeadlineUptime < minDeadline {
+            edgePeekDeadlineUptime = minDeadline
+        }
+        if isEdgePeekHovered && edgePeekRemainingOnPause < 3.0 {
+            edgePeekRemainingOnPause = 3.0
+        }
     }
 
     private func setEdgePeekHovered(_ hovered: Bool) {
@@ -384,6 +398,6 @@ private struct PreviewPanelRootWrapper: View {
     @ObservedObject var manager: ScreenshotShelfManager
 
     var body: some View {
-        ScreenshotHoverPreviewView(appState: appState, item: manager.hoveredItem)
+        ScreenshotHoverPreviewView(appState: appState, manager: manager, item: manager.hoveredItem)
     }
 }

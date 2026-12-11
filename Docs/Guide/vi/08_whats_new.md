@@ -1,5 +1,14 @@
 # Lịch Sử Phiên Bản & Tính Năng Mới
 
+## Phiên bản 2.26.1 (2026-12-11)
+
+### Phản Hồi OCR Realtime & Tối Ưu Edge Peek
+
+- **Trạng Thái Xử Lý Tức Thì & Xem Trước Văn Bản Đã Trích Xuất**: Khi bấm nút OCR (hoặc nhấn `T`), nút bấm và thanh trạng thái lập tức chuyển sang vòng xoay đang xử lý, sau đó đổi thành dấu tick xanh kèm đoạn trích văn bản vừa chép vào Clipboard (hoặc cảnh báo cam/đỏ nếu ảnh không có chữ hoặc lỗi).
+- **Trạng Thái Trực Tiếp & Giữ Thời Gian Trên Edge Peek**: Thẻ tự hé ở cạnh màn hình giờ hiển thị trực tiếp trạng thái Copy/OCR, tự tạm dừng đếm ngược khi đang OCR và gia hạn hiển thị sau khi hoàn tất để bạn biết chắc chắn kết quả mà không cần bấm thử `Cmd+V`.
+
+---
+
 ## Phiên bản 2.26.0 (2026-12-10)
 
 ### Kho Ảnh Chụp (Screenshot Shelf): Xem Nhanh, Kéo Thả Native & OCR Cục Bộ

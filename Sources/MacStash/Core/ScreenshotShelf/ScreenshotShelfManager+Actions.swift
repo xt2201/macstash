@@ -63,16 +63,17 @@ extension ScreenshotShelfManager {
                 item.setData(tiffData, forType: .tiff)
             }
             pasteboard.writeObjects([item])
-            showToast(localized("shelf.toast.copied"))
+            showToast(localized("shelf.toast.copied"), style: .success)
         } else {
             let urls = targetItems.map { $0.url as NSURL }
             pasteboard.writeObjects(urls)
             if targetItems.count == 1 {
-                showToast(localized("shelf.toast.copied"))
+                showToast(localized("shelf.toast.copied"), style: .success)
             } else {
-                showToast(String(format: localized("shelf.toast.copiedMultiple"), targetItems.count))
+                showToast(String(format: localized("shelf.toast.copiedMultiple"), targetItems.count), style: .success)
             }
         }
+        markCopiedFeedback(for: targetItems.map(\.id))
         HapticManager.shared.performDetentTick(intensity: AppState.shared.effectiveHapticIntensity)
     }
 
@@ -80,12 +81,22 @@ extension ScreenshotShelfManager {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         pasteboard.setString(item.url.path, forType: .string)
-        showToast(localized("shelf.toast.copiedPath"))
+        showToast(localized("shelf.toast.copiedPath"), style: .success)
+        markCopiedFeedback(for: [item.id])
         HapticManager.shared.performDetentTick(intensity: AppState.shared.effectiveHapticIntensity)
     }
 
     public func runOCR(for item: ScreenshotMediaItem) {
         guard item.kind == .image else { return }
+        guard ocrStatuses[item.id] != .processing else { return }
+
+        ocrResetWorkItems[item.id]?.cancel()
+        ocrResetWorkItems.removeValue(forKey: item.id)
+        ocrStatuses[item.id] = .processing
+        showToast(localized("shelf.toast.ocrProcessing"), style: .processing, autoDismiss: false)
+        HapticManager.shared.performDetentTick(intensity: AppState.shared.effectiveHapticIntensity)
+
+        let itemID = item.id
         let url = item.url
         Task { [weak self] in
             do {
@@ -94,18 +105,31 @@ extension ScreenshotShelfManager {
                 await MainActor.run {
                     guard let self else { return }
                     if trimmed.isEmpty {
-                        self.showToast(self.localized("shelf.toast.ocrEmpty"))
+                        self.ocrStatuses[itemID] = .empty
+                        self.showToast(self.localized("shelf.toast.ocrEmpty"), style: .warning, duration: 2.6)
                     } else {
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString(trimmed, forType: .string)
-                        self.showToast(String(format: self.localized("shelf.toast.ocrSuccess"), trimmed.count))
+                        let snippet = Self.compactOCRPreview(trimmed, maxLength: 32)
+                        self.ocrStatuses[itemID] = .succeeded(charCount: trimmed.count, preview: snippet)
+                        self.showToast(
+                            String(format: self.localized("shelf.toast.ocrSuccessSnippet"), trimmed.count, snippet),
+                            style: .success,
+                            duration: 3.2
+                        )
                         HapticManager.shared.performBoundaryClick(intensity: AppState.shared.effectiveHapticIntensity)
                     }
+                    self.onOCRCompleted?(itemID)
+                    self.scheduleOCRStatusReset(for: itemID, after: 2.8)
                 }
             } catch {
                 AppLogger.screenshotShelf.warning("OCR failed for \(url.lastPathComponent, privacy: .public): \(error.localizedDescription, privacy: .public)")
                 await MainActor.run {
-                    self?.showToast(self?.localized("shelf.toast.ocrFailed") ?? "OCR failed")
+                    guard let self else { return }
+                    self.ocrStatuses[itemID] = .failed
+                    self.showToast(self.localized("shelf.toast.ocrFailed"), style: .error, duration: 2.6)
+                    self.onOCRCompleted?(itemID)
+                    self.scheduleOCRStatusReset(for: itemID, after: 2.6)
                 }
             }
         }
@@ -140,7 +164,7 @@ extension ScreenshotShelfManager {
             if let activePeek = activePeekItem, trashedIDs.contains(activePeek.id) {
                 activePeekItem = nil
             }
-            showToast(localized("shelf.toast.trashed"))
+            showToast(localized("shelf.toast.trashed"), style: .success)
             HapticManager.shared.performBoundaryClick(intensity: AppState.shared.effectiveHapticIntensity)
             refresh(triggerAutoPeek: false)
         }
@@ -239,14 +263,56 @@ extension ScreenshotShelfManager {
         }
     }
 
-    public func showToast(_ message: String) {
+    public func showToast(
+        _ message: String,
+        style: ShelfToast.Style = .success,
+        autoDismiss: Bool = true,
+        duration: TimeInterval = 2.4
+    ) {
         toastClearWorkItem?.cancel()
-        toastMessage = message
+        toast = ShelfToast(message: message, style: style)
+        guard autoDismiss else {
+            toastClearWorkItem = nil
+            return
+        }
         let item = DispatchWorkItem { [weak self] in
-            self?.toastMessage = nil
+            self?.toast = nil
         }
         toastClearWorkItem = item
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.2, execute: item)
+        DispatchQueue.main.asyncAfter(deadline: .now() + duration, execute: item)
+    }
+
+    private func markCopiedFeedback(for itemIDs: [String]) {
+        for id in itemIDs {
+            copyResetWorkItems[id]?.cancel()
+            copiedItemIDs.insert(id)
+            let work = DispatchWorkItem { [weak self] in
+                self?.copiedItemIDs.remove(id)
+                self?.copyResetWorkItems.removeValue(forKey: id)
+            }
+            copyResetWorkItems[id] = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.6, execute: work)
+        }
+    }
+
+    private func scheduleOCRStatusReset(for itemID: String, after delay: TimeInterval) {
+        ocrResetWorkItems[itemID]?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            self?.ocrStatuses.removeValue(forKey: itemID)
+            self?.ocrResetWorkItems.removeValue(forKey: itemID)
+        }
+        ocrResetWorkItems[itemID] = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    private static func compactOCRPreview(_ text: String, maxLength: Int) -> String {
+        let singleLine = text
+            .components(separatedBy: .whitespacesAndNewlines)
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+        guard singleLine.count > maxLength else { return singleLine }
+        let idx = singleLine.index(singleLine.startIndex, offsetBy: maxLength)
+        return String(singleLine[..<idx]) + "..."
     }
 
     private func localized(_ key: String) -> String {

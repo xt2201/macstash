@@ -5,6 +5,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [2.26.1] - 2026-12-11
+
+### Fixed
+- **Realtime OCR Feedback Across All Screenshot Shelf Surfaces (`ScreenshotShelfManager`, `ScreenshotOCRService`, `ScreenshotItemTileView`, `ScreenshotEdgePeekView`, `ScreenshotShelfView`, `ScreenshotHoverPreviewView`, `ScreenshotShelfPanelController`)**:
+  - Added per-item `OCRItemStatus` (`.processing`, `.succeeded(charCount, preview)`, `.empty`, `.failed`) and structured `ShelfToast` styling so clicking OCR immediately switches the button into an animated spinner and displays live extraction status, followed by a green checkmark and a real-time text snippet preview of the extracted clipboard content (or amber/red status on empty/error).
+  - Added full OCR/Copy visual status indicators and timer pause/extension (`+3.0s` after completion) on `ScreenshotEdgePeekView` so Edge Peek never auto-dismisses mid-OCR and clearly confirms results inline.
+  - Fixed action-strip hover stability when moving the pointer from tile thumbnails onto quick-action buttons, and simplified `ScreenshotOCRService` to perform synchronous `VNImageRequestHandler.perform([request])` off the main thread without risky continuation wrapping.
+
+---
+
 ## [2.26.0] - 2026-12-10
 
 ### Added

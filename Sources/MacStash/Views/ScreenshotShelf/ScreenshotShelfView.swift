@@ -52,21 +52,22 @@ public struct ScreenshotShelfView: View {
             .frame(width: panelWidth, height: panelHeight)
             .liquidGlass(cornerRadius: 18, tint: .cyan, specularIntensity: 1.1, causticOpacity: 0.18)
 
-            if let toast = manager.toastMessage {
-                statusToastPill(text: toast, icon: "checkmark.circle.fill", tint: .green)
+            if let toast = manager.toast {
+                toastPillView(for: toast)
                     .padding(.bottom, 10)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             } else if manager.selectedIDs.count > 1 {
                 statusToastPill(
                     text: String(format: appState.localized("shelf.selectedCount"), manager.selectedIDs.count),
                     icon: "square.stack.3d.up.fill",
-                    tint: .accentColor
+                    tint: .accentColor,
+                    isSpinning: false
                 )
                 .padding(.bottom, 10)
                 .transition(.opacity)
             }
         }
-        .animation(.spring(response: 0.24, dampingFraction: 0.86), value: manager.toastMessage)
+        .animation(.spring(response: 0.24, dampingFraction: 0.86), value: manager.toast)
         .animation(.spring(response: 0.24, dampingFraction: 0.86), value: manager.layoutMode)
         .macStashTheme(appState.resolvedColorScheme)
     }
@@ -371,19 +372,42 @@ public struct ScreenshotShelfView: View {
         .padding(.horizontal, 6)
     }
 
-    private func statusToastPill(text: String, icon: String, tint: Color) -> some View {
+    @ViewBuilder
+    private func toastPillView(for toast: ScreenshotShelfManager.ShelfToast) -> some View {
+        switch toast.style {
+        case .processing:
+            statusToastPill(text: toast.message, icon: "text.viewfinder", tint: .cyan, isSpinning: true)
+        case .success:
+            statusToastPill(text: toast.message, icon: "checkmark.circle.fill", tint: .green, isSpinning: false)
+        case .warning:
+            statusToastPill(text: toast.message, icon: "exclamationmark.triangle.fill", tint: .orange, isSpinning: false)
+        case .error:
+            statusToastPill(text: toast.message, icon: "xmark.octagon.fill", tint: .red, isSpinning: false)
+        }
+    }
+
+    private func statusToastPill(text: String, icon: String, tint: Color, isSpinning: Bool) -> some View {
         HStack(spacing: 6) {
-            Image(systemName: icon)
-                .font(.system(size: 11, weight: .bold))
-                .foregroundColor(tint)
+            if isSpinning {
+                ProgressView()
+                    .controlSize(.mini)
+                    .scaleEffect(0.8)
+            } else {
+                Image(systemName: icon)
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundColor(tint)
+            }
             Text(text)
                 .font(.system(size: 11, weight: .semibold))
                 .monospacedDigit()
                 .foregroundColor(.primary)
+                .lineLimit(1)
+                .truncationMode(.tail)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 5)
-        .liquidGlass(cornerRadius: 14, tint: tint, specularIntensity: 0.9, causticOpacity: 0.14)
+        .frame(maxWidth: Defaults.ScreenshotShelf.filmstripWidthPoints - 36)
+        .liquidGlass(cornerRadius: 14, tint: tint, specularIntensity: 0.9, causticOpacity: 0.16)
         .allowsHitTesting(false)
     }
 }

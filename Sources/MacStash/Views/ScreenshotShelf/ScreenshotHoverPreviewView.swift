@@ -6,13 +6,15 @@ import MacStashDesignSystem
 
 public struct ScreenshotHoverPreviewView: View {
     @ObservedObject var appState: AppState
+    @ObservedObject var manager: ScreenshotShelfManager
     public let item: ScreenshotMediaItem?
 
     @State private var previewImage: NSImage? = nil
     @State private var isMuted: Bool = true
 
-    public init(appState: AppState, item: ScreenshotMediaItem?) {
+    public init(appState: AppState, manager: ScreenshotShelfManager = .shared, item: ScreenshotMediaItem?) {
         self.appState = appState
+        self.manager = manager
         self.item = item
     }
 
@@ -40,6 +42,12 @@ public struct ScreenshotHoverPreviewView: View {
                             .padding(8)
                             .help(appState.localized(isMuted ? "shelf.action.unmute" : "shelf.action.mute"))
                             .accessibilityLabel(appState.localized(isMuted ? "shelf.action.unmute" : "shelf.action.mute"))
+                        }
+
+                        if let status = manager.ocrStatuses[item.id] {
+                            previewOCRStatusPill(status: status)
+                                .padding(8)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                         }
                     }
                     .padding(8)
@@ -123,6 +131,43 @@ public struct ScreenshotHoverPreviewView: View {
                 .monospacedDigit()
                 .foregroundColor(.secondary)
         }
+    }
+
+    @ViewBuilder
+    private func previewOCRStatusPill(status: ScreenshotShelfManager.OCRItemStatus) -> some View {
+        let (text, icon, tint, spinning): (String, String, Color, Bool) = {
+            switch status {
+            case .processing:
+                return (appState.localized("shelf.toast.ocrProcessing"), "text.viewfinder", .cyan, true)
+            case .succeeded(let count, let preview):
+                return (String(format: appState.localized("shelf.toast.ocrSuccessSnippet"), count, preview), "checkmark.circle.fill", .green, false)
+            case .empty:
+                return (appState.localized("shelf.toast.ocrEmpty"), "exclamationmark.triangle.fill", .orange, false)
+            case .failed:
+                return (appState.localized("shelf.toast.ocrFailed"), "xmark.octagon.fill", .red, false)
+            }
+        }()
+
+        HStack(spacing: 5) {
+            if spinning {
+                ProgressView()
+                    .controlSize(.mini)
+                    .scaleEffect(0.75)
+            } else {
+                Image(systemName: icon)
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundColor(tint)
+            }
+            Text(text)
+                .font(.system(size: 10.5, weight: .semibold))
+                .monospacedDigit()
+                .foregroundColor(.white)
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 9)
+        .padding(.vertical, 5)
+        .background(Capsule().fill(Color.black.opacity(0.75)))
+        .overlay(Capsule().strokeBorder(tint.opacity(0.55), lineWidth: 0.8))
     }
 }
 

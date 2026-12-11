@@ -18,6 +18,7 @@ public struct ScreenshotItemTileView: View {
 
     @State private var thumbnail: NSImage? = nil
     @State private var isHovered: Bool = false
+    @State private var isButtonStripHovered: Bool = false
 
     public init(
         manager: ScreenshotShelfManager,
@@ -78,7 +79,9 @@ public struct ScreenshotItemTileView: View {
                 },
                 onHoverChanged: { hovering in
                     isHovered = hovering
-                    onHoverChanged(item, hovering)
+                    if hovering || !isButtonStripHovered {
+                        onHoverChanged(item, hovering)
+                    }
                 },
                 onDragBegan: onDragBegan,
                 onDragMoved: onDragMoved,
@@ -153,6 +156,10 @@ public struct ScreenshotItemTileView: View {
     private var overlaysLayer: some View {
         VStack(spacing: 0) {
             // Top bar: Pin badge (left) + Quick hover actions (right)
+            let ocrStatus = manager.ocrStatuses[item.id]
+            let isCopied = manager.copiedItemIDs.contains(item.id)
+            let showActions = isHovered || isButtonStripHovered || isSelected || ocrStatus != nil || isCopied
+
             HStack(alignment: .top, spacing: 4) {
                 if isPinned {
                     Image(systemName: "pin.fill")
@@ -165,10 +172,11 @@ public struct ScreenshotItemTileView: View {
 
                 Spacer(minLength: 2)
 
-                if isHovered || isSelected {
+                if showActions {
                     HStack(spacing: 3) {
                         quickActionButton(
-                            systemImage: "doc.on.doc.fill",
+                            systemImage: isCopied ? "checkmark" : "doc.on.doc.fill",
+                            tint: isCopied ? Color.green.opacity(0.92) : Color.black.opacity(0.68),
                             help: appState.localized("shelf.action.copy")
                         ) {
                             let targets = manager.resolvedActionItems(primaryItem: item)
@@ -176,20 +184,19 @@ public struct ScreenshotItemTileView: View {
                         }
 
                         if item.kind == .image {
-                            quickActionButton(
-                                systemImage: "text.viewfinder",
-                                help: appState.localized("shelf.action.ocr")
-                            ) {
-                                manager.runOCR(for: item)
-                            }
+                            ocrQuickActionButton(status: ocrStatus)
                         }
 
                         quickActionButton(
                             systemImage: isPinned ? "pin.slash.fill" : "pin.fill",
+                            tint: Color.black.opacity(0.68),
                             help: appState.localized(isPinned ? "shelf.action.unpinItem" : "shelf.action.pinItem")
                         ) {
                             manager.togglePin(for: item)
                         }
+                    }
+                    .onHover { hovering in
+                        isButtonStripHovered = hovering
                     }
                     .transition(.opacity.combined(with: .scale(scale: 0.9)))
                 }
@@ -239,6 +246,7 @@ public struct ScreenshotItemTileView: View {
 
     private func quickActionButton(
         systemImage: String,
+        tint: Color,
         help: String,
         action: @escaping () -> Void
     ) -> some View {
@@ -247,12 +255,58 @@ public struct ScreenshotItemTileView: View {
                 .font(.system(size: 9, weight: .bold))
                 .foregroundColor(.white)
                 .frame(width: 20, height: 20)
-                .background(Circle().fill(Color.black.opacity(0.68)))
-                .overlay(Circle().strokeBorder(Color.white.opacity(0.22), lineWidth: 0.6))
+                .background(Circle().fill(tint))
+                .overlay(Circle().strokeBorder(Color.white.opacity(0.26), lineWidth: 0.6))
         }
         .buttonStyle(.plain)
         .help(help)
         .accessibilityLabel(help)
+    }
+
+    private func ocrQuickActionButton(status: ScreenshotShelfManager.OCRItemStatus?) -> some View {
+        let bgColor: Color
+        let symbol: String
+        switch status {
+        case .processing:
+            bgColor = Color.cyan.opacity(0.92)
+            symbol = "text.viewfinder"
+        case .succeeded:
+            bgColor = Color.green.opacity(0.92)
+            symbol = "checkmark"
+        case .empty:
+            bgColor = Color.orange.opacity(0.92)
+            symbol = "exclamationmark"
+        case .failed:
+            bgColor = Color.red.opacity(0.92)
+            symbol = "xmark"
+        case nil:
+            bgColor = Color.black.opacity(0.68)
+            symbol = "text.viewfinder"
+        }
+
+        return Button {
+            manager.runOCR(for: item)
+        } label: {
+            ZStack {
+                Circle().fill(bgColor)
+                if status == .processing {
+                    ProgressView()
+                        .controlSize(.mini)
+                        .colorScheme(.dark)
+                        .scaleEffect(0.7)
+                } else {
+                    Image(systemName: symbol)
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundColor(.white)
+                }
+            }
+            .frame(width: 20, height: 20)
+            .overlay(Circle().strokeBorder(Color.white.opacity(0.28), lineWidth: 0.6))
+        }
+        .buttonStyle(.plain)
+        .disabled(status == .processing)
+        .help(appState.localized("shelf.action.ocr"))
+        .accessibilityLabel(appState.localized("shelf.action.ocr"))
     }
 
     private var borderColor: Color {

@@ -20,6 +20,30 @@ public final class ScreenshotShelfManager: ObservableObject {
         case record
     }
 
+    public enum OCRItemStatus: Equatable {
+        case processing
+        case succeeded(charCount: Int, preview: String)
+        case empty
+        case failed
+    }
+
+    public struct ShelfToast: Equatable {
+        public enum Style: Equatable {
+            case processing
+            case success
+            case warning
+            case error
+        }
+
+        public let message: String
+        public let style: Style
+
+        public init(message: String, style: Style) {
+            self.message = message
+            self.style = style
+        }
+    }
+
     @Published public private(set) var items: [ScreenshotMediaItem] = []
     @Published public var selectedIDs: Set<String> = []
     @Published public var focusedIndex: Int? = nil
@@ -30,13 +54,16 @@ public final class ScreenshotShelfManager: ObservableObject {
     @Published public var isPinnedOpen: Bool = false
     @Published public var hoveredItem: ScreenshotMediaItem? = nil
     @Published public var activePeekItem: ScreenshotMediaItem? = nil
-    @Published public internal(set) var toastMessage: String? = nil
+    @Published public internal(set) var toast: ShelfToast? = nil
+    @Published public internal(set) var ocrStatuses: [String: OCRItemStatus] = [:]
+    @Published public internal(set) var copiedItemIDs: Set<String> = []
     @Published public var isDraggingOut: Bool = false
     @Published public private(set) var resolvedFolderPath: String = ""
     @Published public private(set) var systemDetectedPath: String = ""
     @Published public private(set) var isUsingSystemFolder: Bool = true
 
     public var onNewCaptureDetected: (@MainActor (ScreenshotMediaItem) -> Void)?
+    public var onOCRCompleted: (@MainActor (String) -> Void)?
 
     private let watcher = ScreenshotFolderWatcher()
     private var activeSecurityScopedURL: URL?
@@ -45,6 +72,8 @@ public final class ScreenshotShelfManager: ObservableObject {
     private var knownFilePaths: Set<String> = []
     private var hasCompletedBaselineScan: Bool = false
     var toastClearWorkItem: DispatchWorkItem?
+    var ocrResetWorkItems: [String: DispatchWorkItem] = [:]
+    var copyResetWorkItems: [String: DispatchWorkItem] = [:]
     private var scanGeneration: Int = 0
 
     private init() {}
@@ -60,6 +89,14 @@ public final class ScreenshotShelfManager: ObservableObject {
 
     public func isPinned(_ item: ScreenshotMediaItem) -> Bool {
         currentConfig.pinnedFilePaths.contains(item.id)
+    }
+
+    public func isOCRProcessing(_ itemID: String) -> Bool {
+        ocrStatuses[itemID] == .processing
+    }
+
+    public var isAnyOCRProcessing: Bool {
+        ocrStatuses.values.contains { $0 == .processing }
     }
 
     public func applySettings(isEnabled: Bool, config: ScreenshotShelfConfig) {
@@ -129,6 +166,10 @@ public final class ScreenshotShelfManager: ObservableObject {
         watcher.stop()
         releaseSecurityScopedAccess()
         toastClearWorkItem?.cancel()
+        ocrResetWorkItems.values.forEach { $0.cancel() }
+        ocrResetWorkItems.removeAll()
+        copyResetWorkItems.values.forEach { $0.cancel() }
+        copyResetWorkItems.removeAll()
         Task {
             await ScreenshotThumbnailCache.shared.purgeMemoryCache()
         }

@@ -15,6 +15,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     private let appState = AppState.shared
     private var cancellables = Set<AnyCancellable>()
     private var lastPopoverCloseUptime: TimeInterval = -1.0
+    private var lastPopoverOpenUptime: TimeInterval = -1.0
     private var latestMeasuredPopoverHeight: CGFloat = 0
     private var cachedMenuBarImages: [String: NSImage] = [:]
     nonisolated(unsafe) private var globalOutsideClickMonitor: Any?
@@ -400,11 +401,15 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         let now = ProcessInfo.processInfo.systemUptime
         let sinceClose = lastPopoverCloseUptime >= 0 ? (now - lastPopoverCloseUptime) : 10.0
 
+        let isPopoverVisible = (popover?.isShown ?? false)
+            && (popover?.contentViewController?.view.window?.isVisible ?? true)
+
         let outcome = StatusItemClickPolicy.resolve(
             isSecondaryClick: isSecondary,
-            isPopoverShown: popover?.isShown ?? false,
+            isPopoverShown: isPopoverVisible,
             secondsSincePopoverClosed: sinceClose
         )
+        AppLogger.lifecycle.debug("Status item click outcome=\(String(describing: outcome)) secondary=\(isSecondary) visible=\(isPopoverVisible)")
 
         switch outcome {
         case .toggleKeepAwake:
@@ -436,6 +441,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 
         if let buttonWin = button.window, buttonWin.screen == targetScreen {
             cleanupAnchorWindow()
+            lastPopoverOpenUptime = ProcessInfo.processInfo.systemUptime
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
             popover.contentViewController?.view.window?.makeKey()
             clampPopoverWindow(on: targetScreen)
@@ -482,6 +488,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 
         self.anchorWindow = anchor
         updatePopoverContentSize(on: screen)
+        lastPopoverOpenUptime = ProcessInfo.processInfo.systemUptime
         popover?.show(relativeTo: anchorView.bounds, of: anchorView, preferredEdge: .minY)
         popover?.contentViewController?.view.window?.makeKey()
 
@@ -564,6 +571,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             window.titlebarAppearsTransparent = false
             window.center()
             window.isReleasedWhenClosed = false
+            window.delegate = self
 
             let settingsView = SettingsView(appState: appState)
             window.contentView = NSHostingView(rootView: settingsView)
@@ -593,6 +601,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             window.title = appState.localized("guide.windowTitle")
             window.center()
             window.isReleasedWhenClosed = false
+            window.delegate = self
 
             let guideView = UserGuideView(appState: appState)
             window.contentView = NSHostingView(rootView: guideView)
@@ -617,6 +626,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             window.title = appState.localized("onboarding.windowTitle")
             window.center()
             window.isReleasedWhenClosed = false
+            window.delegate = self
 
             let onboardingView = OnboardingView(appState: appState) { [weak self] in
                 self?.onboardingWindow?.close()
@@ -657,7 +667,8 @@ extension AppDelegate: NSPopoverDelegate {
     private func isPointInStatusButton(_ screenPoint: NSPoint) -> Bool {
         guard let button = statusItem?.button,
               let win = button.window else { return false }
-        let rect = win.convertToScreen(button.bounds)
+        let rectInWindow = button.convert(button.bounds, to: nil)
+        let rect = win.convertToScreen(rectInWindow)
         return rect.contains(screenPoint)
     }
 
@@ -667,6 +678,10 @@ extension AppDelegate: NSPopoverDelegate {
         globalOutsideClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self else { return }
+                if self.lastPopoverOpenUptime >= 0,
+                   ProcessInfo.processInfo.systemUptime - self.lastPopoverOpenUptime < 0.12 {
+                    return
+                }
                 let mouseLoc = NSEvent.mouseLocation
                 if let popWin = self.popover?.contentViewController?.view.window,
                    popWin.frame.contains(mouseLoc) {
@@ -741,6 +756,19 @@ extension AppDelegate: NSPopoverDelegate {
         if let obs = appResignActiveObserver {
             NotificationCenter.default.removeObserver(obs)
             appResignActiveObserver = nil
+        }
+    }
+}
+
+extension AppDelegate: NSWindowDelegate {
+    public func windowWillClose(_ notification: Notification) {
+        guard let closedWindow = notification.object as? NSWindow else { return }
+        if closedWindow === settingsWindow {
+            closedWindow.contentView = nil
+            settingsWindow = nil
+        } else if closedWindow === helpWindow {
+            closedWindow.contentView = nil
+            helpWindow = nil
         }
     }
 }

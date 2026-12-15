@@ -485,6 +485,11 @@ final class MediaPlaybackService: ObservableObject {
 
     private func apply(_ state: MediaPlaybackState?) {
         guard let state else {
+            let needsClear = statesByBundleIdentifier.values.contains { existing in
+                existing.hasContent || existing.isAvailable || existing.isPlaying || existing.artwork != nil
+            }
+            guard needsClear else { return }
+
             let now = Date()
             statesByBundleIdentifier = statesByBundleIdentifier.mapValues { existingState in
                 var updatedState = existingState
@@ -499,6 +504,19 @@ final class MediaPlaybackService: ObservableObject {
                 updatedState.lastUpdated = now
                 return updatedState
             }
+            return
+        }
+
+        if let existing = statesByBundleIdentifier[state.bundleIdentifier],
+           existing.title == state.title,
+           existing.artist == state.artist,
+           existing.album == state.album,
+           existing.displayName == state.displayName,
+           existing.isPlaying == state.isPlaying,
+           existing.isAvailable == state.isAvailable,
+           abs(existing.duration - state.duration) < 0.05,
+           abs(existing.currentTime - state.currentTime) < 0.25,
+           existing.artwork == state.artwork {
             return
         }
 
@@ -524,17 +542,18 @@ final class MediaPlaybackService: ObservableObject {
         }
         let existingArtwork = statesByBundleIdentifier[bid]?.artwork
         let resolvedArtwork: MediaArtwork?
-        if let artworkImage,
-           let tiff = artworkImage.tiffRepresentation,
-           let rep = NSBitmapImageRep(data: tiff),
-           let png = rep.representation(using: .png, properties: [:]) {
-            if existingArtwork?.image.size == artworkImage.size,
+        if let artworkImage {
+            if let existingArtwork,
+               existingArtwork.image.size == artworkImage.size,
                let oldTitle = statesByBundleIdentifier[bid]?.title,
-               oldTitle == title,
-               let existingArtwork {
+               oldTitle == title {
                 resolvedArtwork = existingArtwork
-            } else {
+            } else if let tiff = artworkImage.tiffRepresentation,
+                      let rep = NSBitmapImageRep(data: tiff),
+                      let png = rep.representation(using: .png, properties: [:]) {
                 resolvedArtwork = MediaArtwork(data: png)
+            } else {
+                resolvedArtwork = nil
             }
         } else {
             resolvedArtwork = nil

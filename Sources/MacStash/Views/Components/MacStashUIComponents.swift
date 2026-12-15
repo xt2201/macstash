@@ -308,6 +308,7 @@ public struct AppPickerMenu: View {
     private let runningSectionTitle: String
     private let browseTitle: String
     private let onSelect: @MainActor (AppPickerHelper.PickedApp) -> Void
+    @State private var runningApps: [AppPickerHelper.PickedApp] = []
 
     public init(
         title: String,
@@ -323,10 +324,9 @@ public struct AppPickerMenu: View {
 
     public var body: some View {
         Menu(title) {
-            let running = AppPickerHelper.runningUserApps()
-            if !running.isEmpty {
+            if !runningApps.isEmpty {
                 Section(runningSectionTitle) {
-                    ForEach(running) { app in
+                    ForEach(runningApps) { app in
                         Button(app.name) {
                             onSelect(app)
                         }
@@ -341,6 +341,15 @@ public struct AppPickerMenu: View {
                     }
                 }
             }
+        }
+        .onAppear {
+            runningApps = AppPickerHelper.runningUserApps()
+        }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didLaunchApplicationNotification)) { _ in
+            runningApps = AppPickerHelper.runningUserApps()
+        }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didTerminateApplicationNotification)) { _ in
+            runningApps = AppPickerHelper.runningUserApps()
         }
     }
 }

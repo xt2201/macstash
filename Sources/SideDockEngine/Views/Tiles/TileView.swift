@@ -47,7 +47,11 @@ struct TileView: View {
     @State private var isHovering = false
     @State private var isTooltipPresented = false
     @State private var tooltipDelayTask: Task<Void, Never>?
-    @State private var globalTileFrame: CGRect = .zero
+    @State private var globalTileFrameBox = TileFrameBox()
+
+    private var globalTileFrame: CGRect {
+        globalTileFrameBox.rect
+    }
     @State private var isFolderPopoverPresented = false
     @State private var isFolderListMenuPresented = false
     @State private var isAppFolderPopoverPresented = false
@@ -421,7 +425,7 @@ struct TileView: View {
             let opacity = preferences.effectiveTileHoverBackgroundOpacity
             ZStack {
                 if let url = preferences.effectiveTileHoverBackgroundImageURL,
-                   let image = NSImage(contentsOf: url) {
+                   let image = IconCacheService.shared.image(forImageFileURL: url) {
                     Image(nsImage: image)
                         .resizable()
                         .scaledToFill()
@@ -465,7 +469,7 @@ struct TileView: View {
             let opacity = preferences.effectiveTileActiveBackgroundOpacity
             ZStack {
                 if let url = preferences.effectiveTileActiveBackgroundImageURL,
-                   let image = NSImage(contentsOf: url) {
+                   let image = IconCacheService.shared.image(forImageFileURL: url) {
                     Image(nsImage: image)
                         .resizable()
                         .scaledToFill()
@@ -580,13 +584,15 @@ struct TileView: View {
             .onGeometryChange(for: CGRect.self) { proxy in
                 proxy.frame(in: .global)
             } action: { newFrame in
-                globalTileFrame = newFrame
+                globalTileFrameBox.rect = newFrame
             }
             .onChange(of: isHovering) { isHovering in
                 TilePressService.shared.registerHover(tileID: tile.id, isHovering: isHovering)
                 updateWidgetExpansionPresentation(isHovering: isHovering, sourceFrame: globalTileFrame)
             }
             .onDisappear {
+                tooltipDelayTask?.cancel()
+                tooltipDelayTask = nil
                 widgetExpansionTask?.cancel()
                 widgetExpansionTask = nil
                 windowPreviewDelayTask?.cancel()
@@ -649,7 +655,7 @@ struct TileView: View {
                         title: tooltipTitle,
                         isPresented: isTooltipPresented,
                         preferredEdge: inwardPopoverEdge,
-                        repositionKey: effectiveTileSize
+                        repositionKey: isTooltipPresented ? (effectiveTileSize / 4).rounded() : 0
                     )
                     .allowsHitTesting(false)
                 }
@@ -918,7 +924,7 @@ struct TileView: View {
             return nil
         }
 
-        return NSImage(contentsOf: url)
+        return IconCacheService.shared.image(forImageFileURL: url)
     }
 
     private var contentPadding: CGFloat {
@@ -1373,6 +1379,8 @@ struct TileView: View {
         }
     }
 
+    private static let tooltipShowDelay: Duration = .milliseconds(120)
+
     private func updateTooltipPresentation() {
         tooltipDelayTask?.cancel()
         tooltipDelayTask = nil
@@ -1391,7 +1399,22 @@ struct TileView: View {
             return
         }
 
-        isTooltipPresented = true
+        guard !isTooltipPresented else { return }
+
+        tooltipDelayTask = Task { @MainActor in
+            try? await Task.sleep(for: Self.tooltipShowDelay)
+            guard !Task.isCancelled else { return }
+            guard isHovering,
+                  tooltipTitle != nil,
+                  !isFolderPopoverPresented,
+                  !isFolderListMenuPresented,
+                  !isAppFolderPopoverPresented,
+                  !isAppFolderListMenuPresented,
+                  !isContextMenuPresented,
+                  windowPreview.activeSourceTileID != tile.id
+            else { return }
+            isTooltipPresented = true
+        }
     }
 
     private var tileContentKindDescription: String {
@@ -2467,6 +2490,7 @@ private struct TileTooltipPopoverPresenter: NSViewRepresentable {
         private let popover = NSPopover()
         private var preferredEdge: NSRectEdge
         private var currentTitle: String
+        private var lastAnchorRect: NSRect?
 
         init(title: String, preferredEdge: NSRectEdge) {
             self.preferredEdge = preferredEdge
@@ -2498,14 +2522,27 @@ private struct TileTooltipPopoverPresenter: NSViewRepresentable {
             guard view.window != nil else { return }
             let anchorRect = anchorRect(in: view.bounds)
             if popover.isShown {
-                popover.positioningRect = anchorRect
+                if Self.shouldReposition(from: lastAnchorRect, to: anchorRect) {
+                    lastAnchorRect = anchorRect
+                    popover.positioningRect = anchorRect
+                }
             } else {
+                lastAnchorRect = anchorRect
                 popover.show(relativeTo: anchorRect, of: view, preferredEdge: preferredEdge)
             }
         }
 
         func close() {
+            lastAnchorRect = nil
             popover.performClose(nil)
+        }
+
+        private static func shouldReposition(from previous: NSRect?, to next: NSRect) -> Bool {
+            guard let previous else { return true }
+            return abs(previous.minX - next.minX) >= 2
+                || abs(previous.minY - next.minY) >= 2
+                || abs(previous.width - next.width) >= 2
+                || abs(previous.height - next.height) >= 2
         }
 
         private func updateContentSize() {
@@ -2538,6 +2575,10 @@ private struct TileTooltipPopoverPresenter: NSViewRepresentable {
             }
         }
     }
+}
+
+private final class TileFrameBox {
+    var rect: CGRect = .zero
 }
 
 private final class TooltipAnchorView: NSView {

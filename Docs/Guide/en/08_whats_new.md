@@ -1,5 +1,15 @@
 # Release Notes & Changelog
 
+## Version 2.26.2 (2026-12-15)
+
+### Second Dock 120Hz Hover Smoothness & Popover Polish
+
+- **Zero-Jitter Second Dock Hover & Magnification**: Eliminated per-frame full-dock rebuilds, offscreen glass re-compositing, and synchronous tooltip `NSPopover` churn so gliding across Second Dock tiles stays locked at native display refresh rates (up to 120Hz ProMotion).
+- **Stable Headroom Tracking**: Refined pointer fringe bounds via `DockMagnificationFringePolicy` so hovering onto the upper edge of magnified icons never collapses them out from under the cursor, while ignoring empty transparent edges.
+- **Menu Bar & Media Sync Reliability**: Improved menu bar popover click-outside timing, cached running app picker lists, and deduplicated unchanged media playback/artwork updates.
+
+---
+
 ## Version 2.26.1 (2026-12-11)
 
 ### Realtime OCR Feedback & Edge Peek Reliability

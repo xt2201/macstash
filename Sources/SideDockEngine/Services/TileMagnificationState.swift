@@ -48,6 +48,20 @@ final class TileMagnificationState {
         /// Along-axis extent of the item at an index once its icon side is
         /// magnified to the given size.
         var magnifiedExtent: (Int, CGFloat) -> CGFloat
+
+        func hasSameLayout(as other: Context?) -> Bool {
+            guard let other else { return false }
+            return canvasOrigin == other.canvasOrigin
+                && canvasAxisLength == other.canvasAxisLength
+                && contentAxisLength == other.contentAxisLength
+                && centersContent == other.centersContent
+                && isVertical == other.isVertical
+                && items == other.items
+                && spacing == other.spacing
+                && edgePadding == other.edgePadding
+                && restIconSize == other.restIconSize
+                && maxIconSize == other.maxIconSize
+        }
     }
 
     /// Shift applied to the whole tile stack so the icon under the cursor
@@ -78,8 +92,17 @@ final class TileMagnificationState {
     /// rather than mutating observed state in the middle of a view update.
     /// Nil means magnification is suppressed.
     func setContext(_ context: Context?) {
+        let layoutChanged: Bool
+        switch (self.context, context) {
+        case (nil, nil):
+            layoutChanged = false
+        case (let old?, let new?):
+            layoutChanged = !old.hasSameLayout(as: new)
+        default:
+            layoutChanged = true
+        }
         self.context = context
-        guard !isResolveScheduled else { return }
+        guard layoutChanged, !isResolveScheduled else { return }
         isResolveScheduled = true
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }

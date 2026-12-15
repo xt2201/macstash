@@ -11,6 +11,7 @@ public enum SideDockLayoutEngineTests {
         testAutoFitScreenWidthConstraint()
         testReserveSpacePolicy()
         testMagnificationEngineCurve()
+        testMagnificationFringePolicy()
         testAnchoredPopoverGeometry()
     }
 
@@ -171,5 +172,117 @@ public enum SideDockLayoutEngineTests {
             visibleFrame: visible
         )
         TestAssertion.assertTrue(leftOrigin.x >= anchorLeft.maxX, "Left dock popover opens to the right of the tile")
+    }
+
+    private static func testMagnificationFringePolicy() {
+        let hostingSize = CGSize(width: 1440, height: 112)
+        let chromeSize = CGSize(width: 600, height: 64)
+        let leadingInset: CGFloat = 420
+        let trailingInset: CGFloat = 420
+
+        // 1. At rest, empty headroom above chrome must not start magnification
+        TestAssertion.assertFalse(
+            DockMagnificationFringePolicy.containsPointer(
+                CGPoint(x: 720, y: 30),
+                hostingSize: hostingSize,
+                chromeSize: chromeSize,
+                placement: .fixedBottom,
+                alongAxisLeadingInset: leadingInset,
+                alongAxisTrailingInset: trailingInset,
+                activeCrossAxisHeadroom: 48,
+                isTracking: false
+            ),
+            "Resting headroom pointer above bottom chrome must not trigger magnification"
+        )
+
+        // 2. Entering resting chrome inside along-axis bounds must start magnification
+        TestAssertion.assertTrue(
+            DockMagnificationFringePolicy.containsPointer(
+                CGPoint(x: 720, y: 60),
+                hostingSize: hostingSize,
+                chromeSize: chromeSize,
+                placement: .fixedBottom,
+                alongAxisLeadingInset: leadingInset,
+                alongAxisTrailingInset: trailingInset,
+                activeCrossAxisHeadroom: 48,
+                isTracking: false
+            ),
+            "Pointer inside resting bottom chrome starts magnification"
+        )
+
+        // 3. While actively tracking, moving up onto the upper half of a magnified icon stays inside fringe
+        TestAssertion.assertTrue(
+            DockMagnificationFringePolicy.containsPointer(
+                CGPoint(x: 720, y: 20),
+                hostingSize: hostingSize,
+                chromeSize: chromeSize,
+                placement: .fixedBottom,
+                alongAxisLeadingInset: leadingInset,
+                alongAxisTrailingInset: trailingInset,
+                activeAlongAxisGrowth: 40,
+                activeAlongAxisOffset: 0,
+                activeCrossAxisHeadroom: 48,
+                isTracking: true
+            ),
+            "Active magnification retains tracking in headroom above resting chrome"
+        )
+
+        // 4. Empty transparent wings along-axis must not trigger magnification
+        TestAssertion.assertFalse(
+            DockMagnificationFringePolicy.containsPointer(
+                CGPoint(x: 100, y: 80),
+                hostingSize: hostingSize,
+                chromeSize: chromeSize,
+                placement: .fixedBottom,
+                alongAxisLeadingInset: leadingInset,
+                alongAxisTrailingInset: trailingInset,
+                activeCrossAxisHeadroom: 48,
+                isTracking: false
+            ),
+            "Pointer in empty transparent horizontal wing outside chrome does not trigger magnification"
+        )
+
+        // 5. Left and right vertical dock headroom retention when tracking
+        let verticalHosting = CGSize(width: 112, height: 800)
+        let verticalChrome = CGSize(width: 64, height: 480)
+        TestAssertion.assertFalse(
+            DockMagnificationFringePolicy.containsPointer(
+                CGPoint(x: 80, y: 400),
+                hostingSize: verticalHosting,
+                chromeSize: verticalChrome,
+                placement: .fixedLeft,
+                alongAxisLeadingInset: 160,
+                alongAxisTrailingInset: 160,
+                activeCrossAxisHeadroom: 48,
+                isTracking: false
+            ),
+            "Resting headroom pointer beside left chrome must not trigger magnification"
+        )
+        TestAssertion.assertTrue(
+            DockMagnificationFringePolicy.containsPointer(
+                CGPoint(x: 80, y: 400),
+                hostingSize: verticalHosting,
+                chromeSize: verticalChrome,
+                placement: .fixedLeft,
+                alongAxisLeadingInset: 160,
+                alongAxisTrailingInset: 160,
+                activeCrossAxisHeadroom: 48,
+                isTracking: true
+            ),
+            "Active magnification retains tracking in headroom beside left chrome"
+        )
+        TestAssertion.assertTrue(
+            DockMagnificationFringePolicy.containsPointer(
+                CGPoint(x: 20, y: 400),
+                hostingSize: verticalHosting,
+                chromeSize: verticalChrome,
+                placement: .fixedRight,
+                alongAxisLeadingInset: 160,
+                alongAxisTrailingInset: 160,
+                activeCrossAxisHeadroom: 48,
+                isTracking: true
+            ),
+            "Active magnification retains tracking in headroom beside right chrome"
+        )
     }
 }

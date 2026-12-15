@@ -63,7 +63,13 @@ final class DockMagnificationService {
             queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated {
-                self?.frameInterval = Self.fastestFrameInterval()
+                guard let self else { return }
+                self.frameInterval = Self.fastestFrameInterval()
+                if self.rampTimer != nil {
+                    self.rampTimer?.invalidate()
+                    self.rampTimer = nil
+                    self.startTimerIfNeeded()
+                }
             }
         }
     }
@@ -79,18 +85,17 @@ final class DockMagnificationService {
     /// coordinate to track. Called from `.onContinuousHover` with
     /// `.active(location)`.
     func updatePointer(at location: CGPoint) {
+        beginRamp(to: 1)
         // Sub-pixel pointer jitter would publish identical-looking values
         // and re-render the dock for nothing. Round-trip suppression keeps
         // mouseMoved spam from spiking CPU.
         if let current = pendingLocation ?? pointerLocation,
            abs(current.x - location.x) < 0.25,
            abs(current.y - location.y) < 0.25 {
-            // Skip publishing, but still nudge the ramp in case strength
-            // was driving back toward zero.
+            // Skip publishing duplicate sub-pixel pointer positions.
         } else {
             publishCoalesced(location)
         }
-        beginRamp(to: 1)
     }
 
     /// Publishes at most one position per display frame. A position that
@@ -164,7 +169,7 @@ final class DockMagnificationService {
 
     private func startTimerIfNeeded() {
         guard rampTimer == nil else { return }
-        let timer = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
+        let timer = Timer(timeInterval: frameInterval, repeats: true) { [weak self] _ in
             self?.tick()
         }
         RunLoop.main.add(timer, forMode: .common)
@@ -236,7 +241,7 @@ struct DockMagnificationModel {
 /// a single walk over the tiles. Stateless like `DockMagnificationModel`,
 /// so a view computes it once per update and looks each tile up by id.
 struct DockMagnificationLayout {
-    struct Item {
+    struct Item: Equatable {
         let id: String
         /// Resting extent along the dock axis.
         let restExtent: CGFloat

@@ -1,5 +1,15 @@
 # Lịch Sử Phiên Bản & Tính Năng Mới
 
+## Phiên bản 2.26.2 (2026-12-15)
+
+### Tối Ưu Độ Mượt 120Hz Khi Di Chuột Vào Second Dock
+
+- **Loại Bỏ Giật Lag Khi Di Chuột & Phóng To Tile**: Gỡ bỏ tình trạng dựng lại toàn bộ cây SwiftUI của Dock và re-composite lớp kính nền trên mỗi khung hình, đồng thời thêm độ trễ mượt cho tooltip `NSPopover` và đồng bộ nhịp ramp theo tần số quét màn hình (lên tới 120Hz ProMotion).
+- **Ổn Định Vùng Hover Khi Icon Phóng To**: Cải thiện ranh giới nhận diện con trỏ (`DockMagnificationFringePolicy`) để khi di chuột lên phần trên của icon đang phóng to không bị sụp thu nhỏ bất ngờ dưới con trỏ, đồng thời không chạy polling ở vùng rìa trong suốt ngoài Dock.
+- **Tối Ưu Menu Bar & Đồng Bộ Media**: Cải thiện độ ổn định khi bấm đóng popover trên Menu Bar, cache danh sách ứng dụng đang chạy trong `AppPickerMenu` và lọc trùng trạng thái/ảnh bìa phát nhạc.
+
+---
+
 ## Phiên bản 2.26.1 (2026-12-11)
 
 ### Phản Hồi OCR Realtime & Tối Ưu Edge Peek

@@ -13,6 +13,47 @@ import UniformTypeIdentifiers
 private let sideDockEngineLogger = Logger(subsystem: "com.macstash.app", category: "sidedock")
 
 struct MainWindowView: View {
+    private let dockSettings = DockSettingsService.shared
+    @Bindable private var preferences = SideDockPreferences.shared
+    @ObservedObject private var layoutService = DockLayoutService.shared
+
+    var body: some View {
+        #if DEBUG
+        let _ = Self._printChanges()
+        #endif
+
+        let dockEdge = dockEdgeAlignment
+        let isVertical = preferences.windowPosition
+            .resolved(systemOrientation: dockSettings.orientation)
+            .isVertical
+
+        // The chrome is a background so it never sizes the layout. A chrome
+        // grown past the dock (magnification on a dock that fills its
+        // edge) would otherwise enlarge the stack it sits in and shift the
+        // tile canvas, throwing off the cursor-to-tile mapping.
+        // Isolating chrome metrics inside `DockChromeBackgroundView` keeps
+        // per-frame magnification ticks from re-evaluating `TileContainerView`.
+        TileContainerView()
+            .background(alignment: dockEdge) {
+                DockChromeBackgroundView()
+            }
+        // Keeps the dock at its resting spot inside a window that extends
+        // past it along the axis (see `alongAxisLeadingInset`).
+        .padding(isVertical ? .top : .leading, layoutService.alongAxisLeadingInset)
+        .padding(isVertical ? .bottom : .trailing, layoutService.alongAxisTrailingInset)
+    }
+
+    private var dockEdgeAlignment: Alignment {
+        switch preferences.windowPosition.resolved(systemOrientation: dockSettings.orientation) {
+        case .top: .top
+        case .bottom: .bottom
+        case .left: .leading
+        case .right: .trailing
+        }
+    }
+}
+
+private struct DockChromeBackgroundView: View {
     private let borderWidth: CGFloat = 1
     private let chromeResizeAnimation: Animation = .easeInOut(duration: 0.18)
 
@@ -23,55 +64,29 @@ struct MainWindowView: View {
     @ObservedObject private var chromeMetrics = DockChromeMetricsService.shared
 
     var body: some View {
-        #if DEBUG
-        let _ = Self._printChanges()
-        #endif
-
         let chromeFrameSize = resolvedChromeFrameSize
         let chromeOffset = resolvedChromeAlongAxisOffset
-        let dockEdge = dockEdgeAlignment
         let isVertical = preferences.windowPosition
             .resolved(systemOrientation: dockSettings.orientation)
             .isVertical
 
-        // The chrome is a background so it never sizes the layout. A chrome
-        // grown past the dock (magnification on a dock that fills its
-        // edge) would otherwise enlarge the stack it sits in and shift the
-        // tile canvas, throwing off the cursor-to-tile mapping.
-        TileContainerView()
-            .background(alignment: dockEdge) {
-                chromeBackground()
-                    .frame(width: chromeFrameSize?.width, height: chromeFrameSize?.height)
-                    .offset(x: isVertical ? 0 : chromeOffset, y: isVertical ? chromeOffset : 0)
-                    .allowsHitTesting(true)
-                    // Suppress the implicit easeInOut while magnification is
-                    // tracking the cursor — chrome growth updates per frame
-                    // and a 0.18s tween would visibly lag the pointer. Tile
-                    // add/remove and other resting layout changes still
-                    // animate normally.
-                    .animation(
-                        isTrackingMagnification ? nil : chromeResizeAnimation,
-                        value: chromeFrameSize
-                    )
-            }
-        // Keeps the dock at its resting spot inside a window that extends
-        // past it along the axis (see `alongAxisLeadingInset`).
-        .padding(isVertical ? .top : .leading, layoutService.alongAxisLeadingInset)
-        .padding(isVertical ? .bottom : .trailing, layoutService.alongAxisTrailingInset)
-        .compositingGroup()
+        chromeBackground()
+            .frame(width: chromeFrameSize?.width, height: chromeFrameSize?.height)
+            .offset(x: isVertical ? 0 : chromeOffset, y: isVertical ? chromeOffset : 0)
+            .allowsHitTesting(true)
+            // Suppress the implicit easeInOut while magnification is
+            // tracking the cursor — chrome growth updates per frame
+            // and a 0.18s tween would visibly lag the pointer. Tile
+            // add/remove and other resting layout changes still
+            // animate normally.
+            .animation(
+                isTrackingMagnification ? nil : chromeResizeAnimation,
+                value: chromeFrameSize
+            )
     }
 
     private var isTrackingMagnification: Bool {
         dockSettings.magnification && magnification.isTrackingPointer
-    }
-
-    private var dockEdgeAlignment: Alignment {
-        switch preferences.windowPosition.resolved(systemOrientation: dockSettings.orientation) {
-        case .top: .top
-        case .bottom: .bottom
-        case .left: .leading
-        case .right: .trailing
-        }
     }
 
 
@@ -277,6 +292,15 @@ struct LiquidGlassChromeView: NSViewRepresentable {
     var variant: Int
     var cornerRadius: CGFloat
 
+    final class Coordinator {
+        var appliedVariant: Int?
+        var appliedCornerRadius: CGFloat?
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator()
+    }
+
     func makeNSView(context: Context) -> NSView {
         let view: NSView
         if let cls = NSClassFromString("NSGlassEffectView") as? NSView.Type {
@@ -285,19 +309,25 @@ struct LiquidGlassChromeView: NSViewRepresentable {
             view = NSView(frame: .zero)
         }
         view.wantsLayer = true
-        apply(to: view)
+        apply(to: view, coordinator: context.coordinator)
         return view
     }
 
     func updateNSView(_ view: NSView, context: Context) {
-        apply(to: view)
+        apply(to: view, coordinator: context.coordinator)
     }
 
-    private func apply(to view: NSView) {
-        applyVariant(to: view)
-        view.layer?.cornerRadius = cornerRadius
-        view.layer?.cornerCurve = .continuous
-        view.layer?.masksToBounds = true
+    private func apply(to view: NSView, coordinator: Coordinator) {
+        if coordinator.appliedVariant != variant {
+            applyVariant(to: view)
+            coordinator.appliedVariant = variant
+        }
+        if coordinator.appliedCornerRadius != cornerRadius {
+            view.layer?.cornerRadius = cornerRadius
+            view.layer?.cornerCurve = .continuous
+            view.layer?.masksToBounds = true
+            coordinator.appliedCornerRadius = cornerRadius
+        }
     }
 
     private func applyVariant(to view: NSView) {

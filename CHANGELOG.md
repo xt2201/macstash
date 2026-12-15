@@ -5,6 +5,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [2.26.2] - 2026-12-15
+
+### Fixed & Improved
+- **Second Dock Hover & 120Hz Magnification Smoothness (`TileContainerView`, `TileView`, `MainWindowView`, `MainWindow`, `DockMagnificationService`, `TileMagnificationState`, `DockMagnificationFringePolicy`)**:
+  - Eliminated per-frame full-dock SwiftUI rebuilds by moving `tileFrames` (`TileContainerView`) and `globalTileFrame` (`TileView`) out of `@State` into non-observed reference stores updated via `.onGeometryChange`, preserving per-tile `TileMagnificationSlot` isolation and eliminating async `setContext` re-resolve loops.
+  - Isolated `DockChromeMetricsService` observation into `DockChromeBackgroundView`, removed redundant `.compositingGroup()` offscreen rasterization in `MainWindowView`, cached `NSGlassEffectView` (`set_variant:`) updates in `LiquidGlassChromeView.Coordinator`, and skipped hidden updates in `ProfileSwitcherWindowController`.
+  - Added `120ms` dwell debouncing and quantized repositioning (`>= 2pt`) to `TileTooltipPopoverPresenter` (`NSPopover`), switched tile background/indicator image lookups to `IconCacheService`, synced `DockMagnificationService` ramp ticks to the display `frameInterval` (120Hz ProMotion), and gated `MainWindowContainerView` pointer fringe via `DockMagnificationFringePolicy` so active magnification stays stable across headroom without polling empty transparent window wings.
+- **Menu Bar Popover, App Picker & Media Deduplication (`AppDelegate`, `AppPickerMenu`, `MediaPlaybackService`)**:
+  - Improved status item popover visibility/outside-click handling, cached `AppPickerMenu` running apps with workspace launch/terminate observers, and deduplicated unchanged `MediaPlaybackService` snapshots and artwork encodings.
+
+---
+
 ## [2.26.1] - 2026-12-11
 
 ### Fixed

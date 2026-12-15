@@ -29,7 +29,11 @@ struct TileContainerView: View {
     @State private var draggedTrashTargetTileID: String?
     @State private var draggedAdditionalTileIDs: [String] = []
     @State private var draggedPickupCandidateTileID: String?
-    @State private var tileFrames: [String: CGRect] = [:]
+    @State private var tileFrameStore = TileFrameStore()
+
+    private var tileFrames: [String: CGRect] {
+        tileFrameStore.frames
+    }
 
     var body: some View {
         #if DEBUG
@@ -38,7 +42,6 @@ struct TileContainerView: View {
 
         GeometryReader { proxy in
             overflowWrappedContent(in: proxy)
-            .onPreferenceChange(TileFramePreferenceKey.self) { tileFrames = $0 }
             .onAppear { layout.setTileCanvasFrame(proxy.frame(in: .global)) }
             .onChange(of: proxy.frame(in: .global)) { frame in
                 layout.setTileCanvasFrame(frame)
@@ -234,13 +237,13 @@ struct TileContainerView: View {
             magnification: magnificationState.slot(for: tile.id)
         )
             .opacity(isHiddenForActiveDrag(tileID: tile.id) ? 0 : 1)
-            .background(alignment: .topLeading) {
-                GeometryReader { proxy in
-                    Color.clear.preference(
-                        key: TileFramePreferenceKey.self,
-                        value: [tile.id: proxy.frame(in: .global)]
-                    )
-                }
+            .onGeometryChange(for: CGRect.self) { proxy in
+                proxy.frame(in: .global)
+            } action: { newFrame in
+                tileFrameStore.frames[tile.id] = newFrame
+            }
+            .onDisappear {
+                tileFrameStore.frames.removeValue(forKey: tile.id)
             }
             // simultaneousGesture (not gesture) so the parent reorder drag
             // shares events with TileView's inner onTapGesture instead of
@@ -2108,12 +2111,8 @@ private struct ScrollableSectionLayout {
     let axisLength: CGFloat
 }
 
-private struct TileFramePreferenceKey: PreferenceKey {
-    static var defaultValue: [String: CGRect] = [:]
-
-    static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) {
-        value.merge(nextValue(), uniquingKeysWith: { _, new in new })
-    }
+private final class TileFrameStore {
+    var frames: [String: CGRect] = [:]
 }
 
 private struct TileDragKeyMonitor: NSViewRepresentable {

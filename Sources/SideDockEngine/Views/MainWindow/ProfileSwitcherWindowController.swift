@@ -176,7 +176,7 @@ final class ProfileSwitcherWindowController: NSWindowController {
     }
 
     private func updateRootViewAndFrame() {
-        guard let window, let mainWindow else { return }
+        guard isStripVisible, let window, let mainWindow else { return }
         let position = preferences.windowPosition
             .resolved(systemOrientation: dockSettings.orientation)
         let mainFrame = mainWindow.frame
@@ -215,7 +215,10 @@ final class ProfileSwitcherWindowController: NSWindowController {
             )
         }
 
-        window.setFrame(CGRect(origin: origin, size: size).integral, display: true)
+        let nextFrame = CGRect(origin: origin, size: size).integral
+        if window.frame != nextFrame {
+            window.setFrame(nextFrame, display: true)
+        }
     }
 
     private static func availableLength(

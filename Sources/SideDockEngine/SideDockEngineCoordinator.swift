@@ -3,6 +3,7 @@ import ApplicationServices
 import ServiceManagement
 import SwiftUI
 import MacStashCore
+import SideDockCore
 import os.log
 
 @MainActor
@@ -45,7 +46,7 @@ public final class SideDockEngineCoordinator: ObservableObject {
     @Published public private(set) var isDockVisible: Bool = false
 
     public var onOpenSettingsRequested: (@MainActor () -> Void)?
-    public var onSendMediaCommand: (@MainActor (String) -> Void)?
+    public var onSendMediaCommand: (@MainActor (SideDockMediaCommand) -> Void)?
     public var onSeekMediaTime: (@MainActor (Double) -> Void)?
 
     private init() {}
@@ -135,6 +136,14 @@ public final class SideDockEngineCoordinator: ObservableObject {
         ProfileService.shared.setActiveProfile(id: profiles[index].id)
     }
 
+    public var profileCount: Int {
+        ProfileService.shared.profiles.count
+    }
+
+    public var activeProfileName: String? {
+        ProfileService.shared.activeProfile?.name
+    }
+
     public func updateNowPlaying(
         title: String,
         artist: String,
@@ -171,6 +180,10 @@ public final class SideDockEngineCoordinator: ObservableObject {
 
     public func openPermissionsPane() {
         SettingsNavigator.shared.pendingPaneID = "permissions"
+    }
+
+    public func openSettingsPane(id: String) {
+        SettingsNavigator.shared.pendingPaneID = id
     }
 
     public func makePermissionsInlineBanner() -> AnyView {

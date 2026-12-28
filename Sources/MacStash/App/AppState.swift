@@ -65,21 +65,39 @@ public final class AppState: ObservableObject {
         if edgeSliderPosition != settings.edgeSliderPosition { edgeSliderPosition = settings.edgeSliderPosition }
         if isSoundEnabled != settings.isSoundEnabled { isSoundEnabled = settings.isSoundEnabled }
         if soundVolume != settings.soundVolume { soundVolume = settings.soundVolume }
+        if old.keepAwakeDefaultMinutes != settings.keepAwakeDefaultMinutes {
+            keepAwake.syncDefaultDuration(fromSettings: settings.keepAwakeDefaultMinutes)
+        }
         if radialLauncher.config.isEnabled != settings.isRadialLauncherEnabled {
             radialLauncher.config.isEnabled = settings.isRadialLauncherEnabled
             if !settings.isRadialLauncherEnabled && radialLauncher.isPresented {
                 ScreenManager.shared.dismissRadialLauncher()
             }
         }
-        if old.isScreenshotShelfEnabled != settings.isScreenshotShelfEnabled || old.screenshotShelfConfig != settings.screenshotShelfConfig {
+        if old.isScreenshotShelfEnabled != settings.isScreenshotShelfEnabled || old.screenshotShelfConfig != settings.screenshotShelfConfig || old.isEnabled != settings.isEnabled {
+            let effectiveShelfEnabled = settings.isEnabled && settings.isScreenshotShelfEnabled
             screenshotShelf.applySettings(
-                isEnabled: settings.isScreenshotShelfEnabled,
+                isEnabled: effectiveShelfEnabled,
                 config: settings.screenshotShelfConfig
             )
-            if !settings.isScreenshotShelfEnabled || !settings.screenshotShelfConfig.isEnabled {
+            if !effectiveShelfEnabled || !settings.screenshotShelfConfig.isEnabled {
                 ScreenshotShelfPanelController.shared.dismissShelf(force: true)
                 ScreenshotShelfPanelController.shared.dismissEdgePeek()
             }
+        }
+        if old.debugLoggingEnabled != settings.debugLoggingEnabled {
+            AppLogger.setVerboseDebugEnabled(settings.debugLoggingEnabled)
+        }
+        if old.isEnabled && !settings.isEnabled {
+            ScreenManager.shared.resetAllInstances(reason: .appDeactivated)
+            ScreenManager.shared.dismissRadialLauncher()
+            ScreenManager.shared.dismissCursorPalette()
+            ScreenshotShelfPanelController.shared.dismissShelf(force: true)
+            ScreenshotShelfPanelController.shared.dismissEdgePeek()
+        }
+        if appProfiles != settings.appProfiles {
+            appProfiles = settings.appProfiles.isEmpty ? [.defaultProfile] : settings.appProfiles
+            evaluateActiveProfile(bundleId: profiles.currentBundleId)
         }
         let parsedHaptic = HapticIntensity(rawValue: settings.hapticIntensity.capitalized) ?? .medium
         if hapticIntensity != parsedHaptic { hapticIntensity = parsedHaptic }
@@ -184,7 +202,13 @@ public final class AppState: ObservableObject {
         didSet { if !isSyncingSettings { settings.hapticIntensity = hapticIntensity.rawValue.lowercased() } }
     }
 
-    @Published public var appProfiles: [AppProfile]
+    @Published public var appProfiles: [AppProfile] {
+        didSet {
+            if !isSyncingSettings {
+                settings.appProfiles = appProfiles.isEmpty ? [.defaultProfile] : appProfiles
+            }
+        }
+    }
     @Published public var activeProfile: AppProfile
 
     // MARK: - Dynamic UI State
@@ -247,21 +271,34 @@ public final class AppState: ObservableObject {
         self.edgeSliderPosition = loaded.edgeSliderPosition
         self.hapticIntensity = HapticIntensity(rawValue: loaded.hapticIntensity.capitalized) ?? .medium
 
-        let defaults = UserDefaults.standard
-        if let data = defaults.data(forKey: "stash_appProfiles"),
-           let decoded = try? JSONDecoder().decode([AppProfile].self, from: data),
-           !decoded.isEmpty {
-            self.appProfiles = decoded
-            self.activeProfile = decoded.first(where: { $0.bundleIdentifier == nil }) ?? .defaultProfile
-        } else {
-            let defaultProf = AppProfile.defaultProfile
-            self.appProfiles = [defaultProf]
-            self.activeProfile = defaultProf
+        AppLogger.setVerboseDebugEnabled(loaded.debugLoggingEnabled)
+
+        let resolvedProfiles = loaded.appProfiles.isEmpty ? [AppProfile.defaultProfile] : loaded.appProfiles
+        self.appProfiles = resolvedProfiles
+        self.activeProfile = resolvedProfiles.first(where: { $0.bundleIdentifier == nil }) ?? resolvedProfiles[0]
+
+        self.keepAwake.syncDefaultDuration(fromSettings: loaded.keepAwakeDefaultMinutes)
+        self.keepAwake.onDefaultDurationChanged = { [weak self] minutes in
+            guard let self, self.settings.keepAwakeDefaultMinutes != minutes else { return }
+            self.settings.keepAwakeDefaultMinutes = minutes
         }
 
         applyPomodoroSettings()
         restorePomodoroSnapshot()
         syncPomodoroProperties()
+
+        PomodoroSharedBridge.shared.onToggle = { [weak self] in
+            self?.togglePomodoro()
+        }
+        PomodoroSharedBridge.shared.onReset = { [weak self] in
+            self?.resetPomodoro()
+        }
+        PomodoroSharedBridge.shared.onSkip = { [weak self] in
+            self?.skipPomodoroMode()
+        }
+        PomodoroSharedBridge.shared.onSetMode = { [weak self] mode in
+            self?.setPomodoroMode(mode)
+        }
 
         for (_, profile) in loaded.displayBrightnessProfiles {
             brightnessService.setProfile(profile)
@@ -269,7 +306,7 @@ public final class AppState: ObservableObject {
         self.cachedDisplays = brightnessService.queryConnectedDisplays()
 
         setupSubscribers()
-        setupPomodoroTimer()
+        updatePomodoroTimerState()
         setupSystemWakeObserver()
         setupHardwareSyncTimer()
 
@@ -310,6 +347,10 @@ public final class AppState: ObservableObject {
             .store(in: &cancellables)
     }
 
+    public func recalculateActiveProfile() {
+        evaluateActiveProfile(bundleId: profiles.currentBundleId)
+    }
+
     private func evaluateActiveProfile(bundleId: String) {
         let target = bundleId.lowercased()
         if let matching = appProfiles.first(where: { ($0.bundleIdentifier?.lowercased() == target) && $0.isEnabled }) {
@@ -319,14 +360,19 @@ public final class AppState: ObservableObject {
         }
     }
 
-    private func setupPomodoroTimer() {
-        pomodoroTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
-            Task { @MainActor [weak self] in
-                self?.tickPomodoro()
+    private func updatePomodoroTimerState() {
+        if pomodoroEngine.state.isRunning {
+            guard pomodoroTimer == nil else { return }
+            let timer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    self?.tickPomodoro()
+                }
             }
-        }
-        if let t = pomodoroTimer {
-            RunLoop.main.add(t, forMode: .common)
+            RunLoop.main.add(timer, forMode: .common)
+            pomodoroTimer = timer
+        } else {
+            pomodoroTimer?.invalidate()
+            pomodoroTimer = nil
         }
     }
 
@@ -381,6 +427,8 @@ public final class AppState: ObservableObject {
         pomodoroMode = pomodoroEngine.mode
         pomodoroCompletedRounds = pomodoroEngine.completedRounds
         pomodoroTotalRounds = pomodoroEngine.roundsBeforeLongBreak
+        PomodoroSharedBridge.shared.update(from: pomodoroEngine)
+        updatePomodoroTimerState()
     }
 
     public func savePomodoroSnapshot() {
@@ -445,6 +493,7 @@ public final class AppState: ObservableObject {
     private func tickPomodoro() {
         guard pomodoroEngine.state.isRunning else {
             isPomodoroRunning = false
+            updatePomodoroTimerState()
             return
         }
         let tickResult = pomodoroEngine.tick()
@@ -684,11 +733,8 @@ public final class AppState: ObservableObject {
     }
 
     public func saveSettings() {
+        settings.appProfiles = appProfiles.isEmpty ? [.defaultProfile] : appProfiles
         persistence.saveSettings(settings)
-        let defaults = UserDefaults.standard
-        if let encodedProfiles = try? JSONEncoder().encode(appProfiles) {
-            defaults.set(encodedProfiles, forKey: "stash_appProfiles")
-        }
     }
 
     public func resetToDefaults() {

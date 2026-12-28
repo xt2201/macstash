@@ -179,7 +179,7 @@ private struct VolumeSliderRow: View {
                 ),
                 gradientColors: audio.isMuted ? DSColor.defaultMutedGradient : DSColor.volumeGradient,
                 isDimmed: audio.isMuted,
-                accessibilityLabel: "Volume"
+                accessibilityLabel: LocalizationService.shared.localized("palette.volume")
             )
 
             Text(audio.isMuted ? "0%" : "\(Int(round(audio.volume * 100)))%")
@@ -210,7 +210,7 @@ private struct KeyboardBrightnessSliderRow: View {
                     set: { keyboard.setBrightness(Float($0)) }
                 ),
                 gradientColors: DSColor.keyboardGradient,
-                accessibilityLabel: "Keyboard Brightness"
+                accessibilityLabel: LocalizationService.shared.localized("corners.action.backlight")
             )
 
             Text("\(Int(round(keyboard.brightness * 100)))%")

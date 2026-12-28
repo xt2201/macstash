@@ -1,3 +1,4 @@
+import MacStashCore
 import SideDockCore
 import SideDockWidgets
 import SwiftUI
@@ -120,20 +121,20 @@ struct StashWidgetSettingsEditorView: View {
         VStack(alignment: .leading, spacing: 10) {
             switch widget.kind {
             case .stashClock:
-                Picker("Style", selection: $clockConfig.style) {
+                Picker(LocalizationService.shared.localized("dock.widget.style"), selection: $clockConfig.style) {
                     ForEach(ClockStyle.allCases, id: \.self) { style in
                         Text(style.rawValue.capitalized).tag(style)
                     }
                 }
                 .onChange(of: clockConfig) { _, updated in save(updated) }
 
-                Toggle("24-Hour Clock", isOn: $clockConfig.is24Hour)
+                Toggle(LocalizationService.shared.localized("dock.widget.clock24h"), isOn: $clockConfig.is24Hour)
                     .onChange(of: clockConfig) { _, updated in save(updated) }
 
-                Toggle("Show Seconds", isOn: $clockConfig.showSeconds)
+                Toggle(LocalizationService.shared.localized("dock.widget.showSeconds"), isOn: $clockConfig.showSeconds)
                     .onChange(of: clockConfig) { _, updated in save(updated) }
 
-                Picker("Timezone", selection: $clockConfig.timeZoneIdentifier) {
+                Picker(LocalizationService.shared.localized("dock.widget.timezone"), selection: $clockConfig.timeZoneIdentifier) {
                     ForEach(commonTimeZones, id: \.self) { tz in
                         Text(tz.replacingOccurrences(of: "_", with: " ")).tag(tz)
                     }
@@ -141,9 +142,19 @@ struct StashWidgetSettingsEditorView: View {
                 .onChange(of: clockConfig) { _, updated in save(updated) }
 
             case .stashPomodoro:
-                Stepper("Focus: \(pomodoroConfig.focusMinutes) min", value: $pomodoroConfig.focusMinutes, in: 5...90, step: 5)
+                Stepper(
+                    String(format: LocalizationService.shared.localized("dock.widget.focusMinutes"), pomodoroConfig.focusMinutes),
+                    value: $pomodoroConfig.focusMinutes,
+                    in: 5...90,
+                    step: 5
+                )
                     .onChange(of: pomodoroConfig) { _, updated in save(updated) }
-                Stepper("Break: \(pomodoroConfig.shortBreakMinutes) min", value: $pomodoroConfig.shortBreakMinutes, in: 1...30, step: 1)
+                Stepper(
+                    String(format: LocalizationService.shared.localized("dock.widget.breakMinutes"), pomodoroConfig.shortBreakMinutes),
+                    value: $pomodoroConfig.shortBreakMinutes,
+                    in: 1...30,
+                    step: 1
+                )
                     .onChange(of: pomodoroConfig) { _, updated in save(updated) }
 
             case .stashBookmarks:
@@ -166,11 +177,11 @@ struct StashWidgetSettingsEditorView: View {
 
                 Divider()
 
-                TextField("Title", text: $newBookmarkTitle)
+                TextField(LocalizationService.shared.localized("dock.widget.bookmarkTitle"), text: $newBookmarkTitle)
                     .textFieldStyle(.roundedBorder)
-                TextField("URL (https://...)", text: $newBookmarkURL)
+                TextField(LocalizationService.shared.localized("dock.widget.bookmarkURL"), text: $newBookmarkURL)
                     .textFieldStyle(.roundedBorder)
-                Button("Add Bookmark") {
+                Button(LocalizationService.shared.localized("dock.widget.addBookmark")) {
                     let cleanTitle = newBookmarkTitle.trimmingCharacters(in: .whitespacesAndNewlines)
                     var cleanURL = newBookmarkURL.trimmingCharacters(in: .whitespacesAndNewlines)
                     guard !cleanTitle.isEmpty, !cleanURL.isEmpty else { return }

@@ -80,7 +80,6 @@ public struct CornerQuadrantCard: View {
 
                 Toggle(appState.localized("corners.edgeVisualizer"), isOn: $appState.edgeBarVisualizerEnabled)
                     .font(.system(size: 12.5, weight: .medium))
-                    .disabled(!appState.isEdgeSlidersEnabled || !appState.edgeBarShowMediaControls)
                     .padding(.leading, 18)
 
                 if appState.edgeBarVisualizerEnabled && nowPlaying.isSystemAudioPermissionSuspected {

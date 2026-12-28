@@ -30,13 +30,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         applyWindowAppearance(appState.settings.appearanceTheme)
         statusItem?.isVisible = appState.settings.showMenuBarIcon
         ScreenManager.shared.start(appState: appState)
-        SystemPermissionService.shared.requestNotificationPermission()
-        if !SystemPermissionService.shared.isAccessibilityGranted {
-            SystemPermissionService.shared.requestAccessibilityPermission()
-        }
-        if !SystemPermissionService.shared.isInputMonitoringGranted {
-            SystemPermissionService.shared.requestInputMonitoringPermission()
-        }
+        SystemPermissionService.shared.checkAllPermissions()
 
         appState.$effectiveLanguage
             .receive(on: RunLoop.main)
@@ -580,7 +574,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             settingsWindow?.title = appState.localized("settings.windowTitle")
         }
 
-        settingsWindow?.center()
         settingsWindow?.makeKeyAndOrderFront(nil)
         if #available(macOS 14.0, *) {
             NSApp.activate()
@@ -610,7 +603,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             helpWindow?.title = appState.localized("guide.windowTitle")
         }
 
-        helpWindow?.center()
         helpWindow?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
     }

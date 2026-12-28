@@ -1,5 +1,25 @@
 # Lịch Sử Phiên Bản & Tính Năng Mới
 
+## Phiên bản 2.27.0 (2026-12-29)
+
+### Cải Tiến Toàn Diện UI/UX, Đồng Bộ Backend & Tối Ưu Tài Nguyên Nền
+
+- **Điều Khiển Pomodoro Nhanh Trên Menu Bar & Đồng Bộ Đa Bề Mặt**: Bổ sung ô Pomodoro kèm ngăn kéo chuyển chế độ Tập trung / Nghỉ ngay trên Menu Bar popover, đồng bộ trực tiếp theo thời gian thực với Corner Dial, Cursor Palette, Settings và widget Pomodoro trên Second Dock qua `PomodoroSharedBridge`.
+- **Sửa Cầu Nối Điều Khiển Nhạc SideDock & Tua Trực Tiếp**: Chuẩn hóa lệnh `SideDockMediaCommand` giúp các nút Phát/Tạm dừng/Chuyển bài trên Second Dock hoạt động chính xác với `NowPlayingManager`, hỗ trợ kéo tua ngay trên thanh tiến trình widget, đồng thời tắt gọi mạng tìm lời bài hát `lrclib.net` để giữ chuẩn offline 100%.
+- **Lưu Trữ JSON Atomic Hợp Nhất & Xuất Chẩn Đoán**: Nâng cấp lưu trữ sang file JSON atomic (`~/Library/Application Support/MacStash/settings.json`) kèm cô lập file lỗi, tự động migrate dữ liệu cũ từ `UserDefaults`, sao lưu trọn vẹn `appProfiles` + cấu hình cạnh, và bổ sung nút Xuất báo cáo chẩn đoán đã ẩn đường dẫn cá nhân trong tab Giới thiệu.
+- **Cuộn Trackpad Mượt Hơn, Tốc Độ Chuyển Động Chuẩn & Phím Tắt Second Dock**: Bổ sung `ScrollDeltaAccumulator` khắc phục kẹt nấc trên Keep Awake và Timer, sửa công thức `animationSpeedMultiplier`, nối `brightnessStepFraction` vào điều khiển độ sáng, thêm phím tắt tùy chỉnh `Control+Option+D` bật/tắt Second Dock và sửa nhãn tham chiếu `Ctrl+Opt+1-8`.
+- **Giảm Tải CPU Nền & Chuẩn Lazy Permission**: Chuyển `ScreenManager` sang theo dõi chuột theo sự kiện kèm watchdog theo nhu cầu, chỉ chạy timer Pomodoro khi đang đếm, chỉ xin quyền khi người dùng chủ động thao tác, bỏ cuộn lồng nhau trong tab Second Dock và ghi nhớ vị trí cửa sổ Settings.
+
+---
+
+## Phiên bản 2.26.3 (2026-12-16)
+
+### Trích Xuất OCR Tức Thì (~100ms)
+
+- **Khắc Phục Độ Trễ OCR Hàng Chục Giây**: Loại bỏ bước tự dò toàn bộ ~25 hệ chữ của Apple Vision bằng cơ chế giới hạn ngôn ngữ rõ ràng qua `ScreenshotOCRPolicy` (`en-US`, `vi-VN` và ngôn ngữ ưu tiên hệ thống), rút ngắn thời gian OCR ảnh Retina từ ~25 giây xuống còn ~100-150ms mà vẫn giữ nguyên độ chính xác `.accurate` và đầy đủ dấu tiếng Việt.
+
+---
+
 ## Phiên bản 2.26.2 (2026-12-15)
 
 ### Tối Ưu Độ Mượt 120Hz Khi Di Chuột Vào Second Dock

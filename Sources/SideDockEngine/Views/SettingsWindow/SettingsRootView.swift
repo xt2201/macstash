@@ -224,10 +224,6 @@ struct SettingsRootView: View {
     @Bindable private var navigator = SettingsNavigator.shared
 
     var body: some View {
-        #if DEBUG
-        let _ = Self._printChanges()
-        #endif
-
         NavigationSplitView {
             List(selection: $selection) {
                 ForEach(settingsSections) { section in
@@ -491,9 +487,11 @@ struct EmbeddedSideDockSettingsView: View {
                 }
 
                 SettingsDetailView(pane: selection)
-                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onAppear {
             if let pending = navigator.pendingPaneID, let pane = SettingsPane(rawValue: pending) {
                 selection = pane

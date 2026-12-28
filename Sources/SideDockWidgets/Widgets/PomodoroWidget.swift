@@ -1,5 +1,6 @@
 import SwiftUI
 import UserNotifications
+import MacStashCore
 import SideDockCore
 
 public struct PomodoroConfig: Codable, Equatable, Sendable {
@@ -15,6 +16,7 @@ public struct PomodoroConfig: Codable, Equatable, Sendable {
 public struct PomodoroWidgetView: View {
     public let config: PomodoroConfig
     public let size: WidgetSize
+    @ObservedObject private var sharedBridge = PomodoroSharedBridge.shared
     @State private var remainingSeconds: Int = 25 * 60
     @State private var isRunning: Bool = false
     @State private var isBreak: Bool = false
@@ -27,20 +29,48 @@ public struct PomodoroWidgetView: View {
         _remainingSeconds = State(initialValue: config.focusMinutes * 60)
     }
 
+    private var effectiveIsRunning: Bool {
+        sharedBridge.isBridged ? sharedBridge.isRunning : isRunning
+    }
+
+    private var effectiveIsBreak: Bool {
+        sharedBridge.isBridged ? (sharedBridge.mode != .focus) : isBreak
+    }
+
     private var formattedTime: String {
+        if sharedBridge.isBridged {
+            return sharedBridge.formattedTime
+        }
         let mins = remainingSeconds / 60
         let secs = remainingSeconds % 60
         return String(format: "%02d:%02d", mins, secs)
     }
 
+    private var modeLabel: String {
+        if sharedBridge.isBridged {
+            switch sharedBridge.mode {
+            case .focus: return LocalizationService.shared.localized("pomodoro.modeFocus")
+            case .shortBreak: return LocalizationService.shared.localized("pomodoro.modeShortBreak")
+            case .longBreak: return LocalizationService.shared.localized("pomodoro.modeLongBreak")
+            }
+        }
+        return effectiveIsBreak
+            ? LocalizationService.shared.localized("pomodoro.modeShortBreak")
+            : LocalizationService.shared.localized("pomodoro.modeFocus")
+    }
+
     public var body: some View {
         HStack(spacing: 6) {
             Button {
-                toggleTimer()
+                if sharedBridge.isBridged {
+                    sharedBridge.toggle()
+                } else {
+                    toggleTimer()
+                }
             } label: {
-                Image(systemName: isRunning ? "pause.circle.fill" : "play.circle.fill")
+                Image(systemName: effectiveIsRunning ? "pause.circle.fill" : "play.circle.fill")
                     .font(.system(size: 14))
-                    .foregroundColor(isBreak ? .green : .red)
+                    .foregroundColor(effectiveIsBreak ? .green : .red)
             }
             .buttonStyle(.plain)
 
@@ -50,15 +80,20 @@ public struct PomodoroWidgetView: View {
                     .monospacedDigit()
 
                 if size != .small {
-                    Text(isBreak ? "Break" : "Focus")
+                    Text(modeLabel)
                         .font(.system(size: 8, weight: .semibold))
                         .foregroundColor(.secondary)
+                        .lineLimit(1)
                 }
             }
 
             if size != .small {
                 Button {
-                    resetTimer()
+                    if sharedBridge.isBridged {
+                        sharedBridge.reset()
+                    } else {
+                        resetTimer()
+                    }
                 } label: {
                     Image(systemName: "arrow.clockwise")
                         .font(.system(size: 9))
@@ -70,7 +105,7 @@ public struct PomodoroWidgetView: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
         .onAppear {
-            if isRunning {
+            if !sharedBridge.isBridged && isRunning {
                 startTimer(preserveTarget: true)
             }
         }

@@ -83,6 +83,7 @@ public struct HotCornersTab: View {
                 onAdded: { newProfile in
                     appState.appProfiles.append(newProfile)
                     selectedProfileID = newProfile.id
+                    appState.recalculateActiveProfile()
                     appState.saveSettings()
                 }
             )
@@ -165,6 +166,7 @@ public struct HotCornersTab: View {
             set: { enabled in
                 guard appState.appProfiles.indices.contains(index) else { return }
                 appState.appProfiles[index].isEnabled = enabled
+                appState.recalculateActiveProfile()
                 appState.saveSettings()
             }
         )
@@ -176,6 +178,7 @@ public struct HotCornersTab: View {
         if let first = appState.appProfiles.first {
             selectedProfileID = first.id
         }
+        appState.recalculateActiveProfile()
         appState.saveSettings()
     }
 }

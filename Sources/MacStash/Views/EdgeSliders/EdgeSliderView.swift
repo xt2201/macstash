@@ -1,5 +1,6 @@
 import SwiftUI
 import MacStashCore
+import MacStashDesignSystem
 
 /// EdgeBar vertical slider view that slides out from the physical screen edge.
 /// Dynamically supports both Left and Right screen edges independently (Dual Edge Bars).
@@ -77,7 +78,6 @@ public struct EdgeSliderView: View {
             || (edge == .left && appState.settings.edgeSliderPlacement == .left)
             || (edge == .right && appState.settings.edgeSliderPlacement == .right)
         let isVisible = appState.isEnabled && appState.isEdgeSlidersEnabled && isPlacementActive && action != .none
-        let shouldReduceMotion = appState.settings.respectReduceMotion && NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
 
         ZStack(alignment: edge == .right ? .bottomTrailing : .bottomLeading) {
             if isVisible {
@@ -85,9 +85,12 @@ public struct EdgeSliderView: View {
                     .offset(x: isExpanded ? (edge == .right ? -8 : 8) : (edge == .right ? 88 : -88))
                     .opacity(isExpanded ? 1.0 : 0.0)
                     .animation(
-                        shouldReduceMotion
-                            ? .easeInOut(duration: 0.12)
-                            : .spring(response: 0.28 * appState.settings.animationSpeedMultiplier, dampingFraction: 0.82),
+                        DSMotion.spring(
+                            response: 0.28,
+                            damping: 0.82,
+                            speedMultiplier: appState.settings.animationSpeedMultiplier,
+                            respectReduceMotion: appState.settings.respectReduceMotion
+                        ),
                         value: isExpanded
                     )
             }

@@ -47,6 +47,14 @@ public final class SideDockManager: ObservableObject {
         return configStore.activeProfile()
     }
 
+    public var engineProfileCount: Int {
+        SideDockEngineCoordinator.shared.profileCount
+    }
+
+    public var activeEngineProfileName: String {
+        SideDockEngineCoordinator.shared.activeProfileName ?? activeProfile.name
+    }
+
     // MARK: - Core Actions Bridging to SideDockEngine
 
     public func toggleDock() {

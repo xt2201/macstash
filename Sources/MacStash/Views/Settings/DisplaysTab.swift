@@ -218,13 +218,51 @@ public struct DisplaysTab: View {
                         .foregroundColor(.orange)
                 }
 
-                Slider(value: Binding(
-                    get: { brightnessValues[display.id] ?? level },
-                    set: { newVal in
-                        brightnessValues[display.id] = newVal
-                        appState.setValue(for: .brightness, value: newVal, displayID: display.id)
+                HStack(spacing: 8) {
+                    Button {
+                        let next = Double(BrightnessPolicy.steppedBrightness(
+                            current: Float(brightnessValues[display.id] ?? level),
+                            deltaSteps: -1,
+                            stepFraction: appState.settings.brightnessStepFraction,
+                            min: appState.settings.minBrightnessClamp,
+                            max: appState.settings.maxBrightnessClamp
+                        ))
+                        brightnessValues[display.id] = next
+                        appState.setValue(for: .brightness, value: next, displayID: display.id)
+                    } label: {
+                        Image(systemName: "minus")
+                            .font(.system(size: 10, weight: .bold))
+                            .frame(width: 18, height: 18)
                     }
-                ), in: 0.05...1.0)
+                    .buttonStyle(.bordered)
+                    .controlSize(.mini)
+
+                    Slider(value: Binding(
+                        get: { brightnessValues[display.id] ?? level },
+                        set: { newVal in
+                            brightnessValues[display.id] = newVal
+                            appState.setValue(for: .brightness, value: newVal, displayID: display.id)
+                        }
+                    ), in: 0.05...1.0, step: Double(max(0.01, appState.settings.brightnessStepFraction)))
+
+                    Button {
+                        let next = Double(BrightnessPolicy.steppedBrightness(
+                            current: Float(brightnessValues[display.id] ?? level),
+                            deltaSteps: 1,
+                            stepFraction: appState.settings.brightnessStepFraction,
+                            min: appState.settings.minBrightnessClamp,
+                            max: appState.settings.maxBrightnessClamp
+                        ))
+                        brightnessValues[display.id] = next
+                        appState.setValue(for: .brightness, value: next, displayID: display.id)
+                    } label: {
+                        Image(systemName: "plus")
+                            .font(.system(size: 10, weight: .bold))
+                            .frame(width: 18, height: 18)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.mini)
+                }
 
                 // Quick Brightness Presets
                 HStack(spacing: 6) {

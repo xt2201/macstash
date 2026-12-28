@@ -11,6 +11,7 @@ public final class PassThroughHostingView<Content: View>: NSHostingView<Content>
     private let appState: AppState
 
     private var stateMachine: OverlayStateMachine
+    private var scrollAccumulator = ScrollDeltaAccumulator()
     private var dwellTimer: Timer?
     private var hideTimer: Timer?
 
@@ -101,6 +102,13 @@ public final class PassThroughHostingView<Content: View>: NSHostingView<Content>
 
         if action == .mediaPlayback && (event.phase == .ended || event.phase == .cancelled) {
             NowPlayingManager.shared.commitInteractiveScrub()
+            scrollAccumulator.reset()
+            return
+        }
+
+        if event.phase == .ended || event.phase == .cancelled {
+            scrollAccumulator.reset()
+            appState.saveSettings()
             return
         }
 
@@ -129,23 +137,17 @@ public final class PassThroughHostingView<Content: View>: NSHostingView<Content>
         // Swiping fingers UP (+y) or RIGHT (+x) turns UP the value.
         // Swiping fingers DOWN (-y) or LEFT (-x) turns DOWN the value.
         let effectiveStep: Double = vector.y + vector.x
-
-        let sensitivity: Double = 0.005
-        let step = effectiveStep * sensitivity
         let current = appState.getValue(for: action, displayID: displayID)
-        let newValue = max(0.0, min(1.0, current + step))
-
-        if action == .timer {
-            let mins = max(1, min(60, Int(round(newValue * 60.0))))
-            let snapped = Double(mins) / 60.0
-            appState.setValue(for: action, value: snapped, displayID: displayID)
-        } else {
-            appState.setValue(for: action, value: newValue, displayID: displayID)
+        guard let newValue = scrollAccumulator.apply(
+            action: action,
+            currentValue: current,
+            rawDelta: effectiveStep,
+            brightnessStepFraction: appState.settings.brightnessStepFraction
+        ) else {
+            return
         }
 
-        if event.phase == .ended || event.phase == .cancelled {
-            appState.saveSettings()
-        }
+        appState.setValue(for: action, value: newValue, displayID: displayID)
     }
 
     public func reset(reason: ResetReason) {

@@ -112,6 +112,14 @@ public struct AboutTab: View {
                     .controlSize(.small)
 
                     Button {
+                        exportDiagnosticsReport()
+                    } label: {
+                        Label(appState.localized("about.exportDiagnostics"), systemImage: "doc.text.magnifyingglass")
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+
+                    Button {
                         if let delegate = NSApp.delegate as? AppDelegate {
                             delegate.openHelp()
                         } else {
@@ -214,6 +222,55 @@ public struct AboutTab: View {
     private func openConsoleApp() {
         let consoleURL = URL(fileURLWithPath: "/System/Applications/Utilities/Console.app")
         NSWorkspace.shared.open(consoleURL)
+    }
+
+    private func exportDiagnosticsReport() {
+        let displaySnapshots = appState.connectedDisplays().map { disp in
+            let profile = appState.brightnessService.profile(for: disp.uuid)
+            let method = profile?.actualMethod.rawValue ?? (disp.isBuiltIn ? "builtIn" : "auto")
+            return DiagnosticsReportBuilder.DisplaySnapshot(
+                name: disp.name,
+                isBuiltIn: disp.isBuiltIn,
+                method: method
+            )
+        }
+        let appVersion = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? Defaults.appVersion
+        let report = DiagnosticsReportBuilder.build(
+            from: DiagnosticsReportBuilder.Input(
+                appVersion: appVersion,
+                isEnabled: appState.isEnabled,
+                isCornerDialsEnabled: appState.isCornerDialsEnabled,
+                isEdgeSlidersEnabled: appState.isEdgeSlidersEnabled,
+                isRadialLauncherEnabled: appState.settings.isRadialLauncherEnabled,
+                isScreenshotShelfEnabled: appState.settings.isScreenshotShelfEnabled,
+                isCursorPaletteEnabled: appState.settings.isCursorPaletteEnabled,
+                isSideDockVisible: appState.sideDock.config.isDockVisible,
+                language: appState.settings.language,
+                appearanceTheme: appState.settings.appearanceTheme,
+                brightnessStepFraction: appState.settings.brightnessStepFraction,
+                animationSpeedMultiplier: appState.settings.animationSpeedMultiplier,
+                verboseDebugEnabled: appState.settings.debugLoggingEnabled,
+                displays: displaySnapshots,
+                profileCount: appState.appProfiles.count
+            )
+        )
+
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [UTType.plainText]
+        panel.nameFieldStringValue = "MacStash-Diagnostics.txt"
+        panel.begin { response in
+            guard response == .OK, let url = panel.url else { return }
+            do {
+                try Data(report.utf8).write(to: url, options: .atomic)
+                statusBannerIsError = false
+                statusBannerText = appState.localized("about.diagnosticsExported")
+                AppLogger.settings.info("Exported diagnostics report to \(url.lastPathComponent, privacy: .public)")
+            } catch {
+                statusBannerIsError = true
+                statusBannerText = "\(appState.localized("about.exportError")): \(error.localizedDescription)"
+                AppLogger.settings.error("Failed to export diagnostics report: \(error.localizedDescription, privacy: .public)")
+            }
+        }
     }
 
     private func exportSettingsJSON() {

@@ -76,6 +76,10 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var screenshotShelfShortcut: String
     public var cursorPaletteShortcut: String
     public var radialLauncherShortcut: String
+    public var secondDockShortcut: String
+
+    // Application Profiles (unified inside AppSettings so backup/restore preserves edge actions)
+    public var appProfiles: [AppProfile]
 
     // Advanced
     public var debugLoggingEnabled: Bool
@@ -141,6 +145,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         screenshotShelfShortcut: String = Defaults.ScreenshotShelf.defaultShortcut,
         cursorPaletteShortcut: String = "Option+Space",
         radialLauncherShortcut: String = Defaults.RadialLauncher.defaultShortcut,
+        secondDockShortcut: String = Defaults.SecondDock.defaultShortcut,
+        appProfiles: [AppProfile] = [.defaultProfile],
         debugLoggingEnabled: Bool = false
     ) {
         self.schemaVersion = schemaVersion
@@ -193,6 +199,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.screenshotShelfShortcut = screenshotShelfShortcut
         self.cursorPaletteShortcut = cursorPaletteShortcut
         self.radialLauncherShortcut = radialLauncherShortcut
+        self.secondDockShortcut = secondDockShortcut
+        self.appProfiles = appProfiles.isEmpty ? [.defaultProfile] : appProfiles
         self.debugLoggingEnabled = debugLoggingEnabled
     }
 
@@ -258,6 +266,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         let screenshotShelfShortcut = try container.decodeIfPresent(String.self, forKey: .screenshotShelfShortcut) ?? def.screenshotShelfShortcut
         let cursorPaletteShortcut = try container.decodeIfPresent(String.self, forKey: .cursorPaletteShortcut) ?? def.cursorPaletteShortcut
         let radialLauncherShortcut = try container.decodeIfPresent(String.self, forKey: .radialLauncherShortcut) ?? def.radialLauncherShortcut
+        let secondDockShortcut = try container.decodeIfPresent(String.self, forKey: .secondDockShortcut) ?? def.secondDockShortcut
+        let appProfiles = try container.decodeIfPresent([AppProfile].self, forKey: .appProfiles) ?? def.appProfiles
         let debugLoggingEnabled = try container.decodeIfPresent(Bool.self, forKey: .debugLoggingEnabled) ?? def.debugLoggingEnabled
 
         self.init(
@@ -311,6 +321,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
             screenshotShelfShortcut: screenshotShelfShortcut,
             cursorPaletteShortcut: cursorPaletteShortcut,
             radialLauncherShortcut: radialLauncherShortcut,
+            secondDockShortcut: secondDockShortcut,
+            appProfiles: appProfiles,
             debugLoggingEnabled: debugLoggingEnabled
         )
     }
@@ -321,36 +333,45 @@ public struct AppSettings: Codable, Equatable, Sendable {
 }
 
 public final class SettingsPersistenceService: @unchecked Sendable {
-    private let userDefaults: UserDefaults
+    private static let legacySettingsKey = "com.macstash.settings.v1"
+    private static let legacyProfilesKey = "stash_appProfiles"
 
-    public init(userDefaults: UserDefaults = .standard) {
+    private let userDefaults: UserDefaults
+    private let fileURL: URL?
+
+    public static var defaultStorageURL: URL {
+        let fm = FileManager.default
+        let appSupport = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support", isDirectory: true)
+        return appSupport
+            .appendingPathComponent("MacStash", isDirectory: true)
+            .appendingPathComponent("settings.json")
+    }
+
+    public init(userDefaults: UserDefaults = .standard, storageURL: URL? = nil) {
         self.userDefaults = userDefaults
+        if let storageURL {
+            self.fileURL = storageURL
+        } else if userDefaults === UserDefaults.standard {
+            self.fileURL = Self.defaultStorageURL
+        } else {
+            self.fileURL = nil
+        }
     }
 
     public func loadSettings() -> AppSettings {
-        guard let data = userDefaults.data(forKey: "com.macstash.settings.v1") else {
-            return .defaultSettings
+        if let fileURL {
+            return loadFromFile(at: fileURL)
         }
-
-        do {
-            let decoder = JSONDecoder()
-            var settings = try decoder.decode(AppSettings.self, from: data)
-            settings = migrateIfNeeded(settings)
-            return settings
-        } catch {
-            AppLogger.settings.error("Failed to decode settings; resetting to defaults: \(error.localizedDescription)")
-            return .defaultSettings
-        }
+        return loadFromUserDefaults()
     }
 
     public func saveSettings(_ settings: AppSettings) {
-        do {
-            let encoder = JSONEncoder()
-            let data = try encoder.encode(settings)
-            userDefaults.set(data, forKey: "com.macstash.settings.v1")
-        } catch {
-            AppLogger.settings.error("Failed to encode settings: \(error.localizedDescription)")
+        if let fileURL {
+            saveToFile(settings, at: fileURL)
+            return
         }
+        saveToUserDefaults(settings)
     }
 
     public func resetToDefaults() -> AppSettings {
@@ -373,10 +394,98 @@ public final class SettingsPersistenceService: @unchecked Sendable {
         return validated
     }
 
+    private func loadFromFile(at url: URL) -> AppSettings {
+        let fm = FileManager.default
+        if fm.fileExists(atPath: url.path) {
+            do {
+                let data = try Data(contentsOf: url)
+                let decoder = JSONDecoder()
+                let settings = try decoder.decode(AppSettings.self, from: data)
+                return migrateIfNeeded(settings)
+            } catch {
+                quarantineCorruptedFile(at: url, reason: error)
+                let fallback = AppSettings.defaultSettings
+                saveToFile(fallback, at: url)
+                return fallback
+            }
+        }
+
+        // Migrate cleanly from legacy UserDefaults on first launch after upgrade
+        var migrated = loadFromUserDefaults()
+        if let legacyProfilesData = userDefaults.data(forKey: Self.legacyProfilesKey) {
+            do {
+                let decodedProfiles = try JSONDecoder().decode([AppProfile].self, from: legacyProfilesData)
+                if !decodedProfiles.isEmpty {
+                    migrated.appProfiles = decodedProfiles
+                }
+            } catch {
+                AppLogger.settings.warning("Failed to migrate legacy app profiles from UserDefaults: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+        saveToFile(migrated, at: url)
+        return migrated
+    }
+
+    private func saveToFile(_ settings: AppSettings, at url: URL) {
+        do {
+            let dir = url.deletingLastPathComponent()
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            let data = try encoder.encode(settings)
+            try data.write(to: url, options: .atomic)
+        } catch {
+            AppLogger.settings.error("Failed to save settings atomically to \(url.lastPathComponent, privacy: .public): \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    private func quarantineCorruptedFile(at url: URL, reason: Error) {
+        let timestamp = Int(Date().timeIntervalSince1970)
+        let baseName = url.deletingPathExtension().lastPathComponent
+        let ext = url.pathExtension.isEmpty ? "json" : url.pathExtension
+        let quarantinedURL = url.deletingLastPathComponent()
+            .appendingPathComponent("\(baseName).corrupted.\(timestamp).\(ext)")
+        do {
+            try FileManager.default.moveItem(at: url, to: quarantinedURL)
+            AppLogger.settings.warning("Quarantined corrupted settings to \(quarantinedURL.lastPathComponent, privacy: .public): \(reason.localizedDescription, privacy: .public)")
+        } catch {
+            AppLogger.settings.error("Failed to quarantine corrupted settings file: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    private func loadFromUserDefaults() -> AppSettings {
+        guard let data = userDefaults.data(forKey: Self.legacySettingsKey) else {
+            return .defaultSettings
+        }
+
+        do {
+            let decoder = JSONDecoder()
+            var settings = try decoder.decode(AppSettings.self, from: data)
+            settings = migrateIfNeeded(settings)
+            return settings
+        } catch {
+            AppLogger.settings.error("Failed to decode settings from UserDefaults; resetting to defaults: \(error.localizedDescription, privacy: .public)")
+            return .defaultSettings
+        }
+    }
+
+    private func saveToUserDefaults(_ settings: AppSettings) {
+        do {
+            let encoder = JSONEncoder()
+            let data = try encoder.encode(settings)
+            userDefaults.set(data, forKey: Self.legacySettingsKey)
+        } catch {
+            AppLogger.settings.error("Failed to encode settings: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
     private func migrateIfNeeded(_ settings: AppSettings) -> AppSettings {
         var s = settings
         if s.schemaVersion < Defaults.schemaVersion {
             s.schemaVersion = Defaults.schemaVersion
+        }
+        if s.appProfiles.isEmpty {
+            s.appProfiles = [.defaultProfile]
         }
         return s
     }

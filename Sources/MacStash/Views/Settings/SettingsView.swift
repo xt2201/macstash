@@ -294,8 +294,12 @@ public struct SettingsView: View {
     private func deepSearchRow(for entry: SettingsSearchEntry) -> some View {
         let isSelected = selectedTab == entry.tab
         return Button {
+            if let paneID = entry.sideDockPaneID {
+                SideDockEngineCoordinator.shared.openSettingsPane(id: paneID)
+            }
             withAnimation(.easeInOut(duration: 0.14)) {
                 selectedTab = entry.tab
+                searchQuery = ""
             }
         } label: {
             HStack(spacing: 8) {
@@ -435,14 +439,28 @@ public struct SettingsView: View {
 
             Divider()
 
-            ScrollView(.vertical, showsIndicators: true) {
-                VStack(alignment: .leading, spacing: 18) {
-                    activeTabContent
+            if selectedTab == .sideDock {
+                VStack(alignment: .leading, spacing: 14) {
+                    SideDockSuperchargerCard(sideDock: sideDock, appState: appState)
+                        .padding(.horizontal, 24)
+                        .padding(.top, 16)
+
+                    SideDockEngineCoordinator.shared.makeEmbeddedSettingsView()
+                        .padding(.horizontal, 24)
+                        .padding(.bottom, 12)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
-                .padding(.horizontal, 24)
-                .padding(.vertical, 20)
-                .frame(maxWidth: 680, alignment: .leading)
-                .frame(maxWidth: .infinity, alignment: .topLeading)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            } else {
+                ScrollView(.vertical, showsIndicators: true) {
+                    VStack(alignment: .leading, spacing: 18) {
+                        activeTabContent
+                    }
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 20)
+                    .frame(maxWidth: 680, alignment: .leading)
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                }
             }
         }
         .background(Color(NSColor.windowBackgroundColor))

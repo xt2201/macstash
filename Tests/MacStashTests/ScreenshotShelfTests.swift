@@ -8,6 +8,7 @@ enum ScreenshotShelfTests {
         testFilterPolicyAndFormatting()
         testGeometryClampingAndPlacement()
         testSettingsBackwardCompatibilityRoundtrip()
+        testOCRLanguageResolutionPolicy()
     }
 
     private static func testFolderResolver() {
@@ -179,5 +180,32 @@ enum ScreenshotShelfTests {
         } catch {
             TestAssertion.assertTrue(false, "ScreenshotShelf AppSettings roundtrip failed: \(error.localizedDescription)")
         }
+    }
+
+    private static func testOCRLanguageResolutionPolicy() {
+        let supported = ["en-US", "fr-FR", "de-DE", "zh-Hans", "vi-VN", "ja-JP"]
+        let resolvedDefault = ScreenshotOCRPolicy.resolveRecognitionLanguages(
+            preferredLanguages: ["en-US", "vi-VN"],
+            supportedLanguages: supported
+        )
+        TestAssertion.assertEqual(resolvedDefault, ["en-US", "vi-VN"], "Resolves explicit EN + VI without sweeping all scripts")
+
+        let resolvedWithExtra = ScreenshotOCRPolicy.resolveRecognitionLanguages(
+            preferredLanguages: ["ja-JP", "fr-FR"],
+            supportedLanguages: supported
+        )
+        TestAssertion.assertEqual(resolvedWithExtra, ["en-US", "vi-VN", "ja-JP"], "Caps recognition languages to max 3")
+
+        let resolvedPrefix = ScreenshotOCRPolicy.resolveRecognitionLanguages(
+            preferredLanguages: ["fr"],
+            supportedLanguages: ["en-US", "fr-FR"]
+        )
+        TestAssertion.assertEqual(resolvedPrefix, ["en-US", "fr-FR"], "Matches prefix fallback for user locale")
+
+        let resolvedEmpty = ScreenshotOCRPolicy.resolveRecognitionLanguages(
+            preferredLanguages: ["en-US"],
+            supportedLanguages: []
+        )
+        TestAssertion.assertTrue(resolvedEmpty.isEmpty, "Returns empty when no supported languages reported")
     }
 }

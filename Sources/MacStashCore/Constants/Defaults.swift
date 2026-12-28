@@ -75,6 +75,10 @@ public enum Defaults {
         public static let panelHeightPoints: CGFloat = 440.0
     }
 
+    public enum SecondDock {
+        public static let defaultShortcut: String = "Control+Option+D"
+    }
+
     public enum RadialLauncher {
         public static let defaultEnabled: Bool = true
         public static let defaultShortcut: String = "Control+Option"

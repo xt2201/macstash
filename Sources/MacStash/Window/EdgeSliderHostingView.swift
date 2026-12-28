@@ -10,6 +10,7 @@ public final class EdgeSliderHostingView: NSHostingView<EdgeSliderView> {
     private let interactionState: EdgeSliderInteractionState
     public let displayID: CGDirectDisplayID
     private var scrollEndWorkItem: DispatchWorkItem?
+    private var scrollAccumulator = ScrollDeltaAccumulator()
 
     public var edge: EdgePosition {
         rootView.edge
@@ -164,6 +165,7 @@ public final class EdgeSliderHostingView: NSHostingView<EdgeSliderView> {
                 NowPlayingManager.shared.commitInteractiveScrub()
             }
             scrollEndWorkItem?.cancel()
+            scrollAccumulator.reset()
             if edge == .left {
                 appState.liveLeftSliderValue = nil
             } else {
@@ -235,8 +237,6 @@ public final class EdgeSliderHostingView: NSHostingView<EdgeSliderView> {
 
             ScreenManager.shared.cancelEdgeHideTimer(edge: edge)
 
-            let sensitivity: Float = 0.005
-            let step = Float(sliderMotion) * sensitivity
             let current: Float
             if targetAction == action {
                 current = (edge == .left ? appState.liveLeftSliderValue : appState.liveRightSliderValue)
@@ -244,7 +244,15 @@ public final class EdgeSliderHostingView: NSHostingView<EdgeSliderView> {
             } else {
                 current = Float(appState.getValue(for: targetAction, displayID: rootView.displayID))
             }
-            let clamped = max(0.0, min(1.0, current + step))
+            guard let nextValue = scrollAccumulator.apply(
+                action: targetAction,
+                currentValue: Double(current),
+                rawDelta: sliderMotion,
+                brightnessStepFraction: appState.settings.brightnessStepFraction
+            ) else {
+                return
+            }
+            let clamped = Float(nextValue)
 
             if targetAction == action {
                 if edge == .left {

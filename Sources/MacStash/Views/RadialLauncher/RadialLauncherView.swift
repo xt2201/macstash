@@ -170,7 +170,15 @@ public struct RadialLauncherView: View {
         }
         .scaleEffect(launcher.isPresented ? 1.0 : (shouldReduceMotion ? 1.0 : 0.88))
         .opacity(launcher.isPresented ? 1.0 : 0.0)
-        .animation(shouldReduceMotion ? .easeInOut(duration: 0.1) : .spring(response: 0.18, dampingFraction: 0.78), value: launcher.isPresented)
+        .animation(
+            DSMotion.spring(
+                response: 0.18,
+                damping: 0.78,
+                speedMultiplier: appState.settings.animationSpeedMultiplier,
+                respectReduceMotion: appState.settings.respectReduceMotion
+            ),
+            value: launcher.isPresented
+        )
         .frame(width: launcher.panelDiameter, height: launcher.panelDiameter)
         .macStashTheme(appState.resolvedColorScheme)
         .onChange(of: launcher.selectedIndex) { _, newSel in

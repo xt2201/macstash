@@ -67,8 +67,24 @@ public struct ScreenshotShelfView: View {
                 .transition(.opacity)
             }
         }
-        .animation(.spring(response: 0.24, dampingFraction: 0.86), value: manager.toast)
-        .animation(.spring(response: 0.24, dampingFraction: 0.86), value: manager.layoutMode)
+        .animation(
+            DSMotion.spring(
+                response: 0.24,
+                damping: 0.86,
+                speedMultiplier: appState.settings.animationSpeedMultiplier,
+                respectReduceMotion: appState.settings.respectReduceMotion
+            ),
+            value: manager.toast
+        )
+        .animation(
+            DSMotion.spring(
+                response: 0.24,
+                damping: 0.86,
+                speedMultiplier: appState.settings.animationSpeedMultiplier,
+                respectReduceMotion: appState.settings.respectReduceMotion
+            ),
+            value: manager.layoutMode
+        )
         .macStashTheme(appState.resolvedColorScheme)
     }
 

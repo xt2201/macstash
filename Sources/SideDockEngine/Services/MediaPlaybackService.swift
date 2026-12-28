@@ -8,6 +8,7 @@ import Combine
 import CoreImage
 import Foundation
 import OSLog
+import SideDockCore
 
 /// Decoded now-playing artwork plus its average color, built once per
 /// distinct artwork on the MediaRemote drain thread. Views read these
@@ -155,6 +156,9 @@ final class MediaPlaybackService: ObservableObject {
     }
 
     private func activate() {
+        if SideDockEngineCoordinator.shared.onSendMediaCommand != nil {
+            return
+        }
         mediaRemote.start()
     }
 
@@ -195,7 +199,24 @@ final class MediaPlaybackService: ObservableObject {
     }
 
     func refresh() {
+        if SideDockEngineCoordinator.shared.onSendMediaCommand != nil {
+            return
+        }
         mediaRemote.start()
+    }
+
+    func seek(to seconds: TimeInterval, for bundleIdentifier: String) {
+        guard let resolved = resolvedBundleIdentifier(for: bundleIdentifier),
+              let current = state(for: resolved),
+              current.duration > 0 else {
+            return
+        }
+        let clamped = min(max(seconds, 0), current.duration)
+        var updated = current
+        updated.currentTime = clamped
+        updated.lastUpdated = Date()
+        statesByBundleIdentifier[resolved] = updated
+        SideDockEngineCoordinator.shared.onSeekMediaTime?(clamped)
     }
 
     func togglePlayPause(for bundleIdentifier: String) async {
@@ -211,7 +232,7 @@ final class MediaPlaybackService: ObservableObject {
         statesByBundleIdentifier[resolvedBundleIdentifier] = updatedState
 
         if let handler = await MainActor.run(body: { SideDockEngineCoordinator.shared.onSendMediaCommand }) {
-            await MainActor.run { handler("togglePlayPause") }
+            await MainActor.run { handler(.togglePlayPause) }
         } else {
             mediaRemote.sendCommand(.togglePlayPause)
         }
@@ -226,7 +247,7 @@ final class MediaPlaybackService: ObservableObject {
         }
 
         if let handler = await MainActor.run(body: { SideDockEngineCoordinator.shared.onSendMediaCommand }) {
-            await MainActor.run { handler("play") }
+            await MainActor.run { handler(.play) }
         } else {
             mediaRemote.sendCommand(.play)
         }
@@ -241,7 +262,7 @@ final class MediaPlaybackService: ObservableObject {
         }
 
         if let handler = await MainActor.run(body: { SideDockEngineCoordinator.shared.onSendMediaCommand }) {
-            await MainActor.run { handler("nextTrack") }
+            await MainActor.run { handler(.nextTrack) }
         } else {
             mediaRemote.sendCommand(.nextTrack)
         }
@@ -256,7 +277,7 @@ final class MediaPlaybackService: ObservableObject {
         }
 
         if let handler = await MainActor.run(body: { SideDockEngineCoordinator.shared.onSendMediaCommand }) {
-            await MainActor.run { handler("previousTrack") }
+            await MainActor.run { handler(.previousTrack) }
         } else {
             mediaRemote.sendCommand(.previousTrack)
         }
@@ -265,13 +286,8 @@ final class MediaPlaybackService: ObservableObject {
     }
 
     func supportsLyrics(for bundleIdentifier: String) -> Bool {
-        guard let resolved = resolvedBundleIdentifier(for: bundleIdentifier),
-              let state = state(for: resolved),
-              !state.title.isEmpty,
-              !state.artist.isEmpty else {
-            return false
-        }
-        return true
+        // Offline-first policy: external lyrics API calls (lrclib.net) are disabled.
+        return false
     }
 
     func currentTrackKey(for bundleIdentifier: String) -> String? {
@@ -290,167 +306,8 @@ final class MediaPlaybackService: ObservableObject {
     }
 
     func requestLyrics(for bundleIdentifier: String) {
-        guard let resolved = resolvedBundleIdentifier(for: bundleIdentifier),
-              let state = state(for: resolved),
-              !state.title.isEmpty,
-              !state.artist.isEmpty,
-              let key = currentTrackKey(for: bundleIdentifier),
-              lyricsByTrackKey[key] == nil else {
-            return
-        }
-
-        lyricsByTrackKey[key] = .loading
-
-        let title = state.title
-        let artist = state.artist
-        let album = state.album
-        let duration = Int(state.duration.rounded())
-
-        Task { @MainActor in
-            let content = await Self.fetchLyricsFromLRClib(
-                title: title,
-                artist: artist,
-                album: album,
-                duration: duration
-            )
-            self.lyricsByTrackKey[key] = content.map { .loaded($0) } ?? .unavailable
-        }
-    }
-
-    private struct LRCEntry: Decodable {
-        let plainLyrics: String?
-        let syncedLyrics: String?
-        let instrumental: Bool?
-    }
-
-    nonisolated private static func fetchLyricsFromLRClib(
-        title: String,
-        artist: String,
-        album: String,
-        duration: Int
-    ) async -> LyricsContent? {
-        if let content = await fetchLRClibGet(title: title, artist: artist, album: album, duration: duration) {
-            return content
-        }
-        return await fetchLRClibSearch(title: title, artist: artist)
-    }
-
-    nonisolated private static func fetchLRClibGet(
-        title: String,
-        artist: String,
-        album: String,
-        duration: Int
-    ) async -> LyricsContent? {
-        var components = URLComponents(string: "https://lrclib.net/api/get")
-        var items: [URLQueryItem] = [
-            URLQueryItem(name: "track_name", value: title),
-            URLQueryItem(name: "artist_name", value: artist)
-        ]
-        if !album.isEmpty {
-            items.append(URLQueryItem(name: "album_name", value: album))
-        }
-        if duration > 0 {
-            items.append(URLQueryItem(name: "duration", value: String(duration)))
-        }
-        components?.queryItems = items
-
-        guard let entry: LRCEntry = await fetchDecodable(from: components?.url) else {
-            return nil
-        }
-        return resolvedLyrics(from: entry)
-    }
-
-    nonisolated private static func fetchLRClibSearch(
-        title: String,
-        artist: String
-    ) async -> LyricsContent? {
-        var components = URLComponents(string: "https://lrclib.net/api/search")
-        components?.queryItems = [
-            URLQueryItem(name: "track_name", value: title),
-            URLQueryItem(name: "artist_name", value: artist)
-        ]
-
-        guard let entries: [LRCEntry] = await fetchDecodable(from: components?.url) else {
-            return nil
-        }
-        for entry in entries {
-            if let content = resolvedLyrics(from: entry) {
-                return content
-            }
-        }
-        return nil
-    }
-
-    nonisolated private static func fetchDecodable<T: Decodable>(from url: URL?) async -> T? {
-        guard let url else { return nil }
-        var request = URLRequest(url: url)
-        request.setValue("MacStash/1.0 (lyrics fetcher)", forHTTPHeaderField: "User-Agent")
-        request.timeoutInterval = 8
-
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
-              let http = response as? HTTPURLResponse,
-              http.statusCode == 200 else {
-            return nil
-        }
-        return try? JSONDecoder().decode(T.self, from: data)
-    }
-
-    nonisolated private static func resolvedLyrics(from entry: LRCEntry) -> LyricsContent? {
-        if entry.instrumental == true {
-            return LyricsContent(plain: "♪ Instrumental ♪", lines: [])
-        }
-        let synced = entry.syncedLyrics.map(parseLRC) ?? []
-        let plain: String = {
-            let plainCandidate = entry.plainLyrics?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            if !plainCandidate.isEmpty {
-                return plainCandidate
-            }
-            return synced.map(\.text).joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
-        }()
-        guard !plain.isEmpty || !synced.isEmpty else {
-            return nil
-        }
-        return LyricsContent(plain: plain, lines: synced)
-    }
-
-    nonisolated private static func parseLRC(_ raw: String) -> [SyncedLyricsLine] {
-        guard let pattern = try? NSRegularExpression(
-            pattern: #"\[(\d{1,2}):(\d{1,2})(?:\.(\d{1,3}))?\]"#
-        ) else {
-            return []
-        }
-
-        var result: [SyncedLyricsLine] = []
-        for rawLine in raw.split(separator: "\n", omittingEmptySubsequences: false) {
-            let line = String(rawLine)
-            let nsLine = line as NSString
-            let matches = pattern.matches(in: line, range: NSRange(location: 0, length: nsLine.length))
-            guard !matches.isEmpty else { continue }
-
-            let textStart = matches.map(\.range.upperBound).max() ?? 0
-            let text = nsLine.substring(from: textStart).trimmingCharacters(in: .whitespaces)
-
-            for match in matches {
-                let mmRange = match.range(at: 1)
-                let ssRange = match.range(at: 2)
-                let xxRange = match.range(at: 3)
-                guard let mm = Int(nsLine.substring(with: mmRange)),
-                      let ss = Int(nsLine.substring(with: ssRange)) else {
-                    continue
-                }
-
-                let fractional: TimeInterval
-                if xxRange.location != NSNotFound {
-                    fractional = Double("0.\(nsLine.substring(with: xxRange))") ?? 0
-                } else {
-                    fractional = 0
-                }
-
-                result.append(SyncedLyricsLine(time: TimeInterval(mm * 60 + ss) + fractional, text: text))
-            }
-        }
-
-        return result.sorted { $0.time < $1.time }
+        guard let key = currentTrackKey(for: bundleIdentifier) else { return }
+        lyricsByTrackKey[key] = .unavailable
     }
 
     func setFavorite(_ favorite: Bool, for bundleIdentifier: String) async {
@@ -833,7 +690,7 @@ private final class MediaRemoteHelperProcess {
         stop()
 
         guard let launch = resolveLaunchConfiguration() else {
-            Self.logger.error("Failed to resolve helper launch configuration")
+            Self.logger.debug("Standalone MediaRemote helper not bundled; relying on host NowPlaying bridge")
             return
         }
 

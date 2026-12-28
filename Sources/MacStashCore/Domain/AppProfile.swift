@@ -1,5 +1,4 @@
 import Foundation
-import MacStashCore
 
 public struct AppProfile: Identifiable, Codable, Equatable, Sendable {
     public var id: UUID

@@ -8,6 +8,7 @@ public enum DesignSystemTests {
         testSpacingAndRadiiTokens()
         testTypographyTokens()
         testColorTokens()
+        testMotionSpeedScaling()
         testAppIconCacheBehavior()
     }
 
@@ -52,6 +53,15 @@ public enum DesignSystemTests {
 
         let timerColors = DSColor.actionGradient(for: .timer)
         TestAssertion.assertTrue(timerColors.count >= 2, "Timer action gradient must have at least 2 colors")
+    }
+
+    private static func testMotionSpeedScaling() {
+        let fast = DSMotion.effectiveResponse(baseResponse: 0.30, speedMultiplier: 2.0)
+        let normal = DSMotion.effectiveResponse(baseResponse: 0.30, speedMultiplier: 1.0)
+        let slow = DSMotion.effectiveResponse(baseResponse: 0.30, speedMultiplier: 0.5)
+        TestAssertion.assertEqual(fast, 0.15, "2.0x speed multiplier halves spring response (faster)")
+        TestAssertion.assertEqual(normal, 0.30, "1.0x speed multiplier preserves base response")
+        TestAssertion.assertEqual(slow, 0.60, "0.5x speed multiplier doubles spring response (slower)")
     }
 
     private static func testAppIconCacheBehavior() {

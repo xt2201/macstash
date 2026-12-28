@@ -14,7 +14,8 @@ public struct ShortcutsTab: View {
             shortcuts: [
                 (appState.localized("shortcuts.screenshotShelf"), appState.settings.screenshotShelfShortcut),
                 (appState.localized("shortcuts.cursorPalette"), appState.settings.cursorPaletteShortcut),
-                (appState.localized("shortcuts.radialLauncher"), appState.settings.radialLauncherShortcut)
+                (appState.localized("shortcuts.radialLauncher"), appState.settings.radialLauncherShortcut),
+                (appState.localized("shortcuts.secondDock"), appState.settings.secondDockShortcut)
             ],
             language: appState.effectiveLanguage
         )
@@ -36,6 +37,7 @@ public struct ShortcutsTab: View {
                         appState.settings.screenshotShelfShortcut = Defaults.ScreenshotShelf.defaultShortcut
                         appState.settings.cursorPaletteShortcut = "Option+Space"
                         appState.settings.radialLauncherShortcut = Defaults.RadialLauncher.defaultShortcut
+                        appState.settings.secondDockShortcut = Defaults.SecondDock.defaultShortcut
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.mini)
@@ -66,6 +68,15 @@ public struct ShortcutsTab: View {
                         defaultValue: Defaults.RadialLauncher.defaultShortcut,
                         allowModifierOnly: true
                     )
+
+                Divider()
+
+                hotkeyRow(
+                    title: appState.localized("shortcuts.secondDock"),
+                    subtitle: appState.localized("shortcuts.secondDockDesc"),
+                    shortcut: $appState.settings.secondDockShortcut,
+                    defaultValue: Defaults.SecondDock.defaultShortcut
+                )
             }
 
             // Section 2: Conflict Analysis
@@ -121,7 +132,7 @@ public struct ShortcutsTab: View {
                 systemImage: "command.square.fill",
                 accentColor: .teal
             ) {
-                referenceRow(title: appState.localized("shortcuts.dockProfiles"), tokens: ["⌘", "1–8"])
+                referenceRow(title: appState.localized("shortcuts.dockProfiles"), tokens: ["⌃", "⌥", "1–8"])
                 Divider()
                 referenceRow(title: appState.localized("shortcuts.openSettings"), tokens: ["⌘", ","])
                 Divider()

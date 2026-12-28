@@ -4,6 +4,7 @@ import SwiftUI
 import Combine
 import OSLog
 import MacStashCore
+import SideDockCore
 import SideDockEngine
 
 /// Manages system-wide audio media playback detection, track metadata, album artwork,
@@ -151,18 +152,16 @@ public final class NowPlayingManager: ObservableObject {
         SideDockEngineCoordinator.shared.onSendMediaCommand = { [weak self] command in
             guard let self else { return }
             switch command {
-            case "toggle":
+            case .togglePlayPause:
                 self.togglePlayPause()
-            case "play":
+            case .play:
                 if !self.isPlaying { self.togglePlayPause() }
-            case "pause":
+            case .pause:
                 if self.isPlaying { self.togglePlayPause() }
-            case "next":
+            case .nextTrack:
                 self.nextTrack()
-            case "previous":
+            case .previousTrack:
                 self.previousTrack()
-            default:
-                break
             }
         }
         SideDockEngineCoordinator.shared.onSeekMediaTime = { [weak self] seconds in

@@ -1,5 +1,25 @@
 # Release Notes & Changelog
 
+## Version 2.27.0 (2026-12-29)
+
+### Comprehensive UI/UX Polish, Unified Backend Wiring & Idle Efficiency
+
+- **Menu Bar Quick Pomodoro & Cross-Surface Sync**: Added a split Pomodoro quick tile with an inline Focus/Break drawer in the Menu Bar popover, synchronized live with Corner Dials, Cursor Palette, Settings, and SideDock's Pomodoro widget via `PomodoroSharedBridge`.
+- **Reliable SideDock Media Controls & Seeking**: Fixed the typed `SideDockMediaCommand` bridge between Second Dock and `NowPlayingManager`, enabled click/drag seeking directly on the Now Playing widget progress bar, and disabled external `lrclib.net` lyrics requests to stay strictly offline-first.
+- **Unified Atomic Storage & Diagnostics Export**: Migrated settings persistence to atomic JSON (`~/Library/Application Support/MacStash/settings.json`) with corruption quarantine, automatic `UserDefaults` migration, full `appProfiles` + edge-action backup/restore, and sanitized Diagnostics export in About.
+- **Smoother Scroll Physics, Speed Scaling & Hotkeys**: Added `ScrollDeltaAccumulator` for reliable slow trackpad scrolling on Keep Awake and Timer, fixed the inverted `animationSpeedMultiplier` curve, wired `brightnessStepFraction` to Displays controls, added customizable `Control+Option+D` toggle for Second Dock, and fixed the `Ctrl+Opt+1-8` profile shortcut reference.
+- **Lower Idle CPU & Lazy Permissions**: Switched `ScreenManager` to event-driven cursor tracking with on-demand watchdogs, ran Pomodoro timers only while active, deferred permission prompts until explicitly requested, removed nested scrolling in Second Dock settings, and preserved Settings window positions.
+
+---
+
+## Version 2.26.3 (2026-12-16)
+
+### Instant ~100ms Screenshot OCR
+
+- **Eliminated Multi-Second OCR Delay**: Replaced Vision's unconstrained all-script auto-detection sweep with explicit `ScreenshotOCRPolicy` language scoping (`en-US`, `vi-VN`, and top system preference) plus cached language lookup, accelerating Retina screenshot OCR from ~25s to ~100-150ms without sacrificing `.accurate` quality or Vietnamese diacritics.
+
+---
+
 ## Version 2.26.2 (2026-12-15)
 
 ### Second Dock 120Hz Hover Smoothness & Popover Polish

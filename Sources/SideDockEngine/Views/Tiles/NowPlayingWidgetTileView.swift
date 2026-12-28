@@ -5,6 +5,7 @@
 
 import AppKit
 import CoreImage
+import MacStashCore
 import SwiftUI
 
 struct NowPlayingWidgetTileView: View {
@@ -21,10 +22,6 @@ struct NowPlayingWidgetTileView: View {
     @State private var isLyricsOverlayPresented = false
 
     var body: some View {
-        #if DEBUG
-        let _ = Self._printChanges()
-        #endif
-
         GeometryReader { proxy in
             let layout = layout(in: proxy.size)
             let expandedLayout = expandedLayout(in: proxy.size)
@@ -122,7 +119,7 @@ struct NowPlayingWidgetTileView: View {
             artworkView(size: layout.artworkSize, artworkCornerRadius: layout.artworkCornerRadius)
 
             VStack(alignment: .leading, spacing: layout.stackSpacing) {
-                Text(playbackState?.isPresentable == false ? (playbackState?.title ?? "Not Playing") : playbackTitle)
+                Text(playbackState?.isPresentable == false ? (playbackState?.title ?? LocalizationService.shared.localized("dock.media.notPlaying")) : playbackTitle)
                     .font(.system(size: layout.titleFontSize, weight: .semibold))
                     .foregroundStyle(primaryForegroundColor)
                     .lineLimit(1)
@@ -203,8 +200,17 @@ struct NowPlayingWidgetTileView: View {
                             .fill(primaryForegroundColor)
                             .frame(width: max(0, proxy.size.width * progress))
                     }
+                    .contentShape(Rectangle())
+                    .gesture(
+                        DragGesture(minimumDistance: 0)
+                            .onChanged { value in
+                                guard total > 0 else { return }
+                                let fraction = min(max(value.location.x / max(proxy.size.width, 1), 0), 1)
+                                mediaPlayback.seek(to: fraction * total, for: effectiveBundleIdentifier)
+                            }
+                    )
                 }
-                .frame(height: layout.progressBarHeight)
+                .frame(height: max(layout.progressBarHeight, 10))
 
                 HStack {
                     Text(formatPlaybackTime(elapsed))
@@ -337,7 +343,7 @@ struct NowPlayingWidgetTileView: View {
         case .unavailable:
             VStack {
                 Spacer()
-                Text("No lyrics available")
+                Text(LocalizationService.shared.localized("dock.media.noLyrics"))
                     .font(.system(size: layout.subtitleFontSize))
                     .foregroundStyle(secondaryForegroundColor)
                     .frame(maxWidth: .infinity)
@@ -546,7 +552,7 @@ struct NowPlayingWidgetTileView: View {
 
     private var playbackTitle: String {
         guard let playbackState, playbackState.hasContent else {
-            return "Not Playing"
+            return LocalizationService.shared.localized("dock.media.notPlaying")
         }
 
         return playbackState.title.isEmpty ? ownerDisplayName : playbackState.title

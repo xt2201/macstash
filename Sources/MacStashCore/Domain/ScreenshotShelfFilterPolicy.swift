@@ -108,3 +108,46 @@ public enum ScreenshotShelfFilterPolicy {
         return String(format: "%.2f GB", gb)
     }
 }
+
+public enum ScreenshotOCRPolicy {
+    public static let maxInputPixelDimension: Int = 3840
+    public static let maxRecognitionLanguages: Int = 3
+
+    /// Constrains Apple Vision OCR to explicit languages instead of scanning all ~25 scripts,
+    /// avoiding multi-second full-script language detection stalls while preserving EN + VI accuracy.
+    public static func resolveRecognitionLanguages(
+        preferredLanguages: [String] = Locale.preferredLanguages,
+        supportedLanguages: [String]
+    ) -> [String] {
+        guard !supportedLanguages.isEmpty else { return [] }
+
+        var result: [String] = []
+        let supportedLookup = Dictionary(
+            supportedLanguages.map { ($0.lowercased(), $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+
+        func appendIfSupported(_ candidate: String) {
+            guard result.count < maxRecognitionLanguages else { return }
+            let lowered = candidate.lowercased()
+            if let exact = supportedLookup[lowered] {
+                if !result.contains(exact) { result.append(exact) }
+                return
+            }
+            let prefix = String(lowered.split(separator: "-").first ?? Substring(lowered))
+            if let prefixMatch = supportedLanguages.first(where: {
+                $0.lowercased() == prefix || $0.lowercased().hasPrefix(prefix + "-")
+            }), !result.contains(prefixMatch) {
+                result.append(prefixMatch)
+            }
+        }
+
+        appendIfSupported("en-US")
+        appendIfSupported("vi-VN")
+        for lang in preferredLanguages {
+            appendIfSupported(lang)
+        }
+
+        return result
+    }
+}

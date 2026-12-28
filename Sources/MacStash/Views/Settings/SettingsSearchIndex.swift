@@ -9,6 +9,7 @@ public struct SettingsSearchEntry: Identifiable {
     public let iconName: String
     public let tintColor: Color
     public let keywords: [String]
+    public let sideDockPaneID: String?
 
     public init(
         id: String,
@@ -16,7 +17,8 @@ public struct SettingsSearchEntry: Identifiable {
         titleKey: String,
         iconName: String,
         tintColor: Color,
-        keywords: [String]
+        keywords: [String],
+        sideDockPaneID: String? = nil
     ) {
         self.id = id
         self.tab = tab
@@ -24,6 +26,7 @@ public struct SettingsSearchEntry: Identifiable {
         self.iconName = iconName
         self.tintColor = tintColor
         self.keywords = keywords
+        self.sideDockPaneID = sideDockPaneID
     }
 }
 
@@ -90,6 +93,51 @@ public enum SettingsSearchIndex {
             iconName: "dock.rectangle",
             tintColor: .teal,
             keywords: ["dock", "launchpad", "window switcher", "reserve space", "widget", "edit mode"]
+        ),
+        SettingsSearchEntry(
+            id: "dock.profiles",
+            tab: .sideDock,
+            titleKey: "dock.settings.pane.profiles",
+            iconName: "person.crop.rectangle.stack",
+            tintColor: .indigo,
+            keywords: ["dock profile", "switcher", "trigger", "hồ sơ dock"],
+            sideDockPaneID: "profiles"
+        ),
+        SettingsSearchEntry(
+            id: "dock.themes",
+            tab: .sideDock,
+            titleKey: "dock.settings.pane.themes",
+            iconName: "paintpalette",
+            tintColor: .pink,
+            keywords: ["dock theme", "liquid glass", "aurora", "obsidian", "chủ đề dock"],
+            sideDockPaneID: "appearanceThemes"
+        ),
+        SettingsSearchEntry(
+            id: "dock.placement",
+            tab: .sideDock,
+            titleKey: "dock.settings.pane.placement",
+            iconName: "arrow.up.and.down.and.arrow.left.and.right",
+            tintColor: .teal,
+            keywords: ["dock position", "placement", "edge", "screen", "vị trí dock"],
+            sideDockPaneID: "behaviorPlacement"
+        ),
+        SettingsSearchEntry(
+            id: "dock.launchpad",
+            tab: .sideDock,
+            titleKey: "dock.settings.pane.launchpad",
+            iconName: "square.grid.3x3.fill",
+            tintColor: .indigo,
+            keywords: ["launchpad", "grid", "apps"],
+            sideDockPaneID: "launchpad"
+        ),
+        SettingsSearchEntry(
+            id: "dock.permissions",
+            tab: .sideDock,
+            titleKey: "dock.settings.pane.permissions",
+            iconName: "lock.shield",
+            tintColor: .red,
+            keywords: ["dock permissions", "calendar", "reminders", "location", "quyền dock"],
+            sideDockPaneID: "permissions"
         ),
 
         // Screenshot Shelf

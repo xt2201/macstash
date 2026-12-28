@@ -26,8 +26,13 @@ public final class KeepAwakeManager: ObservableObject {
     @Published public private(set) var isAutoTriggered: Bool = false
     @Published public private(set) var lastPowerSource: PowerSourceStatus = .current()
     @Published public private(set) var isClosedLidSleepDisabled: Bool = false
+    @Published public private(set) var isClosedLidHelperInstalled: Bool = false
     @Published public private(set) var isClosedLidAuthPending: Bool = false
     @Published public private(set) var closedLidErrorMessage: String?
+
+    /// Invoked when the user picks a new default Keep Awake duration, allowing `AppState.settings`
+    /// to remain the single source of truth without creating a static initialization cycle.
+    public var onDefaultDurationChanged: ((Int) -> Void)?
 
     @Published public var keepAwakeWhenLidClosed: Bool {
         didSet {
@@ -61,7 +66,19 @@ public final class KeepAwakeManager: ObservableObject {
     }
 
     @Published public var defaultDurationMinutes: Int {
-        didSet { UserDefaults.standard.set(defaultDurationMinutes, forKey: Keys.defaultDurationMinutes) }
+        didSet {
+            UserDefaults.standard.set(defaultDurationMinutes, forKey: Keys.defaultDurationMinutes)
+            guard !isSyncingDefaultDuration else { return }
+            onDefaultDurationChanged?(defaultDurationMinutes)
+        }
+    }
+
+    /// Updates `defaultDurationMinutes` from `AppState.settings` without re-triggering `onDefaultDurationChanged`.
+    public func syncDefaultDuration(fromSettings minutes: Int) {
+        guard defaultDurationMinutes != minutes else { return }
+        isSyncingDefaultDuration = true
+        defaultDurationMinutes = minutes
+        isSyncingDefaultDuration = false
     }
 
     @Published public var batteryCutoffPercent: Int {
@@ -99,6 +116,7 @@ public final class KeepAwakeManager: ObservableObject {
     private var monitorTimer: Timer?
     private var cancellables = Set<AnyCancellable>()
     private var isSyncingClosedLid: Bool = false
+    private var isSyncingDefaultDuration: Bool = false
 
     private init() {
         let defaults = UserDefaults.standard
@@ -133,7 +151,7 @@ public final class KeepAwakeManager: ObservableObject {
         }
     }
 
-    public func activate(minutes: Int, rememberAsDefault: Bool = true) {
+    public func activate(minutes: Int, rememberAsDefault: Bool = true, applyClosedLid: Bool = true) {
         isAutoTriggered = false
         if rememberAsDefault && minutes != 0 {
             defaultDurationMinutes = minutes
@@ -143,9 +161,11 @@ public final class KeepAwakeManager: ObservableObject {
             syncState()
             persistSessionSnapshot()
             AppLogger.lifecycle.info("KeepAwake activated for \(minutes) minutes (mode=\(self.sleepMode.rawValue))")
-            if keepAwakeWhenLidClosed && !isClosedLidSleepDisabled {
+            // Only auto-apply closed-lid on normal activation when the passwordless sudoers helper
+            // is installed; otherwise never ambush the user with an admin password dialog.
+            if applyClosedLid && keepAwakeWhenLidClosed && !isClosedLidSleepDisabled && isClosedLidHelperInstalled {
                 Task { @MainActor [weak self] in
-                    await self?.applyClosedLidHardware(disabled: true)
+                    await self?.applyClosedLidHardware(disabled: true, allowInteractivePrompt: false)
                 }
             }
         }
@@ -161,7 +181,7 @@ public final class KeepAwakeManager: ObservableObject {
         AppLogger.lifecycle.info("KeepAwake deactivated")
         if isClosedLidSleepDisabled || ClosedLidSleepService.shared.isManagedDisabledFlagSet() {
             Task { @MainActor [weak self] in
-                await self?.applyClosedLidHardware(disabled: false)
+                await self?.applyClosedLidHardware(disabled: false, allowInteractivePrompt: false)
             }
         }
     }
@@ -368,7 +388,7 @@ public final class KeepAwakeManager: ObservableObject {
             clearSessionSnapshot()
             if isClosedLidSleepDisabled || ClosedLidSleepService.shared.isManagedDisabledFlagSet() {
                 Task { @MainActor [weak self] in
-                    await self?.applyClosedLidHardware(disabled: false)
+                    await self?.applyClosedLidHardware(disabled: false, allowInteractivePrompt: false)
                 }
             }
         }
@@ -378,29 +398,83 @@ public final class KeepAwakeManager: ObservableObject {
     // MARK: - Closed-Lid Hardware Sleep Management
 
     public func refreshClosedLidHardwareState() async {
-        let disabled = await ClosedLidSleepService.shared.queryIsSleepDisabled()
+        async let disabledQuery = ClosedLidSleepService.shared.queryIsSleepDisabled()
+        async let helperQuery = ClosedLidSleepService.shared.hasPasswordlessPrivilege()
+        let (disabled, helperInstalled) = await (disabledQuery, helperQuery)
         self.isClosedLidSleepDisabled = disabled
+        self.isClosedLidHelperInstalled = helperInstalled
         if disabled && isActive && !keepAwakeWhenLidClosed {
             isSyncingClosedLid = true
             keepAwakeWhenLidClosed = true
             UserDefaults.standard.set(true, forKey: Keys.keepAwakeWhenLidClosed)
             isSyncingClosedLid = false
         }
+        if !disabled && closedLidErrorMessage == LocalizationService.shared.localized("keepAwake.closedLidStillActive") {
+            closedLidErrorMessage = nil
+        }
     }
 
     public func restoreSystemSleepNow() {
         Task { @MainActor [weak self] in
-            await self?.applyClosedLidHardware(disabled: false)
+            let ok = await self?.applyClosedLidHardware(disabled: false, allowInteractivePrompt: true) ?? false
+            if ok {
+                self?.closedLidErrorMessage = nil
+            }
+        }
+    }
+
+    public func installClosedLidHelper() {
+        guard !isClosedLidAuthPending else { return }
+        closedLidErrorMessage = nil
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            self.isClosedLidAuthPending = true
+            defer { self.isClosedLidAuthPending = false }
+
+            let ok = await ClosedLidSleepService.shared.installPasswordlessHelper()
+            let verified = await ClosedLidSleepService.shared.hasPasswordlessPrivilege()
+            self.isClosedLidHelperInstalled = verified
+            if !ok || !verified {
+                self.closedLidErrorMessage = LocalizationService.shared.localized("keepAwake.passwordlessFailed")
+            } else if self.isActive && self.keepAwakeWhenLidClosed && !self.isClosedLidSleepDisabled {
+                let applied = await ClosedLidSleepService.shared.setSleepDisabled(true, allowInteractivePrompt: false)
+                if applied {
+                    self.isClosedLidSleepDisabled = await ClosedLidSleepService.shared.queryIsSleepDisabled()
+                }
+            }
+        }
+    }
+
+    public func removeClosedLidHelper() {
+        guard !isClosedLidAuthPending else { return }
+        closedLidErrorMessage = nil
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            self.isClosedLidAuthPending = true
+            defer { self.isClosedLidAuthPending = false }
+
+            // Restore sleep cleanly before revoking passwordless privilege.
+            if self.isClosedLidSleepDisabled || ClosedLidSleepService.shared.isManagedDisabledFlagSet() {
+                _ = await ClosedLidSleepService.shared.setSleepDisabled(false, allowInteractivePrompt: false)
+            }
+            _ = await ClosedLidSleepService.shared.removePasswordlessHelper()
+            self.isClosedLidHelperInstalled = await ClosedLidSleepService.shared.hasPasswordlessPrivilege()
+            self.isClosedLidSleepDisabled = await ClosedLidSleepService.shared.queryIsSleepDisabled()
         }
     }
 
     private func reconcileClosedLidOnLaunch() async {
-        let actualDisabled = await ClosedLidSleepService.shared.queryIsSleepDisabled()
+        async let disabledQuery = ClosedLidSleepService.shared.queryIsSleepDisabled()
+        async let helperQuery = ClosedLidSleepService.shared.hasPasswordlessPrivilege()
+        let (actualDisabled, helperInstalled) = await (disabledQuery, helperQuery)
         self.isClosedLidSleepDisabled = actualDisabled
+        self.isClosedLidHelperInstalled = helperInstalled
+
         if actualDisabled && !isActive && ClosedLidSleepService.shared.isManagedDisabledFlagSet() {
-            await applyClosedLidHardware(disabled: false)
-        } else if isActive && keepAwakeWhenLidClosed && !actualDisabled {
-            await applyClosedLidHardware(disabled: true)
+            // Only restore silently on launch; never ambush the user with an admin password dialog.
+            await applyClosedLidHardware(disabled: false, allowInteractivePrompt: false)
+        } else if isActive && keepAwakeWhenLidClosed && !actualDisabled && helperInstalled {
+            await applyClosedLidHardware(disabled: true, allowInteractivePrompt: false)
         } else if isActive && actualDisabled && !keepAwakeWhenLidClosed {
             isSyncingClosedLid = true
             keepAwakeWhenLidClosed = true
@@ -413,9 +487,15 @@ public final class KeepAwakeManager: ObservableObject {
         closedLidErrorMessage = nil
         if enabled {
             if !isActive {
-                activate(minutes: defaultDurationMinutes == 0 ? -1 : defaultDurationMinutes, rememberAsDefault: false)
+                // Pass applyClosedLid: false so we do not trigger a duplicate applyClosedLidHardware call
+                // that would immediately fail the isClosedLidAuthPending guard and revert the toggle.
+                activate(
+                    minutes: defaultDurationMinutes == 0 ? -1 : defaultDurationMinutes,
+                    rememberAsDefault: false,
+                    applyClosedLid: false
+                )
             }
-            let ok = await applyClosedLidHardware(disabled: true)
+            let ok = await applyClosedLidHardware(disabled: true, allowInteractivePrompt: true)
             if !ok {
                 isSyncingClosedLid = true
                 keepAwakeWhenLidClosed = false
@@ -424,19 +504,30 @@ public final class KeepAwakeManager: ObservableObject {
                 closedLidErrorMessage = LocalizationService.shared.localized("keepAwake.closedLidAuthFailed")
             }
         } else {
-            await applyClosedLidHardware(disabled: false)
+            let ok = await applyClosedLidHardware(disabled: false, allowInteractivePrompt: true)
+            if !ok && isClosedLidSleepDisabled {
+                closedLidErrorMessage = LocalizationService.shared.localized("keepAwake.closedLidStillActive")
+            }
         }
     }
 
     @discardableResult
-    private func applyClosedLidHardware(disabled: Bool) async -> Bool {
+    private func applyClosedLidHardware(disabled: Bool, allowInteractivePrompt: Bool) async -> Bool {
         guard !isClosedLidAuthPending else { return false }
         isClosedLidAuthPending = true
         defer { isClosedLidAuthPending = false }
 
-        let ok = await ClosedLidSleepService.shared.setSleepDisabled(disabled)
+        let ok = await ClosedLidSleepService.shared.setSleepDisabled(
+            disabled,
+            allowInteractivePrompt: allowInteractivePrompt
+        )
         let actualDisabled = await ClosedLidSleepService.shared.queryIsSleepDisabled()
         self.isClosedLidSleepDisabled = actualDisabled
+        if !disabled && actualDisabled && !allowInteractivePrompt {
+            self.closedLidErrorMessage = LocalizationService.shared.localized("keepAwake.closedLidStillActive")
+        } else if !actualDisabled && self.closedLidErrorMessage == LocalizationService.shared.localized("keepAwake.closedLidStillActive") {
+            self.closedLidErrorMessage = nil
+        }
         return ok
     }
 

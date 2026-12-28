@@ -18,15 +18,100 @@ public enum PmsetOutputParser {
     }
 }
 
+/// Pure domain helper for generating and validating the tightly-scoped sudoers rule
+/// used for passwordless `pmset -a disablesleep 0/1` (Vorssaint-style one-time grant).
+public enum PmsetSudoersPolicy {
+    public static let sudoersPath = "/etc/sudoers.d/macstash-pmset"
+
+    /// Validates that a macOS username contains only safe POSIX identifier characters.
+    public static func sanitizeUsername(_ raw: String) -> String? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed.count <= 64, !trimmed.hasPrefix("-") else {
+            return nil
+        }
+        let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-")
+        guard trimmed.unicodeScalars.allSatisfy({ allowed.contains($0) }) else {
+            return nil
+        }
+        return trimmed
+    }
+
+    /// Generates a minimal sudoers entry permitting only `disablesleep 0` and `disablesleep 1`.
+    public static func sudoersRule(forUsername rawUsername: String) -> String? {
+        guard let username = sanitizeUsername(rawUsername) else { return nil }
+        return """
+        # Managed by MacStash: passwordless closed-lid sleep toggle (pmset disablesleep only)
+        \(username) ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1
+
+        """
+    }
+}
+
 /// Manages true macOS closed-lid (clamshell) sleep prevention using `pmset -a disablesleep 1/0`.
-/// Requires macOS Administrator authorization when enabling/disabling unless passwordless `sudo -n`
-/// for `/usr/bin/pmset` is already configured by the user.
+/// Supports a Vorssaint-style one-time sudoers helper (`/etc/sudoers.d/macstash-pmset`) so toggling
+/// closed-lid sleep works without prompting for the administrator password on every toggle.
 public final class ClosedLidSleepService: @unchecked Sendable {
     public static let shared = ClosedLidSleepService()
 
     private static let managedFlagKey = "macstash_managedClosedLidSleepDisabled"
 
     private init() {}
+
+    /// Checks without modifying system state whether passwordless `sudo -n` is allowed
+    /// for both `/usr/bin/pmset -a disablesleep 0` and `1`.
+    public func hasPasswordlessPrivilege() async -> Bool {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let canEnable = Self.checkSudoListAllowed(flag: "1")
+                let canDisable = Self.checkSudoListAllowed(flag: "0")
+                continuation.resume(returning: canEnable && canDisable)
+            }
+        }
+    }
+
+    private static func checkSudoListAllowed(flag: String) -> Bool {
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: "/usr/bin/sudo")
+        proc.arguments = ["-n", "-l", "/usr/bin/pmset", "-a", "disablesleep", flag]
+        proc.standardOutput = FileHandle.nullDevice
+        proc.standardError = FileHandle.nullDevice
+        do {
+            try proc.run()
+            proc.waitUntilExit()
+            return proc.terminationStatus == 0
+        } catch {
+            AppLogger.lifecycle.debug("Failed to probe sudo -n -l for pmset disablesleep \(flag): \(error.localizedDescription)")
+            return false
+        }
+    }
+
+    /// Installs the tightly-scoped sudoers rule atomically using `visudo -cf` validation
+    /// via a single macOS Administrator prompt.
+    public func installPasswordlessHelper(username: String = NSUserName()) async -> Bool {
+        guard let rule = PmsetSudoersPolicy.sudoersRule(forUsername: username) else {
+            AppLogger.lifecycle.warning("Refusing to install sudoers rule for invalid username")
+            return false
+        }
+        let encoded = Data(rule.utf8).base64EncodedString()
+        let dest = PmsetSudoersPolicy.sudoersPath
+        let cmd = "TMP=$(/usr/bin/mktemp /tmp/macstash-pmset.XXXXXX) && printf %s \(encoded) | /usr/bin/base64 -d > \"$TMP\" && /usr/sbin/chown root:wheel \"$TMP\" && /bin/chmod 0440 \"$TMP\" && /usr/sbin/visudo -cf \"$TMP\" && /bin/mv -f \"$TMP\" \(dest) || { /bin/rm -f \"$TMP\"; exit 1; }"
+
+        let ok = await runAdminShellScript(cmd, description: "install sudoers helper")
+        if ok {
+            AppLogger.lifecycle.info("Installed passwordless pmset sudoers helper at \(dest)")
+        }
+        return ok
+    }
+
+    /// Removes the MacStash-managed sudoers rule via a macOS Administrator prompt.
+    public func removePasswordlessHelper() async -> Bool {
+        let dest = PmsetSudoersPolicy.sudoersPath
+        let ok = await runAdminShellScript("/bin/rm -f \(dest)", description: "remove sudoers helper")
+        if ok {
+            AppLogger.lifecycle.info("Removed passwordless pmset sudoers helper at \(dest)")
+        }
+        return ok
+    }
 
     /// Reads the live macOS `SleepDisabled` state via `/usr/bin/pmset -g` off the calling thread.
     public func queryIsSleepDisabled() async -> Bool {
@@ -59,12 +144,12 @@ public final class ClosedLidSleepService: @unchecked Sendable {
     }
 
     /// Sets `pmset -a disablesleep <1|0>` off the main thread.
-    /// Attempts `sudo -n /usr/bin/pmset` first (in case the user configured passwordless pmset),
-    /// and otherwise presents the native macOS Administrator authorization dialog via AppleScript.
-    public func setSleepDisabled(_ disabled: Bool) async -> Bool {
+    /// Attempts `sudo -n /usr/bin/pmset` first (zero password prompt when helper is installed).
+    /// Only presents the macOS Administrator dialog when `allowInteractivePrompt` is `true`.
+    public func setSleepDisabled(_ disabled: Bool, allowInteractivePrompt: Bool = true) async -> Bool {
         let flag = disabled ? "1" : "0"
 
-        // 1. Check if passwordless sudo for /usr/bin/pmset is configured by user
+        // 1. Try passwordless sudo for /usr/bin/pmset
         let nonInteractiveSucceeded: Bool = await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
                 let proc = Process()
@@ -77,6 +162,7 @@ public final class ClosedLidSleepService: @unchecked Sendable {
                     proc.waitUntilExit()
                     continuation.resume(returning: proc.terminationStatus == 0)
                 } catch {
+                    AppLogger.lifecycle.debug("Non-interactive sudo pmset failed to launch: \(error.localizedDescription)")
                     continuation.resume(returning: false)
                 }
             }
@@ -88,24 +174,16 @@ public final class ClosedLidSleepService: @unchecked Sendable {
             return true
         }
 
-        // 2. Request macOS native Administrator authorization (Touch ID / password)
-        let adminSucceeded: Bool = await withCheckedContinuation { continuation in
-            DispatchQueue.global(qos: .userInitiated).async {
-                let source = "do shell script \"/usr/bin/pmset -a disablesleep \(flag)\" with administrator privileges"
-                var errorDict: NSDictionary?
-                if let script = NSAppleScript(source: source) {
-                    _ = script.executeAndReturnError(&errorDict)
-                    if let errorDict {
-                        AppLogger.lifecycle.warning("Admin authorization for pmset disablesleep=\(flag) declined or failed: \(errorDict)")
-                        continuation.resume(returning: false)
-                    } else {
-                        continuation.resume(returning: true)
-                    }
-                } else {
-                    continuation.resume(returning: false)
-                }
-            }
+        guard allowInteractivePrompt else {
+            AppLogger.lifecycle.debug("Skipped interactive admin prompt for pmset disablesleep=\(flag)")
+            return false
         }
+
+        // 2. Request macOS native Administrator authorization (fallback when helper not installed)
+        let adminSucceeded = await runAdminShellScript(
+            "/usr/bin/pmset -a disablesleep \(flag)",
+            description: "pmset disablesleep=\(flag)"
+        )
 
         if adminSucceeded {
             UserDefaults.standard.set(disabled, forKey: Self.managedFlagKey)
@@ -114,8 +192,32 @@ public final class ClosedLidSleepService: @unchecked Sendable {
         return adminSucceeded
     }
 
+    private func runAdminShellScript(_ shellCommand: String, description: String) async -> Bool {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let escaped = shellCommand
+                    .replacingOccurrences(of: "\\", with: "\\\\")
+                    .replacingOccurrences(of: "\"", with: "\\\"")
+                let source = "do shell script \"\(escaped)\" with administrator privileges"
+                var errorDict: NSDictionary?
+                if let script = NSAppleScript(source: source) {
+                    _ = script.executeAndReturnError(&errorDict)
+                    if let errorDict {
+                        AppLogger.lifecycle.warning("Admin authorization for \(description) declined or failed: \(errorDict)")
+                        continuation.resume(returning: false)
+                    } else {
+                        continuation.resume(returning: true)
+                    }
+                } else {
+                    AppLogger.lifecycle.warning("Failed to compile AppleScript for \(description)")
+                    continuation.resume(returning: false)
+                }
+            }
+        }
+    }
+
     /// Synchronous best-effort restore on app termination if passwordless sudo is available;
-    /// otherwise preserves flag so launch recovery can prompt to re-enable normal sleep cleanly.
+    /// otherwise preserves flag so the UI can offer one-click restore on next launch.
     public func restoreSleepSynchronouslyIfAuthorized() {
         guard isManagedDisabledFlagSet() else { return }
         let proc = Process()

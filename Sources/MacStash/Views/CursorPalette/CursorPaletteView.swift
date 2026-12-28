@@ -37,6 +37,7 @@ public struct CursorPaletteView: View {
 
     public var body: some View {
         let shouldReduceMotion = appState.settings.respectReduceMotion && NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let speedMultiplier = appState.settings.animationSpeedMultiplier
 
         ZStack {
             // Liquid Glass Backdrop Compass Disc
@@ -50,7 +51,12 @@ public struct CursorPaletteView: View {
                     isHighlighted: hoveredSector != nil
                 )
                 .animation(
-                    shouldReduceMotion ? .easeInOut(duration: 0.1) : .spring(response: 0.28, dampingFraction: 0.76),
+                    DSMotion.spring(
+                        response: 0.28,
+                        damping: 0.76,
+                        speedMultiplier: speedMultiplier,
+                        respectReduceMotion: appState.settings.respectReduceMotion
+                    ),
                     value: hoveredSector
                 )
 
@@ -91,7 +97,10 @@ public struct CursorPaletteView: View {
                 .allowsHitTesting(false)
                 .transition(.opacity)
                 .animation(
-                    shouldReduceMotion ? .easeInOut(duration: 0.1) : DSMotion.snappy(),
+                    DSMotion.snappy(
+                        speedMultiplier: speedMultiplier,
+                        respectReduceMotion: appState.settings.respectReduceMotion
+                    ),
                     value: hoveredSector
                 )
             }
@@ -150,7 +159,7 @@ public struct CursorPaletteView: View {
 
             // Center Glass Jewel: Dynamic Compass Hub / Dismiss
             Button(action: {
-                withAnimation(shouldReduceMotion ? .easeInOut(duration: 0.1) : DSMotion.snappy()) {
+                withAnimation(DSMotion.snappy(speedMultiplier: speedMultiplier, respectReduceMotion: appState.settings.respectReduceMotion)) {
                     appState.isCursorPalettePresented = false
                 }
             }) {
@@ -180,7 +189,7 @@ public struct CursorPaletteView: View {
                     isHighlighted: isCloseHovered || hoveredSector != nil
                 )
                 .scaleEffect((isCloseHovered && !shouldReduceMotion) ? 1.08 : 1.0)
-                .animation(shouldReduceMotion ? nil : DSMotion.snappy(), value: isCloseHovered)
+                .animation(shouldReduceMotion ? nil : DSMotion.snappy(speedMultiplier: speedMultiplier, respectReduceMotion: appState.settings.respectReduceMotion), value: isCloseHovered)
             }
             .buttonStyle(.plain)
             .help(appState.localized("palette.closeHint"))
@@ -293,7 +302,7 @@ public struct CursorPaletteView: View {
                     )
             )
             .scaleEffect((isHovered && !shouldReduceMotion) ? 1.08 : 1.0)
-            .animation(shouldReduceMotion ? nil : DSMotion.snappy(), value: isHovered)
+            .animation(shouldReduceMotion ? nil : DSMotion.snappy(speedMultiplier: appState.settings.animationSpeedMultiplier, respectReduceMotion: appState.settings.respectReduceMotion), value: isHovered)
         }
         .buttonStyle(.plain)
         .offset(offset)
@@ -316,20 +325,40 @@ private struct PaletteScrollInterceptor: NSViewRepresentable {
 
     func makeNSView(context: Context) -> ScrollCaptureNSView {
         let view = ScrollCaptureNSView()
-        view.onScroll = handleScroll
+        let coordinator = context.coordinator
+        view.onScroll = { event in
+            handleScroll(event, context: coordinator)
+        }
         return view
     }
 
     func updateNSView(_ nsView: ScrollCaptureNSView, context: Context) {
-        nsView.onScroll = handleScroll
+        let coordinator = context.coordinator
+        nsView.onScroll = { event in
+            handleScroll(event, context: coordinator)
+        }
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator()
+    }
+
+    final class Coordinator {
+        var accumulator = ScrollDeltaAccumulator()
     }
 
     @MainActor
-    private func handleScroll(_ event: NSEvent) {
+    private func handleScroll(_ event: NSEvent, context: Coordinator) {
         guard appState.scrollAdjustmentEnabled,
               let sector = hoveredSector else { return }
 
         if event.hasPreciseScrollingDeltas && !event.momentumPhase.isEmpty {
+            return
+        }
+
+        if event.phase == .ended || event.phase == .cancelled {
+            context.accumulator.reset()
+            appState.saveSettings()
             return
         }
 
@@ -340,16 +369,17 @@ private struct PaletteScrollInterceptor: NSViewRepresentable {
             rawDeltaY: Double(rawY),
             isDirectionInvertedFromDevice: event.isDirectionInvertedFromDevice
         )
-        let delta = (vector.y + vector.x) * 0.005
-        guard abs(delta) > 0.0001 else { return }
-
         let action = sector.action
         let current = appState.getValue(for: action)
-        let next = max(0.0, min(1.0, current + delta))
-        appState.setValue(for: action, value: next)
-        if event.phase == .ended || event.phase == .cancelled {
-            appState.saveSettings()
+        guard let next = context.accumulator.apply(
+            action: action,
+            currentValue: current,
+            rawDelta: vector.y + vector.x,
+            brightnessStepFraction: appState.settings.brightnessStepFraction
+        ) else {
+            return
         }
+        appState.setValue(for: action, value: next)
     }
 
     final class ScrollCaptureNSView: NSView {

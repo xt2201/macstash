@@ -211,14 +211,7 @@ public final class ScreenManager: ObservableObject {
 
     private func startCursorTracking() {
         cursorTrackingTimer?.invalidate()
-        cursorTrackingTimer = Timer.scheduledTimer(withTimeInterval: 0.04, repeats: true) { [weak self] _ in
-            DispatchQueue.main.async { [weak self] in
-                self?.evaluateMousePosition(NSEvent.mouseLocation)
-            }
-        }
-        if let t = cursorTrackingTimer {
-            RunLoop.main.add(t, forMode: .common)
-        }
+        cursorTrackingTimer = nil
 
         globalMouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged, .leftMouseDown]) { [weak self] event in
             DispatchQueue.main.async { [weak self] in
@@ -229,6 +222,32 @@ public final class ScreenManager: ObservableObject {
         localMouseMonitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged, .leftMouseDown]) { [weak self] event in
             self?.evaluateMousePosition(NSEvent.mouseLocation, isClick: event.type == .leftMouseDown)
             return event
+        }
+        updateWatchdogTimerState()
+    }
+
+    private func updateWatchdogTimerState() {
+        let needsWatchdog = appState.activeCorner != nil
+            || appState.isLeftSliderActive
+            || appState.isRightSliderActive
+            || appState.radialLauncher.isPresented
+            || pendingDwellCorner != nil
+            || pendingLeftSliderDisplayID != nil
+            || pendingRightEdgeDisplayID != nil
+
+        if needsWatchdog {
+            guard cursorTrackingTimer == nil else { return }
+            let timer = Timer.scheduledTimer(withTimeInterval: 0.15, repeats: true) { [weak self] _ in
+                DispatchQueue.main.async { [weak self] in
+                    guard let self else { return }
+                    self.evaluateMousePosition(NSEvent.mouseLocation)
+                }
+            }
+            RunLoop.main.add(timer, forMode: .common)
+            cursorTrackingTimer = timer
+        } else {
+            cursorTrackingTimer?.invalidate()
+            cursorTrackingTimer = nil
         }
     }
 
@@ -556,6 +575,7 @@ public final class ScreenManager: ObservableObject {
                 } else {
                     self.pendingRightEdgeDisplayID = nil
                 }
+                self.updateWatchdogTimerState()
             }
         }
 
@@ -564,6 +584,7 @@ public final class ScreenManager: ObservableObject {
         } else {
             self.rightEdgeDwellWorkItem = item
         }
+        updateWatchdogTimerState()
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
     }
 
@@ -577,6 +598,7 @@ public final class ScreenManager: ObservableObject {
             rightEdgeDwellWorkItem = nil
             pendingRightEdgeDisplayID = nil
         }
+        updateWatchdogTimerState()
     }
 
     public func scheduleEdgeHideTimer(edge: EdgePosition) {
@@ -637,6 +659,7 @@ public final class ScreenManager: ObservableObject {
         } else {
             appState.isRightSliderActive = false
         }
+        updateWatchdogTimerState()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
             guard let self = self else { return }
             let stillActive = edge == .left ? self.appState.isLeftSliderActive : self.appState.isRightSliderActive
@@ -688,9 +711,11 @@ public final class ScreenManager: ObservableObject {
                 }
                 self.pendingDwellCorner = nil
                 self.pendingDwellDisplayID = nil
+                self.updateWatchdogTimerState()
             }
         }
         self.dwellWorkItem = item
+        updateWatchdogTimerState()
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
     }
 
@@ -699,6 +724,7 @@ public final class ScreenManager: ObservableObject {
         dwellWorkItem = nil
         pendingDwellCorner = nil
         pendingDwellDisplayID = nil
+        updateWatchdogTimerState()
     }
 
     public func keepDialActive() {
@@ -725,6 +751,7 @@ public final class ScreenManager: ObservableObject {
         instances[displayID]?.setMouseInteractive(true, for: corner)
         appState.haptics.performDetentTick(intensity: appState.effectiveHapticIntensity)
         appState.sound.playTick(enabled: appState.isSoundEnabled, volume: appState.soundVolume)
+        updateWatchdogTimerState()
     }
 
     public func dismissActiveDial() {
@@ -740,6 +767,7 @@ public final class ScreenManager: ObservableObject {
                 instance.setMouseInteractive(false, for: c)
             }
         }
+        updateWatchdogTimerState()
     }
 
     public func cornerVertex(for corner: CornerPosition, in frame: NSRect) -> CGPoint {
@@ -772,6 +800,14 @@ public final class ScreenManager: ObservableObject {
     }
 
     private func handleGlobalOrLocalKeyEvent(_ event: NSEvent) {
+        if !appState.isEnabled {
+            if event.type == .keyDown && event.keyCode == 53 {
+                handleKeyEvent(event)
+            } else {
+                wasLauncherModifierComboHeld = false
+            }
+            return
+        }
         if event.type == .flagsChanged {
             handleLauncherHoldReleaseIfNeeded(event)
             handleModifierOnlyLauncherTrigger(event)
@@ -862,6 +898,12 @@ public final class ScreenManager: ObservableObject {
         } else if s.isCursorPaletteEnabled, !s.cursorPaletteShortcut.isEmpty,
            matchesConfiguredShortcut(event: event, shortcutString: s.cursorPaletteShortcut) {
             toggleCursorPalette()
+        } else if !s.secondDockShortcut.isEmpty,
+           matchesConfiguredShortcut(event: event, shortcutString: s.secondDockShortcut) {
+            if !event.isARepeat {
+                appState.sideDock.toggleDock()
+                HapticManager.shared.performBoundaryClick(intensity: appState.effectiveHapticIntensity)
+            }
         }
 
         if appState.sideDock.config.isDockVisible {
@@ -1122,6 +1164,7 @@ public final class ScreenManager: ObservableObject {
         launcher.isPresented = true
         updateRadialLauncherSelection(for: mouse, launcherFrame: rect, emitHaptics: false)
         HapticManager.shared.performDetentTick(intensity: appState.effectiveHapticIntensity)
+        updateWatchdogTimerState()
     }
 
     public func dismissRadialLauncher() {
@@ -1132,6 +1175,7 @@ public final class ScreenManager: ObservableObject {
         radialLauncherPanel?.ignoresMouseEvents = true
         appState.radialLauncher.isPresented = false
         appState.radialLauncher.clearFilter()
+        updateWatchdogTimerState()
     }
 
     private func handleLauncherHoldReleaseIfNeeded(_ event: NSEvent) {

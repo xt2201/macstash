@@ -5,6 +5,48 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [2.27.0] - 2026-12-29
+
+### Added
+- **Menu Bar Quick Pomodoro (`MenuBarPomodoroDrawer`, `MenuBarModulesGrid`)**:
+  - Added a split Pomodoro quick tile with live countdown readout (`.monospacedDigit()`) and an inline drawer supporting Focus/Short Break/Long Break mode switching, Start/Pause, Skip, Reset, and round dots.
+- **Shared Pomodoro Bridge (`PomodoroSharedBridge`, `PomodoroWidget`)**:
+  - Synchronized SideDock's Pomodoro widget with the central `AppState.pomodoroEngine` so Menu Bar, Corner Dial, Cursor Palette, Settings, and Second Dock share one authoritative session.
+- **Unified Atomic Settings Storage & Full Backup (`SettingsPersistenceService`, `AppProfile`, `DiagnosticsReportBuilder`)**:
+  - Upgraded settings persistence to atomic JSON file writes (`~/Library/Application Support/MacStash/settings.json`) with automatic migration from legacy `UserDefaults`, corruption quarantine (`.corrupted.<timestamp>.json`), and unified `appProfiles` (including edge actions) + `secondDockShortcut` in Export/Import JSON.
+  - Added sanitized local Diagnostics export in About (`DiagnosticsReportBuilder`, redacting `/Users/<redacted>` paths) wired to `AppLogger.isVerboseDebugEnabled`.
+- **Second Dock Global Shortcut & Deep-Link Search (`ShortcutsTab`, `SettingsSearchIndex`, `SettingsView`)**:
+  - Added customizable `Control+Option+D` toggle hotkey for Second Dock (audited for conflicts in `ShortcutsTab`) and added deep-search jump links directly to Second Dock panes.
+
+### Changed
+- **Idle CPU & Lazy Permissions (`ScreenManager`, `AppState`, `AppDelegate`)**:
+  - Replaced unconditional 25Hz cursor polling in `ScreenManager` with event-driven mouse monitors plus an on-demand `0.15s` watchdog active only while an overlay or dwell is live.
+  - Started the 1Hz `pomodoroTimer` only while running, switched launch permission checks to passive `checkAllPermissions()`, and preserved user-placed Settings/Guide window positions on reopen.
+- **Offline-First & EN/VI Parity (`MediaPlaybackService`, `LocalizationService`, `SettingsRootView`, `StashWidgetBridgeView`)**:
+  - Disabled external `lrclib.net` lyrics requests to uphold the strict offline-first policy, removed nested scrolling in the embedded Second Dock settings tab, and completed symmetric EN/VI localization across new controls and accessibility labels.
+- **Keep Awake Closed-Lid Hardening (`KeepAwakeManager`, `ClosedLidSleepService`, `KeepAwakeOptionsDrawer`)**:
+  - Improved closed-lid helper installation/removal reliability and launch reconciliation without prompting unexpectedly.
+
+### Fixed
+- **Typed SideDock Media Command Bridge & Scrubber Seeking (`SideDockMediaCommand`, `NowPlayingManager`, `MediaPlaybackService`, `NowPlayingWidgetTileView`)**:
+  - Fixed mismatched command strings (`togglePlayPause`/`nextTrack`/`previousTrack`) so SideDock media controls reliably drive `NowPlayingManager`, added direct drag-to-seek on the expanded widget progress bar, and removed redundant helper launches and `_printChanges()` debug noise.
+- **Scroll Quantization Trap & Speed Multiplier (`ScrollDeltaAccumulator`, `DSMotion`, `BrightnessPolicy`)**:
+  - Fixed discrete controls (`Keep Awake`, `Timer`) getting stuck on slow trackpad scrolls, fixed the inverted `animationSpeedMultiplier` formula (`baseResponse / clampedSpeed`), wired `brightnessStepFraction` to scroll sensitivity and Displays +/- step buttons, and enforced the master `isEnabled` switch across global hotkeys and auto-peek.
+- **Reference Shortcut Accuracy (`ShortcutsTab`)**:
+  - Corrected the Dock profile switching reference badge from `Cmd+1-8` to `Ctrl+Opt+1-8` to match actual runtime handling.
+
+---
+
+## [2.26.3] - 2026-12-16
+
+### Fixed
+- **170x Faster Screenshot OCR (`ScreenshotOCRService`, `ScreenshotOCRPolicy`)**:
+  - Eliminated a ~25-second Apple Vision bottleneck caused by `automaticallyDetectsLanguage = true` without explicit `recognitionLanguages` (which forced Vision to sweep all ~25 supported global scripts per image).
+  - Constrained recognition explicitly to `["en-US", "vi-VN"]` plus the user's top preferred language (capped at 3 via `ScreenshotOCRPolicy.resolveRecognitionLanguages`) with `automaticallyDetectsLanguage = false` and cached language lookup, reducing Retina OCR latency from `~25.2s` to `~0.10-0.15s` while keeping `.accurate` mode and full Vietnamese diacritics intact.
+  - Added a `3840px` `ImageIO` max-dimension guard for oversized multi-display captures without downscaling standard Retina screenshots.
+
+---
+
 ## [2.26.2] - 2026-12-15
 
 ### Fixed & Improved

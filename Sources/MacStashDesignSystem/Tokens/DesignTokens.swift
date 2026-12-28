@@ -37,6 +37,13 @@ public enum DSTypography {
 
 /// Motion curves and springs with automatic Reduce Motion handling.
 public enum DSMotion {
+    /// Computes effective spring response time from a base response and user speed multiplier.
+    /// Higher multipliers (> 1.0) make animations faster (shorter response); lower (< 1.0) slow them down.
+    public static func effectiveResponse(baseResponse: Double, speedMultiplier: Double) -> Double {
+        let clampedSpeed = max(0.5, min(2.0, speedMultiplier))
+        return baseResponse / clampedSpeed
+    }
+
     @MainActor
     public static func spring(
         response: Double = 0.24,
@@ -47,22 +54,25 @@ public enum DSMotion {
         if respectReduceMotion && NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             return .easeInOut(duration: 0.12)
         }
-        return .spring(response: response * speedMultiplier, dampingFraction: damping)
+        return .spring(
+            response: effectiveResponse(baseResponse: response, speedMultiplier: speedMultiplier),
+            dampingFraction: damping
+        )
     }
 
     @MainActor
-    public static func snappy(speedMultiplier: Double = 1.0) -> Animation? {
-        spring(response: 0.18, damping: 0.74, speedMultiplier: speedMultiplier)
+    public static func snappy(speedMultiplier: Double = 1.0, respectReduceMotion: Bool = true) -> Animation? {
+        spring(response: 0.18, damping: 0.74, speedMultiplier: speedMultiplier, respectReduceMotion: respectReduceMotion)
     }
 
     @MainActor
-    public static func interactive(speedMultiplier: Double = 1.0) -> Animation? {
-        spring(response: 0.28, damping: 0.82, speedMultiplier: speedMultiplier)
+    public static func interactive(speedMultiplier: Double = 1.0, respectReduceMotion: Bool = true) -> Animation? {
+        spring(response: 0.28, damping: 0.82, speedMultiplier: speedMultiplier, respectReduceMotion: respectReduceMotion)
     }
 
     @MainActor
-    public static func gentle(speedMultiplier: Double = 1.0) -> Animation? {
-        spring(response: 0.35, damping: 0.86, speedMultiplier: speedMultiplier)
+    public static func gentle(speedMultiplier: Double = 1.0, respectReduceMotion: Bool = true) -> Animation? {
+        spring(response: 0.35, damping: 0.86, speedMultiplier: speedMultiplier, respectReduceMotion: respectReduceMotion)
     }
 }
 

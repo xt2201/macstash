@@ -137,9 +137,12 @@ public struct CornerDialView: View {
                 .scaleEffect(shouldReduceMotion ? 1.0 : (isExpanded ? 1.0 : 0.05), anchor: unitPoint(for: corner))
                 .opacity(isExpanded ? 1.0 : 0.0)
                 .animation(
-                    shouldReduceMotion
-                        ? .easeInOut(duration: 0.1)
-                        : .spring(response: 0.30 * appState.settings.animationSpeedMultiplier, dampingFraction: 0.76),
+                    DSMotion.spring(
+                        response: 0.30,
+                        damping: 0.76,
+                        speedMultiplier: appState.settings.animationSpeedMultiplier,
+                        respectReduceMotion: appState.settings.respectReduceMotion
+                    ),
                     value: isExpanded
                 )
                 .macStashTheme(appState.resolvedColorScheme)

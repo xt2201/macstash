@@ -212,11 +212,70 @@ public struct KeepAwakeOptionsDrawer: View {
                 .buttonStyle(.plain)
             }
 
+            passwordlessHelperRow
+
             if let err = keepAwake.closedLidErrorMessage, !err.isEmpty {
                 Text(err)
                     .font(.system(size: 9.5, weight: .medium))
                     .foregroundColor(.orange)
                     .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var passwordlessHelperRow: some View {
+        HStack(spacing: 6) {
+            if keepAwake.isClosedLidHelperInstalled {
+                Image(systemName: "checkmark.shield.fill")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundColor(.green)
+
+                Text(localized("keepAwake.passwordlessReady"))
+                    .font(.system(size: 9.5, weight: .medium))
+                    .foregroundColor(.secondary)
+
+                Spacer(minLength: 4)
+
+                Button {
+                    keepAwake.removeClosedLidHelper()
+                } label: {
+                    Text(localized("keepAwake.removePasswordless"))
+                        .font(.system(size: 9.5, weight: .semibold))
+                        .foregroundColor(.secondary)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(
+                            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                .fill(Color.primary.opacity(0.06))
+                        )
+                }
+                .buttonStyle(.plain)
+                .disabled(keepAwake.isClosedLidAuthPending)
+            } else {
+                Button {
+                    keepAwake.installClosedLidHelper()
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "key.fill")
+                            .font(.system(size: 9.5, weight: .semibold))
+                        Text(localized("keepAwake.setupPasswordless"))
+                            .font(.system(size: 9.5, weight: .semibold))
+                            .lineLimit(1)
+                    }
+                    .foregroundColor(.orange)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 4.5)
+                    .background(
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .fill(Color.orange.opacity(0.09))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .strokeBorder(Color.orange.opacity(0.24), lineWidth: 0.7)
+                    )
+                }
+                .buttonStyle(.plain)
+                .disabled(keepAwake.isClosedLidAuthPending)
             }
         }
     }

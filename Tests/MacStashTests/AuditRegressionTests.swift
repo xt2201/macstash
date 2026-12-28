@@ -1,7 +1,9 @@
 import Foundation
 import MacStashCore
+import SideDockCore
 
 enum AuditRegressionTests {
+    @MainActor
     static func run() {
         testLocalizationSystemLanguageClearsAppleLanguages()
         testLegacyControlActionDecodesToNone()
@@ -10,6 +12,7 @@ enum AuditRegressionTests {
         testScrollInputHorizontalProgressPolicy()
         testStatusItemClickPolicy()
         testPmsetOutputParser()
+        testSideDockMediaCommandAndDiagnostics()
     }
 
     private static func testLocalizationSystemLanguageClearsAppleLanguages() {
@@ -190,5 +193,70 @@ enum AuditRegressionTests {
             PmsetOutputParser.isSleepDisabled(fromPmsetOutput: disabledOutput),
             "Detects SleepDisabled = 0 from pmset -g"
         )
+
+        TestAssertion.assertEqual(
+            PmsetSudoersPolicy.sanitizeUsername("alice_01.dev"),
+            "alice_01.dev",
+            "Accepts safe POSIX username"
+        )
+        TestAssertion.assertTrue(
+            PmsetSudoersPolicy.sanitizeUsername("alice; rm -rf /") == nil,
+            "Rejects shell metacharacters in username"
+        )
+        TestAssertion.assertTrue(
+            PmsetSudoersPolicy.sanitizeUsername("-baduser") == nil,
+            "Rejects leading hyphen in username"
+        )
+        let rule = PmsetSudoersPolicy.sudoersRule(forUsername: "alice") ?? ""
+        TestAssertion.assertTrue(
+            rule.contains("alice ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1"),
+            "Generates tightly-scoped sudoers rule for disablesleep 0/1 only"
+        )
+    }
+
+    @MainActor
+    private static func testSideDockMediaCommandAndDiagnostics() {
+        TestAssertion.assertEqual(
+            SideDockMediaCommand.allCases,
+            [.togglePlayPause, .play, .pause, .nextTrack, .previousTrack],
+            "SideDockMediaCommand covers all 5 transport commands"
+        )
+
+        let prevVerbose = AppLogger.isVerboseDebugEnabled
+        AppLogger.setVerboseDebugEnabled(true)
+        TestAssertion.assertTrue(AppLogger.isVerboseDebugEnabled, "AppLogger enables verbose debug flag")
+        AppLogger.setVerboseDebugEnabled(false)
+        TestAssertion.assertFalse(AppLogger.isVerboseDebugEnabled, "AppLogger disables verbose debug flag")
+        AppLogger.setVerboseDebugEnabled(prevVerbose)
+
+        let report = DiagnosticsReportBuilder.build(
+            from: DiagnosticsReportBuilder.Input(
+                appVersion: "2.16.5",
+                osVersion: "macOS 15.0",
+                isEnabled: true,
+                isCornerDialsEnabled: true,
+                isEdgeSlidersEnabled: true,
+                isRadialLauncherEnabled: true,
+                isScreenshotShelfEnabled: true,
+                isCursorPaletteEnabled: true,
+                isSideDockVisible: false,
+                language: "en",
+                appearanceTheme: "system",
+                brightnessStepFraction: 0.05,
+                animationSpeedMultiplier: 1.0,
+                verboseDebugEnabled: false,
+                displays: [DiagnosticsReportBuilder.DisplaySnapshot(name: "Built-in", isBuiltIn: true, method: "builtIn")],
+                profileCount: 1,
+                extraPathsToRedact: ["/Users/johndoe/Library/Application Support/MacStash/settings.json"]
+            )
+        )
+        TestAssertion.assertFalse(report.contains("johndoe"), "Diagnostics report redacts local username")
+        TestAssertion.assertTrue(report.contains("/Users/<redacted>"), "Diagnostics report replaces username with <redacted>")
+
+        let engine = PomodoroEngine()
+        engine.configure(focusDurationSeconds: 1800)
+        let bridge = PomodoroSharedBridge.shared
+        bridge.update(from: engine)
+        TestAssertion.assertEqual(bridge.formattedTime, "30:00", "PomodoroSharedBridge mirrors engine remaining time")
     }
 }

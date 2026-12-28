@@ -60,6 +60,27 @@ public enum BrightnessPolicy {
         return max(low, min(high, level))
     }
 
+    /// Scales base trackpad/wheel scroll sensitivity proportionally to the configured brightness step size.
+    /// A balanced `0.05` step maps to `0.005`; finer (`0.01`) slows down and coarser (`0.10+`) speeds up.
+    public static func scrollSensitivity(forStepFraction stepFraction: Float) -> Double {
+        let clampedStep = max(0.01, min(0.25, stepFraction))
+        let scaled = 0.005 * Double(clampedStep / Defaults.Brightness.stepFraction)
+        return max(0.001, min(0.025, scaled))
+    }
+
+    /// Adjusts brightness by a discrete number of configured steps clamped to user bounds.
+    public static func steppedBrightness(
+        current: Float,
+        deltaSteps: Int,
+        stepFraction: Float,
+        min minClamp: Float = Defaults.Brightness.minLevel,
+        max maxClamp: Float = Defaults.Brightness.maxLevel
+    ) -> Float {
+        let clampedStep = max(0.01, min(0.25, stepFraction))
+        let next = current + Float(deltaSteps) * clampedStep
+        return clamp(next, min: minClamp, max: maxClamp)
+    }
+
     public static func resolveActualMethod(
         preferred: BrightnessMethod,
         isBuiltIn: Bool,

@@ -5,6 +5,8 @@ import MacStashDesignSystem
 
 public struct CornerDialView: View {
     @ObservedObject var appState: AppState
+    @ObservedObject private var nowPlaying = NowPlayingManager.shared
+    @ObservedObject private var keepAwake = KeepAwakeManager.shared
     public let corner: CornerPosition
     public let displayID: CGDirectDisplayID
 
@@ -33,15 +35,21 @@ public struct CornerDialView: View {
         if action == .timer && appState.pomodoroMode != .focus {
             return DSColor.timerBreakGradient
         }
+        if action == .mediaPlayback && nowPlaying.hasMedia {
+            return [nowPlaying.artworkTint, nowPlaying.artworkSecondaryTint]
+        }
         return DSColor.actionGradient(for: action, isMuted: action == .volume && appState.audio.isMuted)
     }
 
-    private var currentValue: Double {
+    private func liveValue(at uptime: TimeInterval) -> Double {
         if isDragging {
             return dragValue
         }
         if action == .volume && appState.audio.isMuted {
             return 0.0
+        }
+        if action == .mediaPlayback {
+            return nowPlaying.liveProgressFraction(at: uptime)
         }
         return appState.getValue(for: action, displayID: displayID)
     }
@@ -64,74 +72,89 @@ public struct CornerDialView: View {
                     action == .timer
                     || action == .keepAwake
                     || action == .mediaPlayback
-                    || (action == .volume && appState.nowPlaying.hasMedia)
+                    || (action == .volume && nowPlaying.hasMedia)
                 )
                 let shouldReduceMotion = appState.settings.respectReduceMotion && NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+                let shouldRunLiveMediaClock = isExpanded
+                    && (action == .mediaPlayback || (action == .volume && nowPlaying.hasMedia))
+                    && nowPlaying.isPlaying
+                    && !nowPlaying.isInteractiveScrubbing
+                    && !isDragging
 
-                ZStack {
-                    // 1. Sculpted Liquid Glass Quarter-Circle Backdrop Disc
-                    QuarterCircleGlassBackdrop(
-                        corner: corner,
-                        dialSize: dialSize,
-                        tint: actionColors.first ?? .clear
-                    )
-                    .opacity(appState.settings.dialOpacity)
+                TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !shouldRunLiveMediaClock)) { _ in
+                    let uptime = ProcessInfo.processInfo.systemUptime
+                    let currentValue = liveValue(at: uptime)
+                    let liveMediaTimeText: String? = (action == .mediaPlayback && nowPlaying.hasMedia)
+                        || (action == .volume && nowPlaying.hasMedia && nowPlaying.isPlaying && !isDragging)
+                        ? nowPlaying.formatTime(nowPlaying.liveElapsedTime(at: uptime))
+                        : nil
+                    let isScrubbingMedia = action == .mediaPlayback && (isDragging || nowPlaying.isInteractiveScrubbing)
 
-                    // 2. Laser-etched tick marks with liquid glow illumination
-                    DialTicksView(
-                        geometry: geom,
-                        value: currentValue,
-                        accentColor: actionColors.first ?? .accentColor
-                    )
-
-                    // 3. Precision Luminous Fluid Arc with concentric orbital framing & meniscus knob
-                    DialArcShape(
-                        geometry: geom,
-                        value: currentValue,
-                        gradientColors: actionColors,
-                        showOrbitalTrack: hasVisibleSatellites
-                    )
-
-                    // 4. Floating Glass Jewel Center Action Hub
-                    Button(action: {
-                        appState.toggleAction(action, displayID: displayID)
-                    }) {
-                        CenterActionBadge(
-                            action: action,
+                    ZStack {
+                        // 1. Sculpted Liquid Glass Quarter-Circle Backdrop Disc
+                        QuarterCircleGlassBackdrop(
                             corner: corner,
-                            value: currentValue,
                             dialSize: dialSize,
-                            isExpanded: isExpanded,
-                            formattedTimer: appState.formattedTimerTime,
-                            isPomodoroRunning: appState.isPomodoroRunning,
-                            isPomodoroPaused: appState.isPomodoroPaused,
-                            pomodoroMode: appState.pomodoroMode,
-                            completedRounds: appState.pomodoroCompletedRounds,
-                            totalRounds: appState.pomodoroTotalRounds,
-                            isMuted: appState.audio.isMuted,
-                            isKeyboardSupported: appState.keyboard.isSupported,
-                            formattedKeepAwake: appState.keepAwake.formattedRemaining,
-                            tint: actionColors.first ?? .clear,
-                            gradientColors: actionColors,
-                            mediaTimeText: (action == .mediaPlayback && appState.nowPlaying.hasMedia)
-                                || (action == .volume && appState.nowPlaying.hasMedia && appState.nowPlaying.isPlaying && !isDragging)
-                                ? appState.nowPlaying.formattedElapsedTime
-                                : nil
+                            tint: actionColors.first ?? .clear
                         )
-                    }
-                    .buttonStyle(.plain)
+                        .opacity(appState.settings.dialOpacity)
 
-                    // 5. Satellite micro-controls
-                    if isExpanded {
-                        DialSatelliteCluster(
-                            appState: appState,
-                            action: action,
+                        // 2. Laser-etched tick marks with liquid glow illumination
+                        DialTicksView(
                             geometry: geom,
-                            satelliteRadius: metrics.satelliteRadius,
-                            satSize: metrics.satelliteDiameter,
-                            displayID: displayID
+                            value: currentValue,
+                            accentColor: actionColors.first ?? .accentColor
                         )
+
+                        // 3. Precision Luminous Fluid Arc with concentric orbital framing & meniscus knob
+                        DialArcShape(
+                            geometry: geom,
+                            value: currentValue,
+                            gradientColors: actionColors,
+                            showOrbitalTrack: hasVisibleSatellites
+                        )
+
+                        // 4. Floating Glass Jewel Center Action Hub
+                        Button(action: {
+                            appState.toggleAction(action, displayID: displayID)
+                        }) {
+                            CenterActionBadge(
+                                action: action,
+                                corner: corner,
+                                value: currentValue,
+                                dialSize: dialSize,
+                                isExpanded: isExpanded,
+                                formattedTimer: appState.formattedTimerTime,
+                                isPomodoroRunning: appState.isPomodoroRunning,
+                                isPomodoroPaused: appState.isPomodoroPaused,
+                                pomodoroMode: appState.pomodoroMode,
+                                completedRounds: appState.pomodoroCompletedRounds,
+                                totalRounds: appState.pomodoroTotalRounds,
+                                isMuted: appState.audio.isMuted,
+                                isKeyboardSupported: appState.keyboard.isSupported,
+                                formattedKeepAwake: keepAwake.formattedRemaining,
+                                tint: actionColors.first ?? .clear,
+                                gradientColors: actionColors,
+                                mediaTimeText: liveMediaTimeText,
+                                scrubDeltaText: isScrubbingMedia ? nowPlaying.formattedScrubDelta : nil,
+                                isScrubbing: isScrubbingMedia
+                            )
+                        }
+                        .buttonStyle(.plain)
+
+                        // 5. Satellite micro-controls
+                        if isExpanded {
+                            DialSatelliteCluster(
+                                appState: appState,
+                                action: action,
+                                geometry: geom,
+                                satelliteRadius: metrics.satelliteRadius,
+                                satSize: metrics.satelliteDiameter,
+                                displayID: displayID
+                            )
+                        }
                     }
+                    .frame(width: dialSize, height: dialSize)
                 }
                 .frame(width: dialSize, height: dialSize)
                 .scaleEffect(shouldReduceMotion ? 1.0 : (isExpanded ? 1.0 : 0.05), anchor: unitPoint(for: corner))

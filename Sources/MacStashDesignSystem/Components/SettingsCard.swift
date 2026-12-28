@@ -1,7 +1,7 @@
 import SwiftUI
 import AppKit
 
-/// Clean macOS Sequoia-style grouped inset card replacing boxy GroupBox borders.
+/// Calm Pro-macOS grouped inset card with tinted glyph badge and hairline optical borders.
 public struct SettingsCard<Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme
     public let title: String
@@ -25,15 +25,19 @@ public struct SettingsCard<Content: View>: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 8) {
                 Image(systemName: systemImage)
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundColor(.white)
+                    .foregroundColor(accentColor)
                     .frame(width: 22, height: 22)
                     .background(
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .fill(accentColor.gradient)
+                        RoundedRectangle(cornerRadius: 6.5, style: .continuous)
+                            .fill(accentColor.opacity(colorScheme == .dark ? 0.16 : 0.12))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 6.5, style: .continuous)
+                            .strokeBorder(accentColor.opacity(0.24), lineWidth: 0.7)
                     )
 
                 Text(title)
@@ -44,8 +48,19 @@ public struct SettingsCard<Content: View>: View {
 
                 if let trailingText {
                     Text(trailingText)
-                        .font(.system(size: 11, weight: .medium))
+                        .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
                         .foregroundColor(.secondary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 2.5)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(DSSurface.pillChipFill(for: colorScheme))
+                        )
+                        .overlay(
+                            Capsule(style: .continuous)
+                                .strokeBorder(DSBorder.subtle(for: colorScheme), lineWidth: 0.6)
+                        )
                 }
             }
 
@@ -55,12 +70,27 @@ public struct SettingsCard<Content: View>: View {
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(colorScheme == .dark ? Color.white.opacity(0.045) : Color.black.opacity(0.032))
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(DSSurface.cardFill(for: colorScheme))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.09 : 0.07), lineWidth: 0.8)
+                ZStack {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(DSBorder.hairline(for: colorScheme), lineWidth: 0.75)
+
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(
+                            LinearGradient(
+                                stops: [
+                                    .init(color: DSBorder.specularTop(for: colorScheme), location: 0.0),
+                                    .init(color: Color.clear, location: 0.22)
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            ),
+                            lineWidth: 0.5
+                        )
+                }
             )
         }
     }

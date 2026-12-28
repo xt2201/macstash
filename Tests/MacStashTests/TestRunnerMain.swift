@@ -70,6 +70,9 @@ enum TestRunnerMain {
         print("[TEST] Running ScrollDeltaAccumulatorTests...")
         ScrollDeltaAccumulatorTests.run()
 
+        print("[TEST] Running PrecisionScrubEngineTests...")
+        PrecisionScrubEngineTests.run()
+
         let elapsed = ProcessInfo.processInfo.systemUptime - startTime
         let total = TestAssertion.passCount + TestAssertion.failCount
 

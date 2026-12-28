@@ -6,6 +6,7 @@ import MacStashDesignSystem
 /// Compact Now Playing mini-card rendered inside the Menu Bar popover when media is active.
 /// Features a live beat-reactive equalizer visualizer and an interactive click/drag scrubber.
 public struct MenuBarNowPlayingCard: View {
+    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var appState: AppState
     @ObservedObject private var nowPlaying = NowPlayingManager.shared
     @ObservedObject private var audio = AudioManager.shared
@@ -37,24 +38,25 @@ public struct MenuBarNowPlayingCard: View {
                                 Image(nsImage: artwork)
                                     .resizable()
                                     .aspectRatio(contentMode: .fill)
-                                    .frame(width: 34, height: 34)
-                                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                    .frame(width: 38, height: 38)
+                                    .clipShape(RoundedRectangle(cornerRadius: 9.5, style: .continuous))
                                     .overlay(
-                                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                            .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.6)
+                                        RoundedRectangle(cornerRadius: 9.5, style: .continuous)
+                                            .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.20 : 0.45), lineWidth: 0.6)
                                     )
+                                    .shadow(color: nowPlaying.artworkTint.opacity(0.28), radius: 6, y: 2)
                             } else {
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                RoundedRectangle(cornerRadius: 9.5, style: .continuous)
                                     .fill(nowPlaying.artworkTint.opacity(0.16))
-                                    .frame(width: 34, height: 34)
+                                    .frame(width: 38, height: 38)
                                     .overlay(
                                         Image(systemName: "music.note")
-                                            .font(.system(size: 13, weight: .semibold))
+                                            .font(.system(size: 14, weight: .semibold))
                                             .foregroundColor(nowPlaying.artworkTint)
                                     )
                                     .overlay(
-                                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                            .strokeBorder(nowPlaying.artworkTint.opacity(0.28), lineWidth: 0.6)
+                                        RoundedRectangle(cornerRadius: 9.5, style: .continuous)
+                                            .strokeBorder(nowPlaying.artworkTint.opacity(0.26), lineWidth: 0.6)
                                     )
                             }
                         }
@@ -111,10 +113,17 @@ public struct MenuBarNowPlayingCard: View {
                                 .foregroundColor(.primary)
                                 .frame(width: 26, height: 26)
                                 .background(
-                                    Circle().fill(nowPlaying.artworkTint.opacity(0.26))
+                                    Circle().fill(nowPlaying.artworkTint.opacity(colorScheme == .dark ? 0.24 : 0.18))
                                 )
                                 .overlay(
-                                    Circle().strokeBorder(nowPlaying.artworkTint.opacity(0.48), lineWidth: 0.8)
+                                    Circle().strokeBorder(
+                                        LinearGradient(
+                                            colors: [Color.white.opacity(colorScheme == .dark ? 0.42 : 0.72), nowPlaying.artworkTint.opacity(0.42)],
+                                            startPoint: .top,
+                                            endPoint: .bottom
+                                        ),
+                                        lineWidth: 0.75
+                                    )
                                 )
                         }
                         .buttonStyle(.plain)
@@ -162,14 +171,23 @@ public struct MenuBarNowPlayingCard: View {
             .onDisappear {
                 nowPlaying.setVisualizerConsumer("menubar", active: false)
             }
-            .padding(10)
+            .padding(11)
             .background(
-                RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous)
-                    .fill(nowPlaying.artworkTint.opacity(0.08))
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                nowPlaying.artworkTint.opacity(colorScheme == .dark ? 0.14 : 0.11),
+                                nowPlaying.artworkSecondaryTint.opacity(colorScheme == .dark ? 0.045 : 0.035)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
             )
             .overlay(
-                RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous)
-                    .strokeBorder(nowPlaying.artworkTint.opacity(0.22), lineWidth: 0.8)
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(nowPlaying.artworkTint.opacity(0.24), lineWidth: 0.75)
             )
         }
     }

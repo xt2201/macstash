@@ -187,6 +187,7 @@ public struct MenuBarModulesGrid: View {
 }
 
 private struct ModuleTileChrome: View {
+    @Environment(\.colorScheme) private var colorScheme
     enum TrailingStyle {
         case statusDot
         case none
@@ -228,21 +229,32 @@ private struct ModuleTileChrome: View {
                     .frame(width: 6, height: 6)
             }
         }
-        .padding(.horizontal, 9)
-        .frame(maxWidth: .infinity, minHeight: 32, maxHeight: 32)
+        .padding(.horizontal, 9.5)
+        .frame(maxWidth: .infinity, minHeight: 34, maxHeight: 34)
         .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(isActive ? tint.opacity(0.14) : Color.primary.opacity(0.045))
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .fill(
+                    isActive
+                        ? AnyShapeStyle(
+                            LinearGradient(
+                                colors: [tint.opacity(colorScheme == .dark ? 0.18 : 0.14), tint.opacity(colorScheme == .dark ? 0.08 : 0.06)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        : AnyShapeStyle(DSSurface.tileIdleFill(for: colorScheme))
+                )
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(isActive ? tint.opacity(0.35) : Color.primary.opacity(0.06), lineWidth: 0.8)
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .strokeBorder(isActive ? tint.opacity(0.32) : DSBorder.subtle(for: colorScheme), lineWidth: 0.75)
         )
-        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
     }
 }
 
 private struct KeepAwakeTile: View {
+    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var keepAwake: KeepAwakeManager
     let isExpanded: Bool
     let onToggleExpanded: () -> Void
@@ -312,16 +324,26 @@ private struct KeepAwakeTile: View {
             .buttonStyle(.plain)
             .onHover { isChevronHovered = $0 }
         }
-        .frame(maxWidth: .infinity, minHeight: 32, maxHeight: 32)
+        .frame(maxWidth: .infinity, minHeight: 34, maxHeight: 34)
         .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(keepAwake.isActive ? Color.orange.opacity(0.14) : Color.primary.opacity(0.045))
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .fill(
+                    keepAwake.isActive
+                        ? AnyShapeStyle(
+                            LinearGradient(
+                                colors: [Color.orange.opacity(colorScheme == .dark ? 0.19 : 0.14), Color.orange.opacity(colorScheme == .dark ? 0.08 : 0.06)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        : AnyShapeStyle(DSSurface.tileIdleFill(for: colorScheme))
+                )
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder((keepAwake.isActive || isExpanded) ? Color.orange.opacity(0.38) : Color.primary.opacity(0.06), lineWidth: 0.8)
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .strokeBorder((keepAwake.isActive || isExpanded) ? Color.orange.opacity(0.36) : DSBorder.subtle(for: colorScheme), lineWidth: 0.75)
         )
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(localized("menubar.keepAwake"))
         .accessibilityValue(keepAwake.isActive ? keepAwake.formattedRemaining : localized("common.off"))
@@ -329,6 +351,7 @@ private struct KeepAwakeTile: View {
 }
 
 private struct PomodoroQuickTile: View {
+    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var appState: AppState
     let isExpanded: Bool
     let onToggleExpanded: () -> Void
@@ -397,16 +420,26 @@ private struct PomodoroQuickTile: View {
             .buttonStyle(.plain)
             .onHover { isChevronHovered = $0 }
         }
-        .frame(maxWidth: .infinity, minHeight: 32, maxHeight: 32)
+        .frame(maxWidth: .infinity, minHeight: 34, maxHeight: 34)
         .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(isActive ? tint.opacity(0.14) : Color.primary.opacity(0.045))
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .fill(
+                    isActive
+                        ? AnyShapeStyle(
+                            LinearGradient(
+                                colors: [tint.opacity(colorScheme == .dark ? 0.19 : 0.14), tint.opacity(colorScheme == .dark ? 0.08 : 0.06)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        : AnyShapeStyle(DSSurface.tileIdleFill(for: colorScheme))
+                )
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder((isActive || isExpanded) ? tint.opacity(0.38) : Color.primary.opacity(0.06), lineWidth: 0.8)
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .strokeBorder((isActive || isExpanded) ? tint.opacity(0.36) : DSBorder.subtle(for: colorScheme), lineWidth: 0.75)
         )
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(appState.localized("menubar.pomodoro"))
         .accessibilityValue(isActive ? appState.formattedTimerTime : appState.localized("common.off"))

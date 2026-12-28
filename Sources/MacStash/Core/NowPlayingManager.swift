@@ -37,6 +37,8 @@ public final class NowPlayingManager: ObservableObject {
     @Published public private(set) var sessionSwitchDirection: Int = 1
     @Published public var isInteractiveScrubbing: Bool = false
     @Published public var liveScrubTime: Double = 0.0
+    @Published public private(set) var playbackAnchor: PlaybackClockAnchor = PlaybackClockAnchor()
+    @Published public private(set) var activeScrubDeltaSeconds: Double = 0.0
 
     private struct SendableDecodedArtwork: @unchecked Sendable {
         // Freshly decoded immutable NSImage created on decodeQueue and handed off once to @MainActor.
@@ -60,6 +62,7 @@ public final class NowPlayingManager: ObservableObject {
         let elapsedTime: Double
         let hasElapsedTime: Bool
         let isPlaying: Bool
+        let playbackRate: Double
         let artworkUnchanged: Bool
         let hasArtwork: Bool?
         let decodedArtwork: SendableDecodedArtwork?
@@ -84,8 +87,13 @@ public final class NowPlayingManager: ObservableObject {
 
     private var scrubCommitDebounceWorkItem: DispatchWorkItem?
     private var lastHapticDetentSecond: Int = -1
+    private var lastHapticFireUptime: TimeInterval = 0.0
     private var ignoreElapsedUpdatesUntil: TimeInterval = 0
     private var pendingSeekTargetSeconds: Double?
+    private var pendingSeekOriginSeconds: Double?
+    private var scrubStartElapsedSeconds: Double = 0.0
+    private var lastLiveSeekDispatchUptime: TimeInterval = 0.0
+    private var lastLiveSeekDispatchedSeconds: Double = -1.0
     private var pendingPlaybackToggleExpected: Bool?
     private var pendingPlaybackToggleExpireUptime: TimeInterval = 0
     private var lastScrubDeltaDirection: Double = 0.0
@@ -242,6 +250,7 @@ public final class NowPlayingManager: ObservableObject {
         let newElapsed = (dict["kMRMediaRemoteNowPlayingInfoElapsedTime"] as? NSNumber)?.doubleValue ?? 0.0
         let hasElapsedField = (dict["hasElapsedTime"] as? Bool) ?? (dict["kMRMediaRemoteNowPlayingInfoElapsedTime"] != nil)
         let newPlaying = (dict["isPlaying"] as? Bool) ?? ((dict["isPlaying"] as? NSNumber)?.boolValue ?? false)
+        let newRate = (dict["kMRMediaRemoteNowPlayingInfoPlaybackRate"] as? NSNumber)?.doubleValue ?? (newPlaying ? 1.0 : 0.0)
         let artworkUnchanged = (dict["artworkUnchanged"] as? Bool) ?? false
         let hasArtwork = dict["hasArtwork"] as? Bool
         let sessionID = (dict["sessionID"] as? String) ?? "\(newPID):\(newBundleID)"
@@ -275,6 +284,7 @@ public final class NowPlayingManager: ObservableObject {
             elapsedTime: newElapsed,
             hasElapsedTime: hasElapsedField,
             isPlaying: newPlaying,
+            playbackRate: newRate,
             artworkUnchanged: artworkUnchanged,
             hasArtwork: hasArtwork,
             decodedArtwork: decodedArtwork
@@ -441,6 +451,7 @@ public final class NowPlayingManager: ObservableObject {
             elapsedTime: entry.elapsedTime,
             hasElapsedTime: entry.hasElapsedTime,
             isPlaying: entry.isPlaying,
+            playbackRate: entry.playbackRate,
             artworkImage: resolvedArtwork.image,
             artworkTint: resolvedArtwork.primary,
             artworkSecondaryTint: resolvedArtwork.secondary
@@ -545,7 +556,9 @@ public final class NowPlayingManager: ObservableObject {
             self.trackSeed = 0.85 + Double(hashVal % 35) / 100.0
             self.ignoreElapsedUpdatesUntil = 0
             self.pendingSeekTargetSeconds = nil
+            self.pendingSeekOriginSeconds = nil
             self.pendingPlaybackToggleExpected = nil
+            self.activeScrubDeltaSeconds = 0.0
             self.systemAudioTap.resetSessionAttempt()
             if self.isInteractiveScrubbing {
                 self.scrubCommitDebounceWorkItem?.cancel()
@@ -587,15 +600,32 @@ public final class NowPlayingManager: ObservableObject {
             isInteractiveScrubbing: self.isInteractiveScrubbing,
             pendingSeekTarget: self.pendingSeekTargetSeconds,
             pendingSeekExpireUptime: self.ignoreElapsedUpdatesUntil,
-            nowUptime: nowUptime
+            nowUptime: nowUptime,
+            seekOrigin: self.pendingSeekOriginSeconds
         )
         self.pendingSeekTargetSeconds = elapsedResolution.nextPendingSeekTarget
         if elapsedResolution.nextPendingSeekTarget == nil && !self.isInteractiveScrubbing {
             self.ignoreElapsedUpdatesUntil = 0
+            self.pendingSeekOriginSeconds = nil
         }
         if elapsedResolution.shouldUpdateTimestamp {
             self.elapsedTime = elapsedResolution.elapsedTime
             self.lastElapsedUpdateTime = nowUptime
+        }
+        if !self.isInteractiveScrubbing && (
+            elapsedResolution.shouldUpdateTimestamp
+                || trackChanged
+                || self.playbackAnchor.isPlaying != playResolution.isPlaying
+                || abs(self.playbackAnchor.duration - self.duration) > 0.05
+                || abs(self.playbackAnchor.playbackRate - session.playbackRate) > 0.001
+        ) {
+            self.playbackAnchor = PlaybackClockAnchor(
+                anchorElapsed: self.elapsedTime,
+                anchorUptime: nowUptime,
+                duration: self.duration,
+                playbackRate: session.playbackRate,
+                isPlaying: playResolution.isPlaying
+            )
         }
 
         self.hasMedia = !session.title.isEmpty || playResolution.isPlaying
@@ -762,6 +792,7 @@ public final class NowPlayingManager: ObservableObject {
                 elapsedTime: existing.elapsedTime,
                 hasElapsedTime: existing.hasElapsedTime,
                 isPlaying: existing.isPlaying,
+                playbackRate: existing.playbackRate,
                 artworkImage: decoded.image,
                 artworkTint: decoded.primary,
                 artworkSecondaryTint: decoded.secondary
@@ -792,6 +823,10 @@ public final class NowPlayingManager: ObservableObject {
         self.elapsedTime = 0.0
         self.isPlaying = false
         self.hasMedia = false
+        self.activeScrubDeltaSeconds = 0.0
+        self.pendingSeekTargetSeconds = nil
+        self.pendingSeekOriginSeconds = nil
+        self.playbackAnchor = PlaybackClockAnchor()
         clearArtwork()
         updateRhythmEngineState()
         syncSideDockEngineNowPlaying()
@@ -889,12 +924,7 @@ public final class NowPlayingManager: ObservableObject {
                 if self.progressTicksCount % 4 == 0 {
                     self.pollLivePlaybackPosition()
                 }
-                if self.lastElapsedUpdateTime > 0 {
-                    let dt = now - self.lastElapsedUpdateTime
-                    if dt > 0 && dt < 2.5 {
-                        self.elapsedTime = min(self.duration, self.elapsedTime + dt)
-                    }
-                }
+                self.elapsedTime = self.playbackAnchor.elapsed(at: now)
                 self.lastElapsedUpdateTime = now
             }
         }
@@ -1007,12 +1037,21 @@ public final class NowPlayingManager: ObservableObject {
                     let pos = result.doubleValue
                     if pos >= 0 {
                         Task { @MainActor [weak self] in
+                            let now = ProcessInfo.processInfo.systemUptime
                             guard let self = self,
                                   self.isPlaying,
                                   !self.isInteractiveScrubbing,
-                                  ProcessInfo.processInfo.systemUptime >= self.ignoreElapsedUpdatesUntil else { return }
-                            self.elapsedTime = self.duration > 0 ? min(self.duration, pos) : pos
-                            self.lastElapsedUpdateTime = ProcessInfo.processInfo.systemUptime
+                                  now >= self.ignoreElapsedUpdatesUntil else { return }
+                            let clamped = self.duration > 0 ? min(self.duration, pos) : pos
+                            self.elapsedTime = clamped
+                            self.lastElapsedUpdateTime = now
+                            self.playbackAnchor = PlaybackClockAnchor(
+                                anchorElapsed: clamped,
+                                anchorUptime: now,
+                                duration: self.duration,
+                                playbackRate: self.playbackAnchor.playbackRate,
+                                isPlaying: self.isPlaying
+                            )
                         }
                     }
                 }
@@ -1065,9 +1104,19 @@ public final class NowPlayingManager: ObservableObject {
 
         let nextState = !isPlaying
         let nowUptime = ProcessInfo.processInfo.systemUptime
+        let frozenElapsed = liveElapsedTime(at: nowUptime)
         pendingPlaybackToggleExpected = nextState
         pendingPlaybackToggleExpireUptime = nowUptime + 0.65
         isPlaying = nextState
+        elapsedTime = frozenElapsed
+        lastElapsedUpdateTime = nowUptime
+        playbackAnchor = PlaybackClockAnchor(
+            anchorElapsed: frozenElapsed,
+            anchorUptime: nowUptime,
+            duration: duration,
+            playbackRate: nextState ? max(1.0, playbackAnchor.playbackRate) : 0.0,
+            isPlaying: nextState
+        )
         if let id = selectedSessionID, !id.isEmpty {
             manualPinnedSessionID = id
             lastKnownPlayingBySessionID[id] = nextState
@@ -1157,48 +1206,91 @@ public final class NowPlayingManager: ObservableObject {
 
     // MARK: - Playback Scrubbing & Seeking
 
-    public var progressFraction: Double {
+    public func liveElapsedTime(at uptime: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Double {
+        if isInteractiveScrubbing {
+            return liveScrubTime
+        }
+        return playbackAnchor.elapsed(at: uptime)
+    }
+
+    public func liveProgressFraction(at uptime: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Double {
         guard duration > 0.0 else { return 0.0 }
-        return max(0.0, min(1.0, elapsedTime / duration))
+        return max(0.0, min(1.0, liveElapsedTime(at: uptime) / duration))
+    }
+
+    public var progressFraction: Double {
+        liveProgressFraction()
     }
 
     public var formattedElapsedTime: String {
-        formatTime(elapsedTime)
+        formatTime(liveElapsedTime())
     }
 
     public var formattedDuration: String {
         formatTime(duration)
     }
 
-    private func formatTime(_ seconds: Double) -> String {
+    public var formattedScrubDelta: String? {
+        guard isInteractiveScrubbing, abs(activeScrubDeltaSeconds) >= 0.5 else { return nil }
+        let sign = activeScrubDeltaSeconds >= 0 ? "+" : "-"
+        return "\(sign)\(formatTime(abs(activeScrubDeltaSeconds)))"
+    }
+
+    public func formatTime(_ seconds: Double) -> String {
         guard seconds.isFinite && !seconds.isNaN && seconds >= 0 else { return "0:00" }
         let total = Int(seconds)
         return String(format: "%d:%02d", total / 60, total % 60)
     }
 
-    public func updateInteractiveScrub(deltaSeconds: Double) {
+    public func updateInteractiveScrub(deltaSeconds: Double, hapticStepSeconds: Double = 5.0) {
+        let now = ProcessInfo.processInfo.systemUptime
+        if !isInteractiveScrubbing {
+            scrubStartElapsedSeconds = liveElapsedTime(at: now)
+            lastLiveSeekDispatchedSeconds = scrubStartElapsedSeconds
+            lastLiveSeekDispatchUptime = now
+        }
         let maxDur = duration > 0.0 ? duration : 3600.0
-        let baseTime = isInteractiveScrubbing ? liveScrubTime : elapsedTime
+        let baseTime = isInteractiveScrubbing ? liveScrubTime : scrubStartElapsedSeconds
         let newTime = max(0.0, min(maxDur, baseTime + deltaSeconds))
         lastScrubDeltaDirection += deltaSeconds
-        applyInteractiveScrubPreview(toSeconds: newTime, commitDelay: 0.22)
+        activeScrubDeltaSeconds = newTime - scrubStartElapsedSeconds
+        applyInteractiveScrubPreview(toSeconds: newTime, hapticStepSeconds: hapticStepSeconds, commitDelay: 0.16)
+
+        // Throttled live streaming preview seek so players jump in real time during long scrubs
+        if (now - lastLiveSeekDispatchUptime) >= 0.16 && abs(newTime - lastLiveSeekDispatchedSeconds) >= 0.75 {
+            lastLiveSeekDispatchUptime = now
+            lastLiveSeekDispatchedSeconds = newTime
+            dispatchSeekTransport(to: newTime)
+        }
     }
 
     public func previewInteractiveScrub(toFraction fraction: Double) {
         guard duration > 0.0 else { return }
+        if !isInteractiveScrubbing {
+            scrubStartElapsedSeconds = liveElapsedTime()
+        }
         let clamped = max(0.0, min(1.0, fraction))
-        applyInteractiveScrubPreview(toSeconds: clamped * duration, commitDelay: nil)
+        let target = clamped * duration
+        activeScrubDeltaSeconds = target - scrubStartElapsedSeconds
+        applyInteractiveScrubPreview(toSeconds: target, hapticStepSeconds: 5.0, commitDelay: nil)
     }
 
-    private func applyInteractiveScrubPreview(toSeconds newTime: Double, commitDelay: TimeInterval?) {
+    private func applyInteractiveScrubPreview(
+        toSeconds newTime: Double,
+        hapticStepSeconds: Double,
+        commitDelay: TimeInterval?
+    ) {
+        let now = ProcessInfo.processInfo.systemUptime
         isInteractiveScrubbing = true
         liveScrubTime = newTime
         self.elapsedTime = newTime
-        self.lastElapsedUpdateTime = ProcessInfo.processInfo.systemUptime
+        self.lastElapsedUpdateTime = now
 
-        let currentDetent = Int(newTime / 5.0)
-        if currentDetent != lastHapticDetentSecond {
+        let safeStep = max(0.5, hapticStepSeconds)
+        let currentDetent = Int(floor(newTime / safeStep))
+        if currentDetent != lastHapticDetentSecond && (now - lastHapticFireUptime) >= 0.045 {
             lastHapticDetentSecond = currentDetent
+            lastHapticFireUptime = now
             HapticManager.shared.performDetentTick(intensity: AppState.shared.effectiveHapticIntensity)
         }
 
@@ -1220,27 +1312,42 @@ public final class NowPlayingManager: ObservableObject {
         scrubCommitDebounceWorkItem?.cancel()
         scrubCommitDebounceWorkItem = nil
         guard isInteractiveScrubbing else { return }
+        let origin = scrubStartElapsedSeconds
         let target = liveScrubTime
         isInteractiveScrubbing = false
+        activeScrubDeltaSeconds = 0.0
         lastScrubDeltaDirection = 0.0
-        seek(to: target)
+        seek(to: target, originSeconds: origin)
     }
 
-    public func seek(to seconds: Double) {
+    public func seek(to seconds: Double, originSeconds: Double? = nil) {
         let maxDuration = duration > 0 ? duration : 3600.0
         let clamped = max(0.0, min(maxDuration, seconds))
         let nowUptime = ProcessInfo.processInfo.systemUptime
         if let id = selectedSessionID, !id.isEmpty {
             manualPinnedSessionID = id
         }
+        self.pendingSeekOriginSeconds = originSeconds ?? liveElapsedTime(at: nowUptime)
         self.pendingSeekTargetSeconds = clamped
-        self.ignoreElapsedUpdatesUntil = nowUptime + 1.15
+        self.ignoreElapsedUpdatesUntil = nowUptime + 1.25
         self.elapsedTime = clamped
         self.lastElapsedUpdateTime = nowUptime
+        self.playbackAnchor = PlaybackClockAnchor(
+            anchorElapsed: clamped,
+            anchorUptime: nowUptime,
+            duration: self.duration,
+            playbackRate: self.playbackAnchor.playbackRate,
+            isPlaying: self.isPlaying
+        )
 
         HapticManager.shared.performDetentTick(intensity: AppState.shared.effectiveHapticIntensity)
         SoundEffectManager.shared.playAccent(enabled: AppState.shared.isSoundEnabled)
 
+        dispatchSeekTransport(to: clamped)
+        syncSideDockEngineNowPlaying()
+    }
+
+    private func dispatchSeekTransport(to clamped: Double) {
         let seekCmd = playingPID > 0
             ? "seek \(playingPID) \(String(format: "%.2f", clamped))"
             : "seek \(String(format: "%.2f", clamped))"

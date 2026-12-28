@@ -18,6 +18,7 @@ public struct NowPlayingSession: Identifiable, Equatable {
     public let elapsedTime: Double
     public let hasElapsedTime: Bool
     public let isPlaying: Bool
+    public let playbackRate: Double
     public let artworkImage: NSImage?
     public let artworkTint: Color
     public let artworkSecondaryTint: Color
@@ -37,6 +38,7 @@ public struct NowPlayingSession: Identifiable, Equatable {
         elapsedTime: Double,
         hasElapsedTime: Bool,
         isPlaying: Bool,
+        playbackRate: Double = 1.0,
         artworkImage: NSImage?,
         artworkTint: Color,
         artworkSecondaryTint: Color
@@ -55,6 +57,7 @@ public struct NowPlayingSession: Identifiable, Equatable {
         self.elapsedTime = elapsedTime
         self.hasElapsedTime = hasElapsedTime
         self.isPlaying = isPlaying
+        self.playbackRate = playbackRate
         self.artworkImage = artworkImage
         self.artworkTint = artworkTint
         self.artworkSecondaryTint = artworkSecondaryTint
@@ -74,6 +77,7 @@ public struct NowPlayingSession: Identifiable, Equatable {
             && lhs.duration == rhs.duration
             && lhs.elapsedTime == rhs.elapsedTime
             && lhs.isPlaying == rhs.isPlaying
+            && abs(lhs.playbackRate - rhs.playbackRate) < 0.001
             && lhs.artworkImage === rhs.artworkImage
     }
 }

@@ -234,32 +234,38 @@ public struct AppearanceTab: View {
         )
 
         return ZStack(alignment: stageAlignment(for: previewCorner)) {
-            // Wallpaper simulation backdrop
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            // Sequoia-inspired ambient mesh backdrop for optical Liquid Glass 2.0 testing
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .fill(
                     LinearGradient(
                         colors: isLightBackdrop
-                            ? [Color(red: 0.87, green: 0.92, blue: 0.98), Color(red: 0.72, green: 0.83, blue: 0.96), Color(red: 0.89, green: 0.84, blue: 0.96)]
-                            : [Color(red: 0.06, green: 0.08, blue: 0.14), Color(red: 0.11, green: 0.15, blue: 0.25), Color(red: 0.16, green: 0.11, blue: 0.24)],
+                            ? [Color(red: 0.91, green: 0.93, blue: 0.97), Color(red: 0.80, green: 0.86, blue: 0.96), Color(red: 0.92, green: 0.87, blue: 0.95)]
+                            : [Color(red: 0.04, green: 0.05, blue: 0.09), Color(red: 0.08, green: 0.11, blue: 0.19), Color(red: 0.12, green: 0.08, blue: 0.18)],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     )
                 )
 
-            // Decorative desktop ambient mesh orbs for glass refraction test
+            // Layered ambient light orbs for crisp glass refraction test
             GeometryReader { geo in
                 ZStack {
                     Circle()
-                        .fill(tint.opacity(isLightBackdrop ? 0.25 : 0.30))
-                        .frame(width: 140, height: 140)
-                        .blur(radius: 30)
-                        .position(x: geo.size.width * 0.32, y: geo.size.height * 0.45)
+                        .fill(tint.opacity(isLightBackdrop ? 0.28 : 0.34))
+                        .frame(width: 170, height: 170)
+                        .blur(radius: 36)
+                        .position(x: geo.size.width * 0.26, y: geo.size.height * 0.42)
 
                     Circle()
-                        .fill(Color.indigo.opacity(isLightBackdrop ? 0.18 : 0.28))
-                        .frame(width: 130, height: 130)
-                        .blur(radius: 28)
-                        .position(x: geo.size.width * 0.72, y: geo.size.height * 0.55)
+                        .fill(Color.indigo.opacity(isLightBackdrop ? 0.20 : 0.30))
+                        .frame(width: 160, height: 160)
+                        .blur(radius: 34)
+                        .position(x: geo.size.width * 0.68, y: geo.size.height * 0.30)
+
+                    Circle()
+                        .fill(Color.cyan.opacity(isLightBackdrop ? 0.16 : 0.22))
+                        .frame(width: 140, height: 140)
+                        .blur(radius: 32)
+                        .position(x: geo.size.width * 0.78, y: geo.size.height * 0.76)
                 }
             }
 

@@ -159,7 +159,8 @@ public enum MediaSessionSelectionPolicy {
         isInteractiveScrubbing: Bool,
         pendingSeekTarget: Double?,
         pendingSeekExpireUptime: TimeInterval,
-        nowUptime: TimeInterval
+        nowUptime: TimeInterval,
+        seekOrigin: Double? = nil
     ) -> (elapsedTime: Double, shouldUpdateTimestamp: Bool, nextPendingSeekTarget: Double?) {
         let clampedNew = duration > 0.0
             ? max(0.0, min(duration, reportedElapsed))
@@ -174,7 +175,9 @@ public enum MediaSessionSelectionPolicy {
         }
 
         if let target = pendingSeekTarget {
-            if abs(clampedNew - target) <= 3.0 {
+            let confirmRadius: Double = seekOrigin.map { min(1.25, max(0.35, abs(target - $0) * 0.40)) } ?? 3.0
+            let closerToTarget: Bool = seekOrigin.map { abs(clampedNew - target) < abs(clampedNew - $0) } ?? true
+            if abs(clampedNew - target) <= confirmRadius && closerToTarget {
                 return (clampedNew, true, nil)
             }
             if nowUptime < pendingSeekExpireUptime {

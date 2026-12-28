@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 import MacStashCore
+import MacStashDesignSystem
 
 public struct OnboardingView: View {
     @Environment(\.colorScheme) private var colorScheme
@@ -308,16 +309,20 @@ public struct OnboardingView: View {
         HStack(spacing: 10) {
             Image(systemName: icon)
                 .font(.system(size: 14, weight: .semibold))
-                .foregroundColor(.white)
+                .foregroundColor(tint)
                 .frame(width: 34, height: 34)
                 .background(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(tint.gradient)
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .fill(tint.opacity(colorScheme == .dark ? 0.16 : 0.12))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .strokeBorder(tint.opacity(0.24), lineWidth: 0.7)
                 )
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.system(size: 12.5, weight: .bold))
+                    .font(.system(size: 12.5, weight: .semibold))
                 Text(subtitle)
                     .font(.system(size: 10.5))
                     .foregroundColor(.secondary)
@@ -325,14 +330,14 @@ public struct OnboardingView: View {
 
             Spacer()
         }
-        .padding(10)
+        .padding(11)
         .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(colorScheme == .dark ? Color.white.opacity(0.05) : Color.black.opacity(0.035))
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(DSSurface.cardFill(for: colorScheme))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(tint.opacity(0.25), lineWidth: 0.8)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(DSBorder.hairline(for: colorScheme), lineWidth: 0.75)
         )
     }
 
@@ -419,14 +424,14 @@ public struct OnboardingView: View {
             .buttonStyle(.bordered)
             .controlSize(.small)
         }
-        .padding(10)
+        .padding(11)
         .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(colorScheme == .dark ? Color.white.opacity(0.045) : Color.black.opacity(0.03))
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(DSSurface.cardFill(for: colorScheme))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.8)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(DSBorder.hairline(for: colorScheme), lineWidth: 0.75)
         )
     }
 }

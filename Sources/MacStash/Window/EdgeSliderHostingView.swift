@@ -11,6 +11,7 @@ public final class EdgeSliderHostingView: NSHostingView<EdgeSliderView> {
     public let displayID: CGDirectDisplayID
     private var scrollEndWorkItem: DispatchWorkItem?
     private var scrollAccumulator = ScrollDeltaAccumulator()
+    private var scrubEngine = PrecisionScrubEngine()
 
     public var edge: EdgePosition {
         rootView.edge
@@ -159,6 +160,10 @@ public final class EdgeSliderHostingView: NSHostingView<EdgeSliderView> {
             return
         }
 
+        if event.phase == .began {
+            scrubEngine.reset()
+        }
+
         // Commit active gestures immediately when fingers lift (delta on .ended is typically 0)
         if event.phase == .ended || event.phase == .cancelled {
             if NowPlayingManager.shared.isInteractiveScrubbing {
@@ -166,6 +171,7 @@ public final class EdgeSliderHostingView: NSHostingView<EdgeSliderView> {
             }
             scrollEndWorkItem?.cancel()
             scrollAccumulator.reset()
+            scrubEngine.reset()
             if edge == .left {
                 appState.liveLeftSliderValue = nil
             } else {
@@ -216,24 +222,28 @@ public final class EdgeSliderHostingView: NSHostingView<EdgeSliderView> {
 
         switch scrollTarget {
         case .audioScrub:
-            let scrubMotion = ScrollInputPolicy.dominantAxisStep(x: vector.x, y: vector.y)
-            guard abs(scrubMotion) > 0.001 else { return }
+            guard let step = scrubEngine.processAudioScroll(
+                rawDeltaX: Double(event.hasPreciseScrollingDeltas ? event.scrollingDeltaX : event.deltaX),
+                rawDeltaY: Double(event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.deltaY),
+                isDirectionInvertedFromDevice: event.isDirectionInvertedFromDevice,
+                hasPreciseDeltas: event.hasPreciseScrollingDeltas,
+                uptime: event.timestamp,
+                duration: NowPlayingManager.shared.duration,
+                axisPreference: .auto
+            ) else {
+                return
+            }
 
             ScreenManager.shared.cancelEdgeHideTimer(edge: edge)
-
-            let dur = NowPlayingManager.shared.duration
-            let durFactor = dur > 0 ? max(0.35, min(2.5, dur / 240.0)) : 1.0
-            let deltaSeconds = scrubMotion * 0.22 * durFactor
-
-            NowPlayingManager.shared.updateInteractiveScrub(deltaSeconds: deltaSeconds)
+            NowPlayingManager.shared.updateInteractiveScrub(
+                deltaSeconds: step.deltaSeconds,
+                hapticStepSeconds: step.recommendedHapticStepSeconds
+            )
 
         case .control(let targetAction):
             if NowPlayingManager.shared.isInteractiveScrubbing {
                 NowPlayingManager.shared.commitInteractiveScrub()
             }
-
-            let sliderMotion = ScrollInputPolicy.dominantAxisStep(x: vector.x, y: vector.y)
-            guard abs(sliderMotion) > 0.001 else { return }
 
             ScreenManager.shared.cancelEdgeHideTimer(edge: edge)
 
@@ -244,15 +254,36 @@ public final class EdgeSliderHostingView: NSHostingView<EdgeSliderView> {
             } else {
                 current = Float(appState.getValue(for: targetAction, displayID: rootView.displayID))
             }
-            guard let nextValue = scrollAccumulator.apply(
-                action: targetAction,
-                currentValue: Double(current),
-                rawDelta: sliderMotion,
-                brightnessStepFraction: appState.settings.brightnessStepFraction
-            ) else {
-                return
+
+            let clamped: Float
+            if targetAction == .volume || targetAction == .brightness || targetAction == .keyboardBrightness {
+                let baseSensitivity = targetAction == .brightness
+                    ? BrightnessPolicy.scrollSensitivity(forStepFraction: appState.settings.brightnessStepFraction)
+                    : 0.005
+                guard let delta = scrubEngine.processContinuousControlScroll(
+                    rawDeltaX: Double(event.hasPreciseScrollingDeltas ? event.scrollingDeltaX : event.deltaX),
+                    rawDeltaY: Double(event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.deltaY),
+                    isDirectionInvertedFromDevice: event.isDirectionInvertedFromDevice,
+                    hasPreciseDeltas: event.hasPreciseScrollingDeltas,
+                    uptime: event.timestamp,
+                    baseSensitivity: baseSensitivity
+                ) else {
+                    return
+                }
+                clamped = max(0.0, min(1.0, current + Float(delta)))
+            } else {
+                let sliderMotion = ScrollInputPolicy.dominantAxisStep(x: vector.x, y: vector.y)
+                guard abs(sliderMotion) > 0.001 else { return }
+                guard let nextValue = scrollAccumulator.apply(
+                    action: targetAction,
+                    currentValue: Double(current),
+                    rawDelta: sliderMotion,
+                    brightnessStepFraction: appState.settings.brightnessStepFraction
+                ) else {
+                    return
+                }
+                clamped = Float(nextValue)
             }
-            let clamped = Float(nextValue)
 
             if targetAction == action {
                 if edge == .left {

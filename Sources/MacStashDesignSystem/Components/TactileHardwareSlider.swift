@@ -5,6 +5,7 @@ import MacStashCore
 /// Color-coded capsule slider for Menu Bar hardware channels (Volume, Brightness, Keyboard).
 /// Supports instant click-to-jump, modal AppKit drag tracking, and smooth two-finger horizontal trackpad swipes.
 public struct TactileHardwareSlider: View {
+    @Environment(\.colorScheme) private var colorScheme
     @Binding public var value: Double
     public var gradientColors: [Color]
     public var isDimmed: Bool
@@ -45,20 +46,34 @@ public struct TactileHardwareSlider: View {
             let usableW = max(1.0, w - thumbSize)
             let thumbCenterX = thumbRadius + usableW * CGFloat(clampedValue)
             let fillWidth = max(thumbRadius, thumbCenterX)
-            let trackHeight: CGFloat = isEngaged ? 7.5 : 6.0
+            let trackHeight: CGFloat = isEngaged ? 8.0 : 6.5
 
             ZStack(alignment: .leading) {
                 Capsule(style: .continuous)
-                    .fill(Color.primary.opacity(0.12))
+                    .fill(DSSurface.controlWell(for: colorScheme))
+                    .overlay(
+                        Capsule(style: .continuous)
+                            .strokeBorder(DSBorder.subtle(for: colorScheme), lineWidth: 0.5)
+                    )
                     .frame(width: w, height: trackHeight)
 
                 Capsule(style: .continuous)
                     .fill(
                         LinearGradient(
-                            colors: isDimmed ? [Color.secondary.opacity(0.5), Color.secondary.opacity(0.3)] : gradientColors,
+                            colors: isDimmed ? [Color.secondary.opacity(0.45), Color.secondary.opacity(0.28)] : gradientColors,
                             startPoint: .leading,
                             endPoint: .trailing
                         )
+                    )
+                    .overlay(
+                        Capsule(style: .continuous)
+                            .fill(
+                                LinearGradient(
+                                    colors: [Color.white.opacity(isDimmed ? 0.0 : 0.22), Color.clear],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            )
                     )
                     .frame(width: fillWidth, height: trackHeight)
 
@@ -67,11 +82,11 @@ public struct TactileHardwareSlider: View {
                     .frame(width: thumbSize, height: thumbSize)
                     .overlay(
                         Circle()
-                            .strokeBorder(primaryTint.opacity(isEngaged ? 0.75 : 0.15), lineWidth: 1.0)
+                            .strokeBorder(primaryTint.opacity(isEngaged ? 0.65 : 0.14), lineWidth: isEngaged ? 0.85 : 0.6)
                     )
                     .shadow(
-                        color: (isDragging || isSwiping) ? primaryTint.opacity(0.45) : Color.black.opacity(0.28),
-                        radius: (isDragging || isSwiping) ? 4.0 : 2.0,
+                        color: (isDragging || isSwiping) ? primaryTint.opacity(0.38) : Color.black.opacity(0.22),
+                        radius: (isDragging || isSwiping) ? 4.5 : 2.0,
                         y: 1
                     )
                     .scaleEffect((isDragging || isSwiping) ? 1.12 : (isHovered ? 1.04 : 1.0))

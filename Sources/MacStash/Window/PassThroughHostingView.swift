@@ -12,6 +12,7 @@ public final class PassThroughHostingView<Content: View>: NSHostingView<Content>
 
     private var stateMachine: OverlayStateMachine
     private var scrollAccumulator = ScrollDeltaAccumulator()
+    private var scrubEngine = PrecisionScrubEngine()
     private var dwellTimer: Timer?
     private var hideTimer: Timer?
 
@@ -100,15 +101,59 @@ public final class PassThroughHostingView<Content: View>: NSHostingView<Content>
             return
         }
 
+        if event.phase == .began {
+            scrubEngine.reset()
+        }
+
         if action == .mediaPlayback && (event.phase == .ended || event.phase == .cancelled) {
             NowPlayingManager.shared.commitInteractiveScrub()
             scrollAccumulator.reset()
+            scrubEngine.reset()
             return
         }
 
         if event.phase == .ended || event.phase == .cancelled {
             scrollAccumulator.reset()
+            scrubEngine.reset()
             appState.saveSettings()
+            return
+        }
+
+        if action == .mediaPlayback {
+            guard let step = scrubEngine.processAudioScroll(
+                rawDeltaX: Double(event.hasPreciseScrollingDeltas ? event.scrollingDeltaX : event.deltaX),
+                rawDeltaY: Double(event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.deltaY),
+                isDirectionInvertedFromDevice: event.isDirectionInvertedFromDevice,
+                hasPreciseDeltas: event.hasPreciseScrollingDeltas,
+                uptime: event.timestamp,
+                duration: NowPlayingManager.shared.duration,
+                axisPreference: .auto
+            ) else {
+                return
+            }
+            NowPlayingManager.shared.updateInteractiveScrub(
+                deltaSeconds: step.deltaSeconds,
+                hapticStepSeconds: step.recommendedHapticStepSeconds
+            )
+            return
+        }
+
+        if action == .volume || action == .brightness || action == .keyboardBrightness {
+            let baseSensitivity = action == .brightness
+                ? BrightnessPolicy.scrollSensitivity(forStepFraction: appState.settings.brightnessStepFraction)
+                : 0.005
+            guard let delta = scrubEngine.processContinuousControlScroll(
+                rawDeltaX: Double(event.hasPreciseScrollingDeltas ? event.scrollingDeltaX : event.deltaX),
+                rawDeltaY: Double(event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.deltaY),
+                isDirectionInvertedFromDevice: event.isDirectionInvertedFromDevice,
+                hasPreciseDeltas: event.hasPreciseScrollingDeltas,
+                uptime: event.timestamp,
+                baseSensitivity: baseSensitivity
+            ) else {
+                return
+            }
+            let current = appState.getValue(for: action, displayID: displayID)
+            appState.setValue(for: action, value: max(0.0, min(1.0, current + delta)), displayID: displayID)
             return
         }
 
@@ -122,15 +167,6 @@ public final class PassThroughHostingView<Content: View>: NSHostingView<Content>
         )
 
         guard vector.totalMotion > 0.001 else { return }
-
-        if action == .mediaPlayback {
-            let dur = NowPlayingManager.shared.duration
-            let durFactor = dur > 0 ? max(0.35, min(2.5, dur / 240.0)) : 1.0
-            let primaryStep = ScrollInputPolicy.dominantAxisStep(x: vector.x, y: vector.y)
-            let deltaSeconds = primaryStep * 0.25 * durFactor
-            NowPlayingManager.shared.updateInteractiveScrub(deltaSeconds: deltaSeconds)
-            return
-        }
 
         // Unified natural swipe physics across all 4 corner dials:
         // 0% is aligned at the bottom/lower perimeter, 100% rises to the top/upper edge.

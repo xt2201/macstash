@@ -4,6 +4,7 @@ import MacStashCore
 import MacStashDesignSystem
 
 public struct ScreenshotShelfView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var appState: AppState
     @ObservedObject var manager: ScreenshotShelfManager
 
@@ -50,7 +51,7 @@ public struct ScreenshotShelfView: View {
             }
             .padding(12)
             .frame(width: panelWidth, height: panelHeight)
-            .liquidGlass(cornerRadius: 18, tint: .cyan, specularIntensity: 1.1, causticOpacity: 0.18)
+            .liquidGlass(cornerRadius: 18, tint: .cyan, specularIntensity: 1.0, causticOpacity: 0.14)
 
             if let toast = manager.toast {
                 toastPillView(for: toast)
@@ -197,7 +198,11 @@ public struct ScreenshotShelfView: View {
                 .padding(.vertical, 4)
                 .background(
                     Capsule()
-                        .fill(isSelected ? Color.accentColor : Color.primary.opacity(0.06))
+                        .fill(isSelected ? Color.accentColor : DSSurface.pillChipFill(for: colorScheme))
+                )
+                .overlay(
+                    Capsule()
+                        .strokeBorder(isSelected ? Color.clear : DSBorder.subtle(for: colorScheme), lineWidth: 0.6)
                 )
         }
         .buttonStyle(.plain)
@@ -216,7 +221,11 @@ public struct ScreenshotShelfView: View {
                 .frame(width: 24, height: 24)
                 .background(
                     Circle()
-                        .fill(isActive ? Color.accentColor : Color.primary.opacity(0.07))
+                        .fill(isActive ? Color.accentColor : DSSurface.pillChipFill(for: colorScheme))
+                )
+                .overlay(
+                    Circle()
+                        .strokeBorder(isActive ? Color.clear : DSBorder.subtle(for: colorScheme), lineWidth: 0.6)
                 )
         }
         .buttonStyle(.plain)

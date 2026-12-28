@@ -4,6 +4,7 @@ import MacStashDesignSystem
 
 /// Compact inline Pomodoro Focus drawer rendered inside `MenuBarModulesGrid`.
 public struct MenuBarPomodoroDrawer: View {
+    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var appState: AppState
 
     public init(appState: AppState) {
@@ -97,14 +98,20 @@ public struct MenuBarPomodoroDrawer: View {
                 .accessibilityLabel(appState.localized("pomodoro.btnReset"))
             }
         }
-        .padding(9)
+        .padding(10)
         .background(
-            RoundedRectangle(cornerRadius: DSRadius.sm + 2, style: .continuous)
-                .fill(modeTint.opacity(0.08))
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [modeTint.opacity(colorScheme == .dark ? 0.12 : 0.09), modeTint.opacity(0.03)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
         )
         .overlay(
-            RoundedRectangle(cornerRadius: DSRadius.sm + 2, style: .continuous)
-                .strokeBorder(modeTint.opacity(0.24), lineWidth: 0.8)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(modeTint.opacity(0.24), lineWidth: 0.75)
         )
     }
 }

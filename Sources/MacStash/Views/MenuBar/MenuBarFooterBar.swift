@@ -24,7 +24,8 @@ public struct MenuBarFooterBar: View {
                 icon: "arrow.triangle.2.circlepath",
                 title: appState.localized("menubar.checkForUpdates"),
                 shortcut: nil,
-                tint: .primary
+                restTint: .secondary,
+                hoverTint: .primary
             ) {
                 appState.updater.checkForUpdates(silent: false)
             }
@@ -35,7 +36,8 @@ public struct MenuBarFooterBar: View {
                 icon: "power",
                 title: appState.localized("menubar.quitShort"),
                 shortcut: "⌘Q",
-                tint: .red
+                restTint: .secondary,
+                hoverTint: .red
             ) {
                 NSApplication.shared.terminate(nil)
             }
@@ -44,39 +46,46 @@ public struct MenuBarFooterBar: View {
 }
 
 private struct MenuBarActionPill: View {
+    @Environment(\.colorScheme) private var colorScheme
     let icon: String
     let title: String
     let shortcut: String?
-    let tint: Color
+    let restTint: Color
+    let hoverTint: Color
     let action: () -> Void
 
     @State private var isHovered: Bool = false
 
     var body: some View {
+        let activeTint = isHovered ? hoverTint : restTint
         Button(action: action) {
-            HStack(spacing: 6) {
+            HStack(spacing: 5.5) {
                 Image(systemName: icon)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(tint)
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundColor(activeTint)
 
                 Text(title)
-                    .font(.system(size: 11.5, weight: .medium))
-                    .foregroundColor(tint)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundColor(activeTint)
                     .lineLimit(1)
 
                 if let shortcut {
                     Text(shortcut)
-                        .font(.system(size: 10, weight: .medium, design: .rounded))
-                        .foregroundColor(.secondary)
+                        .font(.system(size: 9.5, weight: .medium, design: .rounded))
+                        .foregroundColor(.secondary.opacity(0.8))
                 }
             }
             .padding(.horizontal, 9)
-            .padding(.vertical, 6)
+            .padding(.vertical, 5.5)
             .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(isHovered ? Color.primary.opacity(0.08) : Color.primary.opacity(0.04))
+                Capsule(style: .continuous)
+                    .fill(isHovered ? DSSurface.pillChipFill(for: colorScheme) : Color.clear)
             )
-            .contentShape(Rectangle())
+            .overlay(
+                Capsule(style: .continuous)
+                    .strokeBorder(isHovered ? DSBorder.subtle(for: colorScheme) : Color.clear, lineWidth: 0.6)
+            )
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }

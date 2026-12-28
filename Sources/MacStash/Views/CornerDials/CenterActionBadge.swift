@@ -22,6 +22,8 @@ public struct CenterActionBadge: View {
     public let tint: Color
     public let gradientColors: [Color]?
     public let mediaTimeText: String?
+    public let scrubDeltaText: String?
+    public let isScrubbing: Bool
 
     @State private var isHovered: Bool = false
 
@@ -42,7 +44,9 @@ public struct CenterActionBadge: View {
         formattedKeepAwake: String,
         tint: Color,
         gradientColors: [Color]? = nil,
-        mediaTimeText: String? = nil
+        mediaTimeText: String? = nil,
+        scrubDeltaText: String? = nil,
+        isScrubbing: Bool = false
     ) {
         self.action = action
         self.corner = corner
@@ -61,6 +65,8 @@ public struct CenterActionBadge: View {
         self.tint = tint
         self.gradientColors = gradientColors
         self.mediaTimeText = mediaTimeText
+        self.scrubDeltaText = scrubDeltaText
+        self.isScrubbing = isScrubbing
     }
 
     private var reduceMotion: Bool {
@@ -113,7 +119,7 @@ public struct CenterActionBadge: View {
                     Circle().fill(isDark ? Color(white: 0.16) : Color(white: 0.92))
                 } else {
                     Circle().fill(.ultraThinMaterial)
-                    Circle().fill(isDark ? Color.black.opacity(0.36) : Color.white.opacity(0.64))
+                    Circle().fill(isDark ? Color.black.opacity(0.26) : Color.white.opacity(0.54))
                 }
                 if tint != .clear {
                     Circle()
@@ -156,14 +162,14 @@ public struct CenterActionBadge: View {
                     .strokeBorder(
                         LinearGradient(
                             stops: [
-                                .init(color: Color.white.opacity(isHovered ? 0.95 : (isExpanded ? (isDark ? 0.82 : 0.94) : 0.65)), location: 0.0),
-                                .init(color: Color.primary.opacity(0.16), location: 0.5),
-                                .init(color: (tint == .clear ? Color.primary : tint).opacity(isHovered ? 0.60 : 0.42), location: 1.0)
+                                .init(color: Color.white.opacity(isHovered ? 0.82 : (isExpanded ? (isDark ? 0.62 : 0.82) : 0.50)), location: 0.0),
+                                .init(color: Color.primary.opacity(0.11), location: 0.52),
+                                .init(color: (tint == .clear ? Color.primary : tint).opacity(isHovered ? 0.52 : 0.34), location: 1.0)
                             ],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
                         ),
-                        lineWidth: isHovered ? 1.55 : (isExpanded ? 1.35 : 1.15)
+                        lineWidth: (isHovered || isScrubbing) ? 1.45 : 1.0
                     )
             }
         )
@@ -183,73 +189,56 @@ public struct CenterActionBadge: View {
     @ViewBuilder
     private func actionIconView(scale: CGFloat) -> some View {
         let iconSize = 16.5 * scale
+        let resolvedGradient = action == .timer
+            ? (pomodoroMode == .focus ? DSColor.timerFocusGradient : DSColor.timerBreakGradient)
+            : DSColor.actionGradient(for: action, isMuted: action == .volume && isMuted)
+
         if action == .timer {
+            let timerAccent = resolvedGradient.first ?? .purple
             HStack(spacing: 2.5 * scale) {
                 Image(systemName: isPomodoroRunning ? "pause.fill" : "play.fill")
                     .font(.system(size: 7.5 * scale, weight: .bold))
-                    .foregroundColor(pomodoroMode == .focus ? Color(red: 0.85, green: 0.45, blue: 1.0) : Color(red: 0.3, green: 0.9, blue: 0.55))
+                    .foregroundColor(timerAccent)
 
                 Image(systemName: pomodoroMode == .focus ? "brain.head.profile" : "cup.and.saucer.fill")
                     .font(.system(size: 13.0 * scale, weight: .semibold))
                     .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(pomodoroMode == .focus ? Color.purple : Color.green)
+                    .foregroundStyle(LinearGradient(colors: resolvedGradient, startPoint: .top, endPoint: .bottom))
             }
         } else if action == .keepAwake {
             Image(systemName: "cup.and.saucer.fill")
                 .font(.system(size: iconSize, weight: .bold))
                 .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(
-                    LinearGradient(
-                        colors: [Color(red: 1.0, green: 0.72, blue: 0.2), Color(red: 0.95, green: 0.45, blue: 0.1)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                )
+                .foregroundStyle(LinearGradient(colors: resolvedGradient, startPoint: .top, endPoint: .bottom))
         } else if action == .volume {
             Image(systemName: isMuted ? "speaker.slash.fill" : (value > 0.66 ? "speaker.wave.3.fill" : (value > 0.33 ? "speaker.wave.2.fill" : (value > 0.01 ? "speaker.wave.1.fill" : "speaker.fill"))))
                 .font(.system(size: iconSize, weight: .bold))
                 .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(
-                    isMuted
-                        ? LinearGradient(colors: [Color(red: 1.0, green: 0.35, blue: 0.35), Color(red: 0.85, green: 0.15, blue: 0.15)], startPoint: .top, endPoint: .bottom)
-                        : LinearGradient(colors: [Color(red: 0.2, green: 0.8, blue: 1.0), Color(red: 0.05, green: 0.55, blue: 0.95)], startPoint: .top, endPoint: .bottom)
-                )
+                .foregroundStyle(LinearGradient(colors: resolvedGradient, startPoint: .top, endPoint: .bottom))
         } else if action == .brightness {
             Image(systemName: "sun.max.fill")
                 .font(.system(size: iconSize, weight: .bold))
                 .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(
-                    LinearGradient(
-                        colors: [Color(red: 1.0, green: 0.84, blue: 0.20), Color(red: 1.0, green: 0.55, blue: 0.05)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                )
+                .foregroundStyle(LinearGradient(colors: resolvedGradient, startPoint: .top, endPoint: .bottom))
         } else if action == .keyboardBrightness {
             Image(systemName: isKeyboardSupported ? "keyboard.fill" : "keyboard.badge.ellipsis")
                 .font(.system(size: iconSize, weight: .bold))
                 .symbolRenderingMode(.hierarchical)
                 .foregroundStyle(
                     isKeyboardSupported
-                        ? LinearGradient(colors: [Color(red: 0.85, green: 0.92, blue: 1.0), Color(red: 0.5, green: 0.75, blue: 0.98)], startPoint: .top, endPoint: .bottom)
+                        ? LinearGradient(colors: resolvedGradient, startPoint: .top, endPoint: .bottom)
                         : LinearGradient(colors: [Color.secondary, Color.secondary.opacity(0.6)], startPoint: .top, endPoint: .bottom)
                 )
         } else if action == .mediaPlayback {
             Image(systemName: "music.note")
                 .font(.system(size: iconSize, weight: .bold))
                 .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(
-                    LinearGradient(
-                        colors: [Color(red: 1.0, green: 0.32, blue: 0.58), Color(red: 0.88, green: 0.12, blue: 0.45)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                )
+                .foregroundStyle(LinearGradient(colors: resolvedGradient, startPoint: .top, endPoint: .bottom))
         } else {
             Image(systemName: action.systemImage)
                 .font(.system(size: iconSize, weight: .bold))
                 .symbolRenderingMode(.hierarchical)
-                .foregroundColor(action.accentColors.first ?? .accentColor)
+                .foregroundColor(resolvedGradient.first ?? .accentColor)
         }
     }
 
@@ -281,10 +270,19 @@ public struct CenterActionBadge: View {
                 .font(.system(size: 9.5 * scale, weight: .heavy, design: .rounded))
                 .foregroundColor(.red)
         } else if (action == .volume || action == .mediaPlayback), let time = mediaTimeText, !time.isEmpty {
-            Text(time)
-                .font(.system(size: 9.5 * scale, weight: .heavy, design: .monospaced))
-                .monospacedDigit()
-                .foregroundColor(.primary)
+            VStack(spacing: 0.5 * scale) {
+                Text(time)
+                    .font(.system(size: (scrubDeltaText != nil ? 9.0 : 9.5) * scale, weight: .bold, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundColor(.primary)
+
+                if let delta = scrubDeltaText {
+                    Text(delta)
+                        .font(.system(size: 7.5 * scale, weight: .bold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundColor(tint == .clear ? .accentColor : tint)
+                }
+            }
         } else if action == .keyboardBrightness && !isKeyboardSupported {
             Text(LocalizationService.shared.localized("dial.na"))
                 .font(.system(size: 10.0 * scale, weight: .heavy, design: .rounded))
@@ -292,12 +290,12 @@ public struct CenterActionBadge: View {
         } else {
             HStack(alignment: .firstTextBaseline, spacing: 1.0 * scale) {
                 Text("\(Int(round(value * 100)))")
-                    .font(.system(size: 13.0 * scale, weight: .heavy, design: .rounded))
+                    .font(.system(size: 13.5 * scale, weight: .bold, design: .rounded))
                     .monospacedDigit()
                     .foregroundColor(.primary)
 
                 Text("%")
-                    .font(.system(size: 8.2 * scale, weight: .bold, design: .rounded))
+                    .font(.system(size: 8.0 * scale, weight: .semibold, design: .rounded))
                     .foregroundColor(.secondary)
             }
         }

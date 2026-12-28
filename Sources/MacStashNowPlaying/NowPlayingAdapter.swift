@@ -882,6 +882,7 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
             let isSkipForward = (commandWord == "forward" || commandWord == "skip_forward")
             let isSkipBackward = (commandWord == "backward" || commandWord == "skip_backward")
 
+            let targetSeconds = max(0.0, seekParam ?? 0.0)
             let cmdID: Int32
             let options: CFDictionary
             if isSkipForward || isSkipBackward {
@@ -894,7 +895,6 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
             } else {
                 // kMRMediaRemoteCommandSeekToPlaybackPosition = 24
                 cmdID = 24
-                let targetSeconds = max(0.0, seekParam ?? 0.0)
                 options = [
                     optionPlaybackPositionKey: NSNumber(value: targetSeconds)
                 ] as CFDictionary
@@ -902,21 +902,32 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
 
             queue.async { [weak self] in
                 guard let self = self else { return }
-                let allowGlobalFallback = (targetPID <= 0)
                 let targetPlayerPath: AnyObject? = targetPID > 0
                     ? (self.lastPlayerPathsByPID[targetPID] ?? self.makePlayerPath(pid: targetPID, bundleIdentifier: "", mrClient: nil, clearPlayer: false))
                     : self.lastActivePlayerPath
+                let isLikelyActiveTarget = (targetPID <= 0)
+                    || (self.lastPlayingByPID[targetPID] == true)
+                    || (targetPlayerPath === self.lastActivePlayerPath)
+
                 if let playerPath = targetPlayerPath, let sendToPlayer = self.sendCommandToPlayer {
                     sendToPlayer(cmdID, options, playerPath, 1, self.queue) { [weak self] status, responseStatuses in
                         guard let self = self else { return }
                         let handlerFailed = (responseStatuses as? [NSNumber])?.contains { $0.intValue != 0 } ?? false
-                        if (status != 0 || handlerFailed), allowGlobalFallback, let sendGlobal = self.sendCommand {
-                            _ = sendGlobal(cmdID, options)
+                        if (status != 0 || handlerFailed), isLikelyActiveTarget {
+                            let globalOK = self.sendCommand?(cmdID, options) ?? false
+                            if (!globalOK || cmdID == 24), cmdID == 24 {
+                                self.setElapsedTime?(targetSeconds)
+                            }
                         }
                         self.schedulePostCommandEmit()
                     }
-                } else if allowGlobalFallback, let sendGlobal = self.sendCommand {
-                    _ = sendGlobal(cmdID, options)
+                } else {
+                    if isLikelyActiveTarget {
+                        let globalOK = self.sendCommand?(cmdID, options) ?? false
+                        if (!globalOK || cmdID == 24), cmdID == 24 {
+                            self.setElapsedTime?(targetSeconds)
+                        }
+                    }
                     self.schedulePostCommandEmit()
                 }
             }
@@ -976,13 +987,13 @@ private final class MediaRemoteAdapter: @unchecked Sendable {
     }
 
     private func schedulePostCommandEmit() {
-        queue.asyncAfter(deadline: .now() + 0.12) { [weak self] in
+        queue.asyncAfter(deadline: .now() + 0.08) { [weak self] in
             self?.collectAndEmit(deduplicateArtwork: true)
         }
-        queue.asyncAfter(deadline: .now() + 0.45) { [weak self] in
+        queue.asyncAfter(deadline: .now() + 0.28) { [weak self] in
             self?.collectAndEmit(deduplicateArtwork: true)
         }
-        queue.asyncAfter(deadline: .now() + 0.95) { [weak self] in
+        queue.asyncAfter(deadline: .now() + 0.75) { [weak self] in
             self?.collectAndEmit(deduplicateArtwork: true)
         }
     }

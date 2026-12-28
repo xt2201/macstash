@@ -5,6 +5,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [2.27.1] - 2026-12-29
+
+### Added
+- **Velocity-Adaptive 2-Finger Scrubbing (`PrecisionScrubEngine`)**:
+  - Replaced linear scroll stepping with a 3-zone velocity curve (`microPrecision` `0.045-0.090 s/pt`, `cruise` `0.090-0.45 s/pt`, `fastSweep` up to `2.2 s/pt`), axis-locking to eliminate diagonal jitter reversals, sub-linear duration scaling (`sqrt(duration / 180s)`), and adaptive haptic detents (`1s / 5s / 15s` with `45ms` debounce).
+  - Applied `PrecisionScrubEngine` uniformly across Corner Dials (`PassThroughHostingView`), Edge Sliders (`EdgeSliderHostingView`), Cursor Palette (`CursorPaletteView`), and horizontal scrubber bars (`ScrubberInteractionOverlay` with `horizontalOnly` lock).
+- **Real-Time Monotonic Playback Clock (`PlaybackClockAnchor`)**:
+  - Added pure anchor-extrapolation clock (`elapsed + (now - anchor) * playbackRate`) powering paused-when-idle 60Hz `TimelineView` updates on `CornerDialView` and `MediaScrubberBarView`, plus live relative scrub delta readouts (`+0:08` / `-0:03`) inside `CenterActionBadge`.
+- **Optical Design System Tokens (`DSSurface`, `DSBorder`)**:
+  - Introduced neutral adaptive surface and hairline optical border tokens across `MacStashDesignSystem`.
+
+### Changed
+- **Liquid Glass 2.0, Bento 2.0 & Calm Pro-macOS Aesthetic Redesign**:
+  - Refined `LiquidGlassEngine` and `QuarterCircleGlassBackdrop` with clearer translucency, dual-rim hairlines, top-edge inner light catch, and two-layer contact + ambient shadows while preserving Reduce Transparency fallbacks.
+  - Redesigned `MenuBarExtraView` as a Bento 2.0 Control Center (compact status pill header, elevated Hero Hardware Card, artwork-tinted Hero Now Playing Card, gradient-active `11pt` tiles, and understated footer pills).
+  - Calmed `SettingsView` sidebar with neutral icon wells illuminating only on the active tab, upgraded `SettingsCard` and `OnboardingView` to hairline inset badges, unified `CenterActionBadge` onto calibrated `DSColor` tokens, and enriched the `AppearanceTab` Sequoia-style ambient mesh stage.
+
+### Fixed
+- **Stale Fine-Seek Snapback & MediaRemote Seek Fallbacks (`MediaSessionPolicy`, `NowPlayingManager`, `NowPlayingAdapter`)**:
+  - Added `seekOrigin`-aware adaptive confirmation radius so fine seeks (`+2s`) are never overwritten by stale pre-seek player reports during the grace window.
+  - Added throttled live streaming preview seeks (`160ms` / `>= 0.75s`) during long trackpad scrubs, multi-tier MediaRemote fallback (`sendCommandToPlayer -> global sendCommand -> MRMediaRemoteSetElapsedTime`), faster post-command re-emits (`80ms / 280ms / 750ms`), and forced `syncNow` when opening media/volume corner dials.
+- **Brightness Coalescing & Hardware Sync Grace (`AppState`, `CompositeBrightnessService`)**:
+  - Added per-display coalescing brightness writes with a `300ms` readback / `400ms` sync grace window to prevent micro-flicker while dragging, and switched `CompositeBrightnessService` locking to Swift 6-safe `profileLock.withLock`.
+
+---
+
 ## [2.27.0] - 2026-12-29
 
 ### Added

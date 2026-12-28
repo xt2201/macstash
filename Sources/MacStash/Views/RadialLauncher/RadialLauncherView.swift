@@ -46,13 +46,13 @@ public struct RadialLauncherView: View {
                     let center = CGPoint(x: size.width / 2.0, y: size.height / 2.0)
                     let innerR = cfg.deadZoneRadiusPoints + 2.0
                     let outerR = radius - 10.0
-                    let strokeColor = Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.09)
+                    let strokeColor = Color.primary.opacity(colorScheme == .dark ? 0.09 : 0.07)
                     for i in 0..<items.count {
                         let bounds = RadialWheelGeometry.wedgeAngles(index: i, count: items.count)
                         var path = Path()
                         path.move(to: CGPoint(x: center.x + innerR * CGFloat(cos(bounds.start)), y: center.y + innerR * CGFloat(sin(bounds.start))))
                         path.addLine(to: CGPoint(x: center.x + outerR * CGFloat(cos(bounds.start)), y: center.y + outerR * CGFloat(sin(bounds.start))))
-                        context.stroke(path, with: .color(strokeColor), lineWidth: 0.75)
+                        context.stroke(path, with: .color(strokeColor), lineWidth: 0.55)
                     }
                 }
                 .frame(width: diameter, height: diameter)
@@ -345,6 +345,10 @@ private struct RadialLauncherSlotView: View {
                                 Capsule(style: .continuous)
                                     .fill(isSelected ? tint : Color.primary.opacity(0.14))
                             )
+                            .overlay(
+                                Capsule(style: .continuous)
+                                    .strokeBorder(Color.white.opacity(isSelected ? 0.35 : 0.16), lineWidth: 0.5)
+                            )
                             .offset(x: 4, y: 4)
                     }
                 }
@@ -357,7 +361,7 @@ private struct RadialLauncherSlotView: View {
                             .offset(y: 7)
                     }
                 }
-                .shadow(color: Color.black.opacity(isSelected ? 0.30 : 0.16), radius: isSelected ? 8 : 3, y: 2)
+                .shadow(color: Color.black.opacity(isSelected ? 0.28 : 0.12), radius: isSelected ? 8 : 2.5, y: 2)
                 .scaleEffect(isSelected ? 1.18 : 1.0)
                 .animation(reduceMotion ? .easeInOut(duration: 0.1) : .spring(response: 0.16, dampingFraction: 0.72), value: isSelected)
         }

@@ -5,6 +5,8 @@ import MacStashDesignSystem
 
 public struct DialSatelliteCluster: View {
     @ObservedObject var appState: AppState
+    @ObservedObject private var nowPlaying = NowPlayingManager.shared
+    @ObservedObject private var keepAwake = KeepAwakeManager.shared
     public let action: ControlAction
     public let geometry: RadialDialGeometry
     public let satelliteRadius: CGFloat

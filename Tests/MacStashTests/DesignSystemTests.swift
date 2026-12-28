@@ -8,6 +8,7 @@ public enum DesignSystemTests {
         testSpacingAndRadiiTokens()
         testTypographyTokens()
         testColorTokens()
+        testSurfaceAndBorderTokens()
         testMotionSpeedScaling()
         testAppIconCacheBehavior()
     }
@@ -53,6 +54,22 @@ public enum DesignSystemTests {
 
         let timerColors = DSColor.actionGradient(for: .timer)
         TestAssertion.assertTrue(timerColors.count >= 2, "Timer action gradient must have at least 2 colors")
+    }
+
+    private static func testSurfaceAndBorderTokens() {
+        let darkCard = DSSurface.cardFill(for: .dark)
+        let lightCard = DSSurface.cardFill(for: .light)
+        let darkElevated = DSSurface.cardElevatedFill(for: .dark)
+        let lightElevated = DSSurface.cardElevatedFill(for: .light)
+        let darkHairline = DSBorder.hairline(for: .dark)
+        let lightHairline = DSBorder.hairline(for: .light)
+        let darkSpecular = DSBorder.specularTop(for: .dark)
+        let lightSpecular = DSBorder.specularTop(for: .light)
+
+        TestAssertion.assertTrue(darkCard != lightCard, "Dark and light card fills differ")
+        TestAssertion.assertTrue(darkElevated != lightElevated, "Dark and light elevated fills differ")
+        TestAssertion.assertTrue(darkHairline != lightHairline, "Dark and light hairline borders differ")
+        TestAssertion.assertTrue(darkSpecular != lightSpecular, "Dark and light top specular highlights differ")
     }
 
     private static func testMotionSpeedScaling() {

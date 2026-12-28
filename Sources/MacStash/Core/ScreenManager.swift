@@ -746,6 +746,10 @@ public final class ScreenManager: ObservableObject {
     public func activateDial(corner: CornerPosition, displayID: CGDirectDisplayID) {
         AppLogger.hotcorner.info("Activating corner dial at \(corner.rawValue) on display \(displayID)")
         appState.syncHardwareState(force: true)
+        let action = appState.action(for: corner)
+        if action == .mediaPlayback || action == .volume {
+            NowPlayingManager.shared.syncNow(force: true)
+        }
         appState.activeCorner = corner
         appState.activeDisplayID = displayID
         instances[displayID]?.setMouseInteractive(true, for: corner)

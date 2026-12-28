@@ -4,6 +4,7 @@ import MacStashCore
 import MacStashDesignSystem
 
 public struct MenuBarHardwareCard: View {
+    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var appState: AppState
 
     public init(appState: AppState) {
@@ -51,10 +52,14 @@ public struct MenuBarHardwareCard: View {
                                     .foregroundColor(.secondary)
                             }
                             .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
+                            .padding(.vertical, 3.5)
                             .background(
-                                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                    .fill(Color.primary.opacity(0.055))
+                                Capsule(style: .continuous)
+                                    .fill(DSSurface.pillChipFill(for: colorScheme))
+                            )
+                            .overlay(
+                                Capsule(style: .continuous)
+                                    .strokeBorder(DSBorder.subtle(for: colorScheme), lineWidth: 0.6)
                             )
                         }
                         .menuStyle(.borderlessButton)
@@ -66,7 +71,9 @@ public struct MenuBarHardwareCard: View {
                 }
             }
 
-            Divider().opacity(0.5)
+            Rectangle()
+                .fill(DSBorder.subtle(for: colorScheme))
+                .frame(height: 0.5)
 
             // Display Brightness (single or scrollable multi-monitor list)
             if displays.count <= 1 {
@@ -93,8 +100,9 @@ public struct MenuBarHardwareCard: View {
                     )
 
                     Text("\(Int(round(appState.getValue(for: .brightness) * 100)))%")
-                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                        .font(.system(size: 10.5, weight: .semibold, design: .rounded))
                         .monospacedDigit()
+                        .foregroundColor(.primary.opacity(0.85))
                         .frame(width: 34, alignment: .trailing)
                 }
             } else {
@@ -143,14 +151,35 @@ public struct MenuBarHardwareCard: View {
 
             // Keyboard Backlight
             if appState.keyboard.isSupported {
-                Divider().opacity(0.5)
+                Rectangle()
+                    .fill(DSBorder.subtle(for: colorScheme))
+                    .frame(height: 0.5)
                 KeyboardBrightnessSliderRow(keyboard: appState.keyboard)
             }
         }
-        .padding(10)
+        .padding(11)
         .background(
-            RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous)
-                .fill(Color.primary.opacity(0.045))
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(DSSurface.cardElevatedFill(for: colorScheme))
+        )
+        .overlay(
+            ZStack {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(DSBorder.hairline(for: colorScheme), lineWidth: 0.75)
+
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(
+                        LinearGradient(
+                            stops: [
+                                .init(color: DSBorder.specularTop(for: colorScheme), location: 0.0),
+                                .init(color: Color.clear, location: 0.24)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        lineWidth: 0.5
+                    )
+            }
         )
     }
 }
@@ -183,8 +212,9 @@ private struct VolumeSliderRow: View {
             )
 
             Text(audio.isMuted ? "0%" : "\(Int(round(audio.volume * 100)))%")
-                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                .font(.system(size: 10.5, weight: .semibold, design: .rounded))
                 .monospacedDigit()
+                .foregroundColor(audio.isMuted ? .red : .primary.opacity(0.85))
                 .frame(width: 34, alignment: .trailing)
         }
     }
@@ -214,8 +244,9 @@ private struct KeyboardBrightnessSliderRow: View {
             )
 
             Text("\(Int(round(keyboard.brightness * 100)))%")
-                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                .font(.system(size: 10.5, weight: .semibold, design: .rounded))
                 .monospacedDigit()
+                .foregroundColor(.primary.opacity(0.85))
                 .frame(width: 34, alignment: .trailing)
         }
     }

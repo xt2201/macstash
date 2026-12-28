@@ -87,9 +87,7 @@ public final class CompositeBrightnessService: ObservableObject, @unchecked Send
 
     public func setBrightness(_ level: Float, for display: DisplayInfo) async -> Bool {
         let clamped = BrightnessPolicy.clamp(level)
-        profileLock.lock()
-        let existing = profiles[display.uuid]
-        profileLock.unlock()
+        let existing = profileLock.withLock { profiles[display.uuid] }
         var profile = existing ?? DisplayBrightnessProfile(
             displayUUID: display.uuid,
             displayName: display.name,

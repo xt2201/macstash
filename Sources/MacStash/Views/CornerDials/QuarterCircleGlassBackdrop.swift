@@ -26,20 +26,20 @@ public struct QuarterCircleGlassBackdrop: View {
                 QuarterCircleBackdrop(corner: corner)
                     .fill(isDark ? Color(red: 0.12, green: 0.13, blue: 0.16) : Color(red: 0.94, green: 0.95, blue: 0.97))
             } else {
-                // Layer 1: Frosted refractive glass substrate
+                // Layer 1: Frosted refractive glass substrate (Liquid Glass 2.0)
                 QuarterCircleBackdrop(corner: corner)
                     .fill(.ultraThinMaterial)
 
                 QuarterCircleBackdrop(corner: corner)
-                    .fill(isDark ? Color.black.opacity(0.16) : Color.white.opacity(0.28))
+                    .fill(isDark ? Color.black.opacity(0.11) : Color.white.opacity(0.19))
 
-                // Layer 2: Caustic ambient reflection originating from screen vertex
+                // Layer 2: Soft caustic ambient reflection originating from screen vertex
                 QuarterCircleBackdrop(corner: corner)
                     .fill(
                         RadialGradient(
                             colors: [
-                                tint.opacity(0.22),
-                                tint.opacity(0.06),
+                                tint.opacity(0.20),
+                                tint.opacity(0.05),
                                 Color.clear
                             ],
                             center: unitPoint(for: corner),
@@ -48,14 +48,14 @@ public struct QuarterCircleGlassBackdrop: View {
                         )
                     )
 
-                // Layer 3: Glass surface gloss sheen
+                // Layer 3: Delicate surface gloss sheen
                 QuarterCircleBackdrop(corner: corner)
                     .fill(
                         LinearGradient(
                             stops: [
-                                .init(color: Color.white.opacity(isDark ? 0.12 : 0.35), location: 0.0),
-                                .init(color: Color.white.opacity(0.02), location: 0.4),
-                                .init(color: Color.clear, location: 0.7)
+                                .init(color: Color.white.opacity(isDark ? 0.09 : 0.26), location: 0.0),
+                                .init(color: Color.white.opacity(0.02), location: 0.34),
+                                .init(color: Color.clear, location: 0.62)
                             ],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
@@ -63,25 +63,26 @@ public struct QuarterCircleGlassBackdrop: View {
                     )
             }
 
-            // Layer 4: Dual-path specular perimeter bevel
+            // Layer 4: Precision hairline perimeter bevel
             QuarterCircleBackdrop(corner: corner)
                 .stroke(
                     LinearGradient(
                         stops: [
-                            .init(color: Color.white.opacity(isDark ? 0.55 : 0.85), location: 0.0),
-                            .init(color: Color.primary.opacity(0.14), location: 0.45),
-                            .init(color: Color.primary.opacity(0.05), location: 0.8),
-                            .init(color: tint.opacity(0.32), location: 1.0)
+                            .init(color: Color.white.opacity(isDark ? 0.42 : 0.72), location: 0.0),
+                            .init(color: Color.primary.opacity(0.10), location: 0.45),
+                            .init(color: Color.primary.opacity(0.04), location: 0.8),
+                            .init(color: tint.opacity(0.26), location: 1.0)
                         ],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     ),
-                    lineWidth: 1.2
+                    lineWidth: 0.9
                 )
         }
         .frame(width: dialSize, height: dialSize)
-        .shadow(color: Color.black.opacity(isDark ? 0.32 : 0.16), radius: 14, x: 0, y: 5)
-        .shadow(color: tint == .clear ? Color.clear : tint.opacity(0.15), radius: 10, x: 0, y: 0)
+        .shadow(color: Color.black.opacity(isDark ? 0.24 : 0.10), radius: 4, x: 0, y: 2)
+        .shadow(color: Color.black.opacity(isDark ? 0.28 : 0.13), radius: 14, x: 0, y: 5)
+        .shadow(color: tint == .clear ? Color.clear : tint.opacity(0.12), radius: 10, x: 0, y: 0)
     }
 
     private func unitPoint(for corner: CornerPosition) -> UnitPoint {

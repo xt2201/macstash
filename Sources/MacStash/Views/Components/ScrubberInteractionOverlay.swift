@@ -46,63 +46,63 @@ public struct MediaScrubberBarView: View {
         self.helpText = helpText
     }
 
-    private var activeProgress: Double {
+    private func activeProgress(at uptime: TimeInterval) -> Double {
         if isScrubbing {
             return scrubFraction
         }
         if nowPlaying.isInteractiveScrubbing && nowPlaying.duration > 0.0 {
             return max(0.0, min(1.0, nowPlaying.liveScrubTime / nowPlaying.duration))
         }
-        guard nowPlaying.duration > 0.0 else { return 0.0 }
-        return max(0.0, min(1.0, nowPlaying.elapsedTime / nowPlaying.duration))
+        return nowPlaying.liveProgressFraction(at: uptime)
     }
 
-    private var displayedElapsedText: String {
+    private func displayedElapsedText(at uptime: TimeInterval) -> String {
         if isScrubbing && nowPlaying.duration > 0.0 {
-            return Self.formatSeconds(scrubFraction * nowPlaying.duration)
+            return nowPlaying.formatTime(scrubFraction * nowPlaying.duration)
         }
         if nowPlaying.isInteractiveScrubbing {
-            return Self.formatSeconds(nowPlaying.liveScrubTime)
+            return nowPlaying.formatTime(nowPlaying.liveScrubTime)
         }
-        return nowPlaying.formattedElapsedTime
-    }
-
-    private static func formatSeconds(_ seconds: Double) -> String {
-        guard seconds.isFinite && !seconds.isNaN && seconds >= 0 else { return "0:00" }
-        let total = Int(seconds)
-        return String(format: "%d:%02d", total / 60, total % 60)
+        return nowPlaying.formatTime(nowPlaying.liveElapsedTime(at: uptime))
     }
 
     public var body: some View {
         let isActive = isScrubbing || nowPlaying.isInteractiveScrubbing
         let isEngaged = isActive || isHovered
+        let shouldAnimateClock = nowPlaying.isPlaying && !isActive && nowPlaying.duration > 0.0
 
-        Group {
-            if showTimestamps {
-                HStack(spacing: 6) {
-                    Text(displayedElapsedText)
-                        .font(.system(size: timestampFontSize, weight: isActive ? .heavy : .medium, design: .monospaced))
-                        .monospacedDigit()
-                        .foregroundColor(isActive ? nowPlaying.artworkTint : .secondary)
-                        .frame(width: timestampWidth, alignment: .leading)
+        TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !shouldAnimateClock)) { _ in
+            let uptime = ProcessInfo.processInfo.systemUptime
+            let progress = activeProgress(at: uptime)
+            let elapsedLabel = displayedElapsedText(at: uptime)
 
-                    trackBody(isActive: isActive, isEngaged: isEngaged)
+            Group {
+                if showTimestamps {
+                    HStack(spacing: 6) {
+                        Text(elapsedLabel)
+                            .font(.system(size: timestampFontSize, weight: isActive ? .heavy : .medium, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundColor(isActive ? nowPlaying.artworkTint : .secondary)
+                            .frame(width: timestampWidth, alignment: .leading)
 
-                    Text(nowPlaying.duration > 0.0 ? nowPlaying.formattedDuration : "--:--")
-                        .font(.system(size: timestampFontSize, weight: .medium, design: .monospaced))
-                        .monospacedDigit()
-                        .foregroundColor(.secondary)
-                        .frame(width: timestampWidth, alignment: .trailing)
+                        trackBody(isActive: isActive, isEngaged: isEngaged, activeProgress: progress, displayedElapsedText: elapsedLabel)
+
+                        Text(nowPlaying.duration > 0.0 ? nowPlaying.formattedDuration : "--:--")
+                            .font(.system(size: timestampFontSize, weight: .medium, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundColor(.secondary)
+                            .frame(width: timestampWidth, alignment: .trailing)
+                    }
+                } else {
+                    trackBody(isActive: isActive, isEngaged: isEngaged, activeProgress: progress, displayedElapsedText: elapsedLabel)
                 }
-            } else {
-                trackBody(isActive: isActive, isEngaged: isEngaged)
             }
         }
         .help(helpText)
     }
 
     @ViewBuilder
-    private func trackBody(isActive: Bool, isEngaged: Bool) -> some View {
+    private func trackBody(isActive: Bool, isEngaged: Bool, activeProgress: Double, displayedElapsedText: String) -> some View {
         GeometryReader { geo in
             let w = max(1.0, geo.size.width)
             let h = geo.size.height
@@ -163,6 +163,7 @@ public struct MediaScrubberBarView: View {
                 ScrubberInteractionOverlay(
                     isEnabled: nowPlaying.duration > 0.0,
                     currentProgress: activeProgress,
+                    duration: nowPlaying.duration,
                     thumbRadius: thumbRadius,
                     onHoverChanged: { isHovered = $0 },
                     onScrubChanged: { fraction in
@@ -193,6 +194,7 @@ public struct MediaScrubberBarView: View {
 public struct ScrubberInteractionOverlay: NSViewRepresentable {
     public let isEnabled: Bool
     public let currentProgress: Double
+    public let duration: Double
     public let thumbRadius: CGFloat
     public let onHoverChanged: @MainActor (Bool) -> Void
     public let onScrubChanged: @MainActor (Double) -> Void
@@ -201,6 +203,7 @@ public struct ScrubberInteractionOverlay: NSViewRepresentable {
     public init(
         isEnabled: Bool,
         currentProgress: Double = 0.0,
+        duration: Double = 0.0,
         thumbRadius: CGFloat = 4.0,
         onHoverChanged: @escaping @MainActor (Bool) -> Void,
         onScrubChanged: @escaping @MainActor (Double) -> Void,
@@ -208,6 +211,7 @@ public struct ScrubberInteractionOverlay: NSViewRepresentable {
     ) {
         self.isEnabled = isEnabled
         self.currentProgress = currentProgress
+        self.duration = duration
         self.thumbRadius = thumbRadius
         self.onHoverChanged = onHoverChanged
         self.onScrubChanged = onScrubChanged
@@ -227,6 +231,7 @@ public struct ScrubberInteractionOverlay: NSViewRepresentable {
     private func sync(_ view: ScrubberTrackNSView) {
         let enabledChanged = view.isScrubbingEnabled != isEnabled
         view.isScrubbingEnabled = isEnabled
+        view.trackDuration = duration
         if !view.isHorizontalSwipeActive {
             view.currentProgress = currentProgress
         }
@@ -242,6 +247,7 @@ public struct ScrubberInteractionOverlay: NSViewRepresentable {
     public final class ScrubberTrackNSView: NSView {
         var isScrubbingEnabled: Bool = true
         var currentProgress: Double = 0.0
+        var trackDuration: Double = 0.0
         var thumbRadius: CGFloat = 4.0
         var onHoverChanged: (@MainActor (Bool) -> Void)?
         var onScrubChanged: (@MainActor (Double) -> Void)?
@@ -250,6 +256,7 @@ public struct ScrubberInteractionOverlay: NSViewRepresentable {
         var isHorizontalSwipeActive: Bool = false
         private var trackingArea: NSTrackingArea?
         private var swipeEndWorkItem: DispatchWorkItem?
+        private var scrubEngine = PrecisionScrubEngine()
         nonisolated(unsafe) private var scrollMonitor: Any?
 
         deinit {
@@ -340,21 +347,28 @@ public struct ScrubberInteractionOverlay: NSViewRepresentable {
                 return event
             }
 
+            if event.phase == .began {
+                scrubEngine.reset()
+            }
+
             if event.hasPreciseScrollingDeltas && !event.momentumPhase.isEmpty {
                 return isHorizontalSwipeActive ? nil : event
             }
 
-            guard let updated = ScrollInputPolicy.adjustedHorizontalProgress(
-                current: currentProgress,
-                rawDeltaX: Double(event.hasPreciseScrollingDeltas ? event.scrollingDeltaX : event.deltaX),
-                rawDeltaY: Double(event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.deltaY),
-                isDirectionInvertedFromDevice: event.isDirectionInvertedFromDevice,
-                hasPreciseDeltas: event.hasPreciseScrollingDeltas,
-                trackWidth: Double(bounds.width)
-            ) else {
+            guard trackDuration > 0.0,
+                  let step = scrubEngine.processAudioScroll(
+                    rawDeltaX: Double(event.hasPreciseScrollingDeltas ? event.scrollingDeltaX : event.deltaX),
+                    rawDeltaY: Double(event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.deltaY),
+                    isDirectionInvertedFromDevice: event.isDirectionInvertedFromDevice,
+                    hasPreciseDeltas: event.hasPreciseScrollingDeltas,
+                    uptime: event.timestamp,
+                    duration: trackDuration,
+                    axisPreference: .horizontalOnly
+                  ) else {
                 return event
             }
 
+            let updated = max(0.0, min(1.0, currentProgress + (step.deltaSeconds / trackDuration)))
             isHorizontalSwipeActive = true
             currentProgress = updated
             onScrubChanged?(updated)
@@ -366,7 +380,7 @@ public struct ScrubberInteractionOverlay: NSViewRepresentable {
                 }
             }
             swipeEndWorkItem = item
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.18, execute: item)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.16, execute: item)
             return nil
         }
 
@@ -374,6 +388,7 @@ public struct ScrubberInteractionOverlay: NSViewRepresentable {
         private func commitHorizontalSwipe() {
             swipeEndWorkItem?.cancel()
             swipeEndWorkItem = nil
+            scrubEngine.reset()
             guard isHorizontalSwipeActive else { return }
             isHorizontalSwipeActive = false
             onScrubEnded?(currentProgress)

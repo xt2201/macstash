@@ -49,9 +49,9 @@ public struct LiquidGlassModifier: ViewModifier {
                         RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                             .fill(.ultraThinMaterial)
 
-                        // Subtle contrast stabilizer for crisp readability over noisy wallpapers
+                        // Subtle contrast stabilizer for crisp translucency over noisy wallpapers (Liquid Glass 2.0)
                         RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                            .fill(isDark ? Color.black.opacity(0.18) : Color.white.opacity(0.28))
+                            .fill(isDark ? Color.black.opacity(0.11) : Color.white.opacity(0.19))
 
                         // Layer 2: Caustic ambient color tint
                         if tint != .clear {
@@ -59,8 +59,8 @@ public struct LiquidGlassModifier: ViewModifier {
                                 .fill(
                                     RadialGradient(
                                         colors: [
-                                            tint.opacity(isHighlighted ? causticOpacity * 1.45 : causticOpacity),
-                                            tint.opacity(causticOpacity * 0.35),
+                                            tint.opacity(isHighlighted ? causticOpacity * 1.38 : causticOpacity * 0.92),
+                                            tint.opacity(causticOpacity * 0.28),
                                             Color.clear
                                         ],
                                         center: .topLeading,
@@ -70,14 +70,14 @@ public struct LiquidGlassModifier: ViewModifier {
                                 )
                         }
 
-                        // Layer 3: Glass surface gloss sheen
+                        // Layer 3: Delicate top-leading optical sheen
                         RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                             .fill(
                                 LinearGradient(
                                     stops: [
-                                        .init(color: Color.white.opacity((isDark ? 0.12 : 0.32) * specularIntensity), location: 0.0),
-                                        .init(color: Color.white.opacity((isDark ? 0.03 : 0.08) * specularIntensity), location: 0.35),
-                                        .init(color: Color.clear, location: 0.65)
+                                        .init(color: Color.white.opacity((isDark ? 0.09 : 0.24) * specularIntensity), location: 0.0),
+                                        .init(color: Color.white.opacity((isDark ? 0.02 : 0.05) * specularIntensity), location: 0.28),
+                                        .init(color: Color.clear, location: 0.55)
                                     ],
                                     startPoint: .topLeading,
                                     endPoint: .bottomTrailing
@@ -88,31 +88,53 @@ public struct LiquidGlassModifier: ViewModifier {
                 .opacity(backdropOpacity)
             )
             .overlay(
-                // Layer 4: Dual-path specular rim highlight (135 degree virtual light incidence)
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(
-                        LinearGradient(
-                            stops: [
-                                .init(color: Color.white.opacity(isHighlighted ? 0.78 * specularIntensity : (isDark ? 0.48 : 0.72) * specularIntensity), location: 0.0),
-                                .init(color: (isDark ? Color.white : Color.primary).opacity(isDark ? 0.18 * specularIntensity : 0.12 * specularIntensity), location: 0.4),
-                                .init(color: Color.primary.opacity(isDark ? 0.05 : 0.08), location: 0.75),
-                                .init(color: (tint == .clear ? Color.primary : tint).opacity(isHighlighted ? 0.48 : 0.22), location: 1.0)
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        lineWidth: isHighlighted ? 1.5 : 1.0
-                    )
+                // Layer 4: Dual-rim optical hairline (outer precision rim + inner top-edge light catch)
+                ZStack {
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .strokeBorder(
+                            LinearGradient(
+                                stops: [
+                                    .init(color: Color.white.opacity(isHighlighted ? 0.62 * specularIntensity : (isDark ? 0.34 : 0.62) * specularIntensity), location: 0.0),
+                                    .init(color: (isDark ? Color.white : Color.primary).opacity(0.08 * specularIntensity), location: 0.45),
+                                    .init(color: Color.primary.opacity(isDark ? 0.04 : 0.06), location: 0.78),
+                                    .init(color: (tint == .clear ? Color.primary : tint).opacity(isHighlighted ? 0.42 : 0.18), location: 1.0)
+                                ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: isHighlighted ? 1.15 : 0.75
+                        )
+
+                    RoundedRectangle(cornerRadius: max(1, cornerRadius - 0.75), style: .continuous)
+                        .inset(by: 0.75)
+                        .strokeBorder(
+                            LinearGradient(
+                                stops: [
+                                    .init(color: Color.white.opacity(isDark ? 0.14 : 0.45), location: 0.0),
+                                    .init(color: Color.clear, location: 0.28)
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            ),
+                            lineWidth: 0.5
+                        )
+                }
             )
             .shadow(
-                color: Color.black.opacity(isDark ? 0.32 : 0.16),
+                color: Color.black.opacity(isDark ? 0.24 : 0.10),
+                radius: 4,
+                x: 0,
+                y: 2
+            )
+            .shadow(
+                color: Color.black.opacity(isDark ? 0.28 : 0.12),
                 radius: shadowRadius,
                 x: 0,
-                y: shadowRadius * 0.38
+                y: shadowRadius * 0.42
             )
             .shadow(
-                color: tint == .clear ? Color.clear : tint.opacity(isHighlighted ? 0.22 : 0.08),
-                radius: shadowRadius * 0.75,
+                color: tint == .clear ? Color.clear : tint.opacity(isHighlighted ? 0.18 : 0.07),
+                radius: shadowRadius * 0.7,
                 x: 0,
                 y: 0
             )
@@ -156,7 +178,7 @@ public struct CircularLiquidGlassModifier: ViewModifier {
                             .fill(.ultraThinMaterial)
 
                         Circle()
-                            .fill(isDark ? Color.black.opacity(0.14) : Color.white.opacity(0.24))
+                            .fill(isDark ? Color.black.opacity(0.10) : Color.white.opacity(0.18))
 
                         if tint != .clear {
                             GeometryReader { geo in
@@ -165,7 +187,7 @@ public struct CircularLiquidGlassModifier: ViewModifier {
                                     .fill(
                                         RadialGradient(
                                             colors: [
-                                                tint.opacity(isHighlighted ? causticOpacity * 1.55 : causticOpacity),
+                                                tint.opacity(isHighlighted ? causticOpacity * 1.45 : causticOpacity * 0.92),
                                                 Color.clear
                                             ],
                                             center: .topLeading,
@@ -180,8 +202,8 @@ public struct CircularLiquidGlassModifier: ViewModifier {
                             .fill(
                                 LinearGradient(
                                     stops: [
-                                        .init(color: Color.white.opacity((isDark ? 0.18 : 0.40) * specularIntensity), location: 0.0),
-                                        .init(color: Color.clear, location: 0.6)
+                                        .init(color: Color.white.opacity((isDark ? 0.13 : 0.30) * specularIntensity), location: 0.0),
+                                        .init(color: Color.clear, location: 0.52)
                                     ],
                                     startPoint: .topLeading,
                                     endPoint: .bottomTrailing
@@ -195,17 +217,18 @@ public struct CircularLiquidGlassModifier: ViewModifier {
                     .strokeBorder(
                         LinearGradient(
                             stops: [
-                                .init(color: Color.white.opacity(isHighlighted ? 0.85 : (isDark ? 0.52 : 0.78) * specularIntensity), location: 0.0),
-                                .init(color: Color.primary.opacity(isDark ? 0.14 * specularIntensity : 0.10 * specularIntensity), location: 0.55),
-                                .init(color: (tint == .clear ? Color.primary : tint).opacity(0.30), location: 1.0)
+                                .init(color: Color.white.opacity(isHighlighted ? 0.68 : (isDark ? 0.38 : 0.66) * specularIntensity), location: 0.0),
+                                .init(color: Color.primary.opacity(isDark ? 0.10 * specularIntensity : 0.08 * specularIntensity), location: 0.55),
+                                .init(color: (tint == .clear ? Color.primary : tint).opacity(isHighlighted ? 0.36 : 0.22), location: 1.0)
                             ],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
                         ),
-                        lineWidth: isHighlighted ? 1.4 : 1.0
+                        lineWidth: isHighlighted ? 1.2 : 0.85
                     )
             )
-            .shadow(color: Color.black.opacity(isDark ? 0.26 : 0.14), radius: 6, x: 0, y: 3)
+            .shadow(color: Color.black.opacity(isDark ? 0.22 : 0.09), radius: 2.5, x: 0, y: 1.5)
+            .shadow(color: Color.black.opacity(isDark ? 0.24 : 0.11), radius: 7, x: 0, y: 3.5)
     }
 }
 

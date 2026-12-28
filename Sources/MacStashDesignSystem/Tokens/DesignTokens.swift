@@ -76,36 +76,78 @@ public enum DSMotion {
     }
 }
 
+/// Neutral adaptive surface tokens tuned for Liquid Glass 2.0 and Bento 2.0 hierarchy.
+public enum DSSurface {
+    public static func cardFill(for scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color.white.opacity(0.042) : Color.black.opacity(0.028)
+    }
+
+    public static func cardElevatedFill(for scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color.white.opacity(0.062) : Color.white.opacity(0.72)
+    }
+
+    public static func controlWell(for scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color.white.opacity(0.09) : Color.black.opacity(0.075)
+    }
+
+    public static func tileIdleFill(for scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color.white.opacity(0.042) : Color.black.opacity(0.032)
+    }
+
+    public static func tileActiveFill(tint: Color, for scheme: ColorScheme) -> Color {
+        tint.opacity(scheme == .dark ? 0.16 : 0.12)
+    }
+
+    public static func pillChipFill(for scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color.white.opacity(0.07) : Color.black.opacity(0.05)
+    }
+}
+
+/// Hairline optical border tokens for calm, precision-etched separation.
+public enum DSBorder {
+    public static func hairline(for scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color.white.opacity(0.10) : Color.black.opacity(0.08)
+    }
+
+    public static func subtle(for scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color.white.opacity(0.07) : Color.black.opacity(0.055)
+    }
+
+    public static func specularTop(for scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color.white.opacity(0.16) : Color.white.opacity(0.68)
+    }
+}
+
 /// Semantic functional colors and gradients.
 public enum DSColor {
-    // Action Gradient Tokens
+    // Action Gradient Tokens (calibrated 2025/2026 tones)
     public static let volumeGradient: [Color] = [
-        Color(red: 0.18, green: 0.62, blue: 1.0),
-        Color(red: 0.05, green: 0.38, blue: 0.95)
+        Color(red: 0.23, green: 0.61, blue: 1.0),
+        Color(red: 0.10, green: 0.42, blue: 1.0)
     ]
     public static let brightnessGradient: [Color] = [
-        Color(red: 1.0, green: 0.76, blue: 0.18),
-        Color(red: 1.0, green: 0.48, blue: 0.0)
+        Color(red: 1.0, green: 0.77, blue: 0.30),
+        Color(red: 1.0, green: 0.54, blue: 0.12)
     ]
     public static let keyboardGradient: [Color] = [
-        Color(red: 0.22, green: 0.85, blue: 0.78),
-        Color(red: 0.1, green: 0.6, blue: 0.75)
+        Color(red: 0.25, green: 0.87, blue: 0.82),
+        Color(red: 0.12, green: 0.66, blue: 0.75)
     ]
     public static let timerFocusGradient: [Color] = [
-        Color(red: 0.78, green: 0.42, blue: 1.0),
-        Color(red: 0.48, green: 0.22, blue: 0.95)
+        Color(red: 0.72, green: 0.44, blue: 1.0),
+        Color(red: 0.48, green: 0.26, blue: 0.96)
     ]
     public static let timerBreakGradient: [Color] = [
-        Color(red: 0.25, green: 0.85, blue: 0.55),
-        Color(red: 0.1, green: 0.65, blue: 0.38)
+        Color(red: 0.24, green: 0.88, blue: 0.61),
+        Color(red: 0.09, green: 0.70, blue: 0.45)
     ]
     public static let keepAwakeGradient: [Color] = [
-        Color(red: 1.0, green: 0.62, blue: 0.18),
-        Color(red: 0.95, green: 0.34, blue: 0.08)
+        Color(red: 1.0, green: 0.70, blue: 0.25),
+        Color(red: 0.94, green: 0.42, blue: 0.12)
     ]
     public static let mediaPlaybackGradient: [Color] = [
-        Color(red: 1.0, green: 0.28, blue: 0.52),
-        Color(red: 0.85, green: 0.12, blue: 0.42)
+        Color(red: 1.0, green: 0.32, blue: 0.53),
+        Color(red: 0.88, green: 0.16, blue: 0.39)
     ]
     public static let defaultMutedGradient: [Color] = [
         Color(red: 1.0, green: 0.35, blue: 0.35),

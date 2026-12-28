@@ -1,5 +1,16 @@
 # Release Notes & Changelog
 
+## Version 2.27.1 (2026-12-29)
+
+### Real-Time Corner Sync, Pro 2-Finger Scrubbing & Liquid Glass 2.0 Redesign
+
+- **60Hz Real-Time Corner & Scrubber Sync (`PlaybackClockAnchor`)**: Audio corner dials and scrubbers now extrapolate smoothly from monotonic `MediaRemote` anchors (`elapsed + dt * playbackRate`) inside idle-paused 60Hz `TimelineView` loops, paired with live scrub delta readouts (`+0:08` / `-0:03`), instant seek confirmation checks (`seekOrigin`), and multi-tier `MediaRemote` seek fallbacks.
+- **Velocity-Adaptive 2-Finger Scrubbing (`PrecisionScrubEngine`)**: Slow two-finger drags move in surgical sub-second increments (`1s` haptic ticks) while fast flicks sweep quickly across long tracks (`15s` ticks), with axis locking to prevent diagonal reversals and `sqrt(duration)` scaling.
+- **Zero-Flicker Brightness Coalescing**: Coalesced per-display brightness updates with a brief hardware readback grace period eliminate slider micro-jitter when dragging rapidly.
+- **Liquid Glass 2.0, Bento 2.0 & Calm Pro-macOS Redesign**: Refined translucent glass with dual-rim hairlines and layered shadows, upgraded the Menu Bar popover into a Bento 2.0 Control Center, unified `CenterActionBadge` onto calibrated `DSColor` tokens, and calmed the Settings sidebar with neutral icon wells that illuminate only on the active tab.
+
+---
+
 ## Version 2.27.0 (2026-12-29)
 
 ### Comprehensive UI/UX Polish, Unified Backend Wiring & Idle Efficiency

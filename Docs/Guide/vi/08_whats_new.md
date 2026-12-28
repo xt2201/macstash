@@ -1,5 +1,16 @@
 # Lịch Sử Phiên Bản & Tính Năng Mới
 
+## Phiên bản 2.27.1 (2026-12-29)
+
+### Đồng Bộ Góc Thời Gian Thực, Vuốt 2 Ngón Siêu Mượt & Redesign Liquid Glass 2.0
+
+- **Đồng Bộ Thời Gian Thực 60Hz Trên Corner Dial & Thanh Tua (`PlaybackClockAnchor`)**: Các góc điều khiển và thanh tua media giờ nội suy liên tục theo mốc đơn điệu `MediaRemote` (`elapsed + dt * playbackRate`) trong `TimelineView` 60Hz (tự tạm dừng khi ẩn/dừng phát), hiển thị trực tiếp độ lệch giây khi tua (`+0:08` / `-0:03`), kiểm chứng chính xác theo `seekOrigin` tránh giật ngược khi tua tinh và bổ sung fallback `MRMediaRemoteSetElapsedTime`.
+- **Vuốt 2 Ngón Thích Ứng Tốc Độ (`PrecisionScrubEngine`)**: Vuốt chậm cho phép chỉnh chi li dưới 1 giây (rung haptic mỗi `1s`), vẩy nhanh để tua dài (`15s`), khóa trục thông minh loại bỏ đảo chiều do rung tay chéo và co giãn độ nhạy theo độ dài bài hát.
+- **Chống Giật Độ Sáng Khi Kéo Liên Tục**: Gom lệnh ghi độ sáng theo từng màn hình kèm khoảng đệm đọc ngược ngắn giúp thao tác chỉnh sáng mượt mà không bị nháy số.
+- **Redesign Liquid Glass 2.0, Bento 2.0 & Calm Pro-macOS**: Tinh chỉnh vật liệu kính trong sâu hơn với viền dual-rim hairline và bóng đổ 2 tầng, nâng cấp Menu Bar popover theo bố cục Bento 2.0, đồng bộ `CenterActionBadge` theo bảng màu `DSColor` mới, và làm dịu sidebar Settings theo hướng chỉ làm nổi tab đang chọn.
+
+---
+
 ## Phiên bản 2.27.0 (2026-12-29)
 
 ### Cải Tiến Toàn Diện UI/UX, Đồng Bộ Backend & Tối Ưu Tài Nguyên Nền

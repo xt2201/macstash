@@ -8,6 +8,7 @@ import MacStashDesignSystem
 /// Brightness, Volume, Keep Awake, and Pomodoro Timer.
 public struct CursorPaletteView: View {
     @ObservedObject var appState: AppState
+    @ObservedObject private var keepAwake = KeepAwakeManager.shared
     @Environment(\.colorScheme) private var colorScheme
 
     @State private var hoveredSector: CursorSector? = nil
@@ -65,13 +66,13 @@ public struct CursorPaletteView: View {
                 let c = CGPoint(x: size.width / 2, y: size.height / 2)
                 let inner: CGFloat = 34
                 let outer: CGFloat = paletteRadius - 14
-                let lineColor = Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.10)
+                let lineColor = Color.primary.opacity(colorScheme == .dark ? 0.09 : 0.07)
                 for angleDeg in [45.0, 135.0, 225.0, 315.0] {
                     let rad = angleDeg * .pi / 180.0
                     var p = Path()
                     p.move(to: CGPoint(x: c.x + inner * cos(rad), y: c.y + inner * sin(rad)))
                     p.addLine(to: CGPoint(x: c.x + outer * cos(rad), y: c.y + outer * sin(rad)))
-                    context.stroke(p, with: .color(lineColor), lineWidth: 0.8)
+                    context.stroke(p, with: .color(lineColor), lineWidth: 0.55)
                 }
             }
             .frame(width: paletteRadius * 2, height: paletteRadius * 2)
@@ -291,14 +292,24 @@ public struct CursorPaletteView: View {
             }
             .frame(width: 70, height: 64)
             .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(isHovered ? primaryColor.opacity(0.14) : Color.clear)
+                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                    .fill(
+                        isHovered
+                            ? AnyShapeStyle(
+                                LinearGradient(
+                                    colors: [primaryColor.opacity(0.16), primaryColor.opacity(0.06)],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            )
+                            : AnyShapeStyle(Color.clear)
+                    )
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                RoundedRectangle(cornerRadius: 15, style: .continuous)
                     .strokeBorder(
-                        isHovered ? primaryColor.opacity(0.45) : Color.clear,
-                        lineWidth: 1.0
+                        isHovered ? primaryColor.opacity(0.38) : Color.clear,
+                        lineWidth: 0.75
                     )
             )
             .scaleEffect((isHovered && !shouldReduceMotion) ? 1.08 : 1.0)
@@ -345,6 +356,7 @@ private struct PaletteScrollInterceptor: NSViewRepresentable {
 
     final class Coordinator {
         var accumulator = ScrollDeltaAccumulator()
+        var scrubEngine = PrecisionScrubEngine()
     }
 
     @MainActor
@@ -352,13 +364,39 @@ private struct PaletteScrollInterceptor: NSViewRepresentable {
         guard appState.scrollAdjustmentEnabled,
               let sector = hoveredSector else { return }
 
+        if event.phase == .began {
+            context.scrubEngine.reset()
+        }
+
         if event.hasPreciseScrollingDeltas && !event.momentumPhase.isEmpty {
             return
         }
 
         if event.phase == .ended || event.phase == .cancelled {
             context.accumulator.reset()
+            context.scrubEngine.reset()
             appState.saveSettings()
+            return
+        }
+
+        let action = sector.action
+        let current = appState.getValue(for: action)
+
+        if action == .volume || action == .brightness || action == .keyboardBrightness {
+            let baseSensitivity = action == .brightness
+                ? BrightnessPolicy.scrollSensitivity(forStepFraction: appState.settings.brightnessStepFraction)
+                : 0.005
+            guard let delta = context.scrubEngine.processContinuousControlScroll(
+                rawDeltaX: Double(event.hasPreciseScrollingDeltas ? event.scrollingDeltaX : event.deltaX),
+                rawDeltaY: Double(event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.deltaY),
+                isDirectionInvertedFromDevice: event.isDirectionInvertedFromDevice,
+                hasPreciseDeltas: event.hasPreciseScrollingDeltas,
+                uptime: event.timestamp,
+                baseSensitivity: baseSensitivity
+            ) else {
+                return
+            }
+            appState.setValue(for: action, value: max(0.0, min(1.0, current + delta)))
             return
         }
 
@@ -369,8 +407,6 @@ private struct PaletteScrollInterceptor: NSViewRepresentable {
             rawDeltaY: Double(rawY),
             isDirectionInvertedFromDevice: event.isDirectionInvertedFromDevice
         )
-        let action = sector.action
-        let current = appState.getValue(for: action)
         guard let next = context.accumulator.apply(
             action: action,
             currentValue: current,

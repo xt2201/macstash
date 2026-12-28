@@ -246,6 +246,10 @@ public final class AppState: ObservableObject {
     private var pomodoroTimer: Timer?
     private var hardwareSyncTimer: Timer?
     private var lastValueNotch: Int = -1
+    private var pendingBrightnessByUUID: [String: (display: DisplayInfo, level: Float)] = [:]
+    private var inFlightBrightnessUUIDs: Set<String> = []
+    private var lastBrightnessWriteUptimeByUUID: [String: TimeInterval] = [:]
+    private var lastVolumeWriteUptime: TimeInterval = 0
 
     private init() {
         let loaded = persistence.loadSettings()
@@ -559,10 +563,16 @@ public final class AppState: ObservableObject {
     }
 
     public func syncHardwareState(force: Bool = false) {
-        audio.updateVolumeFromHardwareAsync(force: force)
+        let now = ProcessInfo.processInfo.systemUptime
+        if force || (now - lastVolumeWriteUptime) >= 0.40 {
+            audio.updateVolumeFromHardwareAsync(force: force)
+        }
         keyboard.updateBrightnessFromHardware()
         let displays = connectedDisplays()
         for d in displays {
+            if !force, let lastWrite = lastBrightnessWriteUptimeByUUID[d.uuid], (now - lastWrite) < 0.40 {
+                continue
+            }
             let old = brightnessService.profile(for: d.uuid)?.brightnessLevel
             let live = brightnessService.syncHardwareBrightness(for: d)
             if let old = old, abs(old - live) > 0.005 {
@@ -606,6 +616,11 @@ public final class AppState: ObservableObject {
             let targetID = displayID != 0 ? displayID : (activeDisplayID != 0 ? activeDisplayID : CGMainDisplayID())
             let displays = connectedDisplays()
             if let display = displays.first(where: { $0.id == targetID }) {
+                if let lastWrite = lastBrightnessWriteUptimeByUUID[display.uuid],
+                   (ProcessInfo.processInfo.systemUptime - lastWrite) < 0.30,
+                   let pending = brightnessService.profile(for: display.uuid)?.brightnessLevel {
+                    return Double(pending)
+                }
                 return Double(brightnessService.readBrightnessLevel(for: display))
             }
             return Double(Defaults.Brightness.defaultLevel)
@@ -639,12 +654,14 @@ public final class AppState: ObservableObject {
         let clamped = Float(max(0.0, min(1.0, value)))
         switch action {
         case .volume:
+            lastVolumeWriteUptime = ProcessInfo.processInfo.systemUptime
             audio.setVolume(clamped)
         case .brightness:
             let bounded = BrightnessPolicy.clamp(clamped, min: settings.minBrightnessClamp, max: settings.maxBrightnessClamp)
             let targetID = displayID != 0 ? displayID : (activeDisplayID != 0 ? activeDisplayID : CGMainDisplayID())
             let displays = connectedDisplays()
             if let display = displays.first(where: { $0.id == targetID }) {
+                lastBrightnessWriteUptimeByUUID[display.uuid] = ProcessInfo.processInfo.systemUptime
                 var profile = brightnessService.profile(for: display.uuid) ?? DisplayBrightnessProfile(
                     displayUUID: display.uuid,
                     displayName: display.name,
@@ -652,10 +669,9 @@ public final class AppState: ObservableObject {
                     isBuiltIn: display.isBuiltIn
                 )
                 profile.brightnessLevel = bounded
-                updateDisplayProfile(profile)
-                Task {
-                    _ = await brightnessService.setBrightness(bounded, for: display)
-                }
+                brightnessService.setProfile(profile)
+                pendingBrightnessByUUID[display.uuid] = (display, bounded)
+                drainPendingBrightness(for: display.uuid)
             }
         case .keyboardBrightness:
             keyboard.setBrightness(clamped)
@@ -689,6 +705,20 @@ public final class AppState: ObservableObject {
             lastValueNotch = notch
             haptics.performDetentTick(intensity: effectiveHapticIntensity)
             sound.playTick(enabled: isSoundEnabled, volume: soundVolume)
+        }
+    }
+
+    private func drainPendingBrightness(for uuid: String) {
+        guard !inFlightBrightnessUUIDs.contains(uuid) else { return }
+        inFlightBrightnessUUIDs.insert(uuid)
+        Task { @MainActor [weak self] in
+            defer { self?.inFlightBrightnessUUIDs.remove(uuid) }
+            while let self = self, let next = self.pendingBrightnessByUUID.removeValue(forKey: uuid) {
+                _ = await self.brightnessService.setBrightness(next.level, for: next.display)
+            }
+            if let self = self, let finalProfile = self.brightnessService.profile(for: uuid) {
+                self.settings.displayBrightnessProfiles[uuid] = finalProfile
+            }
         }
     }
 

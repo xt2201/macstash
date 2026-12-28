@@ -6,6 +6,7 @@ import MacStashCore
 import MacStashDesignSystem
 
 public struct SettingsView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var appState: AppState
     @ObservedObject private var permissions = SystemPermissionService.shared
     @ObservedObject private var sideDock = SideDockManager.shared
@@ -258,34 +259,43 @@ public struct SettingsView: View {
             }
         } label: {
             HStack(spacing: 9) {
+                RoundedRectangle(cornerRadius: 2, style: .continuous)
+                    .fill(isSelected ? tab.tintColor : Color.clear)
+                    .frame(width: 2.5, height: 14)
+
                 Image(systemName: tab.iconName)
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundColor(.white)
+                    .foregroundColor(isSelected ? tab.tintColor : .secondary)
                     .frame(width: 22, height: 22)
                     .background(
                         RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .fill(tab.tintColor.gradient)
+                            .fill(isSelected ? tab.tintColor.opacity(colorScheme == .dark ? 0.18 : 0.14) : Color.primary.opacity(colorScheme == .dark ? 0.06 : 0.045))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .strokeBorder(isSelected ? tab.tintColor.opacity(0.30) : DSBorder.subtle(for: colorScheme), lineWidth: 0.65)
                     )
 
                 Text(appState.localized(tab.localizationKey))
                     .font(.system(size: 12.5, weight: isSelected ? .semibold : .medium))
-                    .foregroundColor(isSelected ? .primary : .primary.opacity(0.85))
+                    .foregroundColor(isSelected ? .primary : .primary.opacity(0.78))
                     .lineLimit(1)
 
                 Spacer()
 
                 sidebarBadge(for: tab)
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 6)
+            .padding(.leading, 4)
+            .padding(.trailing, 8)
+            .padding(.vertical, 5.5)
             .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             .background(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(isSelected ? Color.accentColor.opacity(0.16) : Color.clear)
+                    .fill(isSelected ? Color.primary.opacity(colorScheme == .dark ? 0.09 : 0.065) : Color.clear)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(isSelected ? Color.accentColor.opacity(0.28) : Color.clear, lineWidth: 0.8)
+                    .strokeBorder(isSelected ? DSBorder.hairline(for: colorScheme) : Color.clear, lineWidth: 0.7)
             )
         }
         .buttonStyle(.plain)
@@ -400,15 +410,19 @@ public struct SettingsView: View {
 
     private var detailView: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // Subtle sticky section header
+            // Calm sticky section header
             HStack(spacing: 10) {
                 Image(systemName: selectedTab.iconName)
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(.white)
-                    .frame(width: 26, height: 26)
+                    .foregroundColor(selectedTab.tintColor)
+                    .frame(width: 27, height: 27)
                     .background(
-                        RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .fill(selectedTab.tintColor.gradient)
+                        RoundedRectangle(cornerRadius: 7.5, style: .continuous)
+                            .fill(selectedTab.tintColor.opacity(colorScheme == .dark ? 0.16 : 0.12))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 7.5, style: .continuous)
+                            .strokeBorder(selectedTab.tintColor.opacity(0.28), lineWidth: 0.75)
                     )
 
                 Text(appState.localized(selectedTab.localizationKey))
@@ -458,7 +472,7 @@ public struct SettingsView: View {
                     }
                     .padding(.horizontal, 24)
                     .padding(.vertical, 20)
-                    .frame(maxWidth: 680, alignment: .leading)
+                    .frame(maxWidth: 700, alignment: .leading)
                     .frame(maxWidth: .infinity, alignment: .topLeading)
                 }
             }

@@ -16,9 +16,16 @@ public struct ShortcutConflict: Equatable, Sendable, Identifiable {
 
 public enum ShortcutValidator {
     /// Normalizes user-entered or recorded shortcut strings into a canonical sorted form such as "control+option+s".
+    /// Handles both delimited forms ("Option+S", "Ctrl-Alt-D") and compact glyph forms ("⌘⇧Space", "⌃⌥D").
     public static func canonicalize(_ raw: String) -> String {
-        let parts = raw
+        let expanded = raw
             .replacingOccurrences(of: "-", with: "+")
+            .replacingOccurrences(of: "⌃", with: "+control+")
+            .replacingOccurrences(of: "⌥", with: "+option+")
+            .replacingOccurrences(of: "⇧", with: "+shift+")
+            .replacingOccurrences(of: "⌘", with: "+command+")
+
+        let parts = expanded
             .split(separator: "+")
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
             .filter { !$0.isEmpty }
@@ -28,13 +35,13 @@ public enum ShortcutValidator {
 
         for part in parts {
             switch part {
-            case "control", "ctrl", "⌃":
+            case "control", "ctrl":
                 if !mods.contains("control") { mods.append("control") }
-            case "option", "opt", "alt", "⌥":
+            case "option", "opt", "alt":
                 if !mods.contains("option") { mods.append("option") }
-            case "shift", "⇧":
+            case "shift":
                 if !mods.contains("shift") { mods.append("shift") }
-            case "command", "cmd", "⌘":
+            case "command", "cmd":
                 if !mods.contains("command") { mods.append("command") }
             default:
                 key = part

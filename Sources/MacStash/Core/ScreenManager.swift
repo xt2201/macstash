@@ -845,6 +845,8 @@ public final class ScreenManager: ObservableObject {
     // MARK: - Global Hotkeys
 
     private func setupGlobalHotkeys() {
+        syncGlobalHotKeys()
+
         globalKeyMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.keyDown, .keyUp, .flagsChanged]) { [weak self] event in
             Task { @MainActor [weak self] in
                 self?.handleGlobalOrLocalKeyEvent(event)
@@ -856,6 +858,70 @@ public final class ScreenManager: ObservableObject {
             }
             return event
         }
+    }
+
+    /// Registers zero-permission system-wide Carbon hotkeys so shortcuts like `Option+S`
+    /// work without Accessibility prompts and consume the keystroke (never typing `ß`).
+    public func syncGlobalHotKeys() {
+        let s = appState.settings
+        guard s.isEnabled else {
+            GlobalHotKeyService.shared.unregisterAll()
+            return
+        }
+
+        var bindings: [GlobalHotKeyService.Binding] = []
+
+        if s.isScreenshotShelfEnabled, s.screenshotShelfConfig.isEnabled, !s.screenshotShelfShortcut.isEmpty {
+            bindings.append(
+                GlobalHotKeyService.Binding(
+                    key: "screenshotShelf",
+                    numericID: 1,
+                    shortcut: s.screenshotShelfShortcut
+                ) {
+                    ScreenshotShelfPanelController.shared.toggleAtCursor()
+                }
+            )
+        }
+
+        if s.isRadialLauncherEnabled, !s.radialLauncherShortcut.isEmpty, !ShortcutChord.isModifierOnly(s.radialLauncherShortcut) {
+            bindings.append(
+                GlobalHotKeyService.Binding(
+                    key: "radialLauncher",
+                    numericID: 2,
+                    shortcut: s.radialLauncherShortcut
+                ) { [weak self] in
+                    self?.toggleRadialLauncher()
+                }
+            )
+        }
+
+        if s.isCursorPaletteEnabled, !s.cursorPaletteShortcut.isEmpty, !ShortcutChord.isModifierOnly(s.cursorPaletteShortcut) {
+            bindings.append(
+                GlobalHotKeyService.Binding(
+                    key: "cursorPalette",
+                    numericID: 3,
+                    shortcut: s.cursorPaletteShortcut
+                ) { [weak self] in
+                    self?.toggleCursorPalette()
+                }
+            )
+        }
+
+        if !s.secondDockShortcut.isEmpty, !ShortcutChord.isModifierOnly(s.secondDockShortcut) {
+            bindings.append(
+                GlobalHotKeyService.Binding(
+                    key: "secondDock",
+                    numericID: 4,
+                    shortcut: s.secondDockShortcut
+                ) { [weak self] in
+                    guard let self else { return }
+                    self.appState.sideDock.toggleDock()
+                    HapticManager.shared.performBoundaryClick(intensity: self.appState.effectiveHapticIntensity)
+                }
+            )
+        }
+
+        GlobalHotKeyService.shared.register(bindings: bindings)
     }
 
     private func handleGlobalOrLocalKeyEvent(_ event: NSEvent) {
@@ -934,7 +1000,8 @@ public final class ScreenManager: ObservableObject {
         }
 
         let s = appState.settings
-        if s.isScreenshotShelfEnabled, s.screenshotShelfConfig.isEnabled,
+        if !GlobalHotKeyService.shared.isRegistered(key: "screenshotShelf"),
+           s.isScreenshotShelfEnabled, s.screenshotShelfConfig.isEnabled,
            !s.screenshotShelfShortcut.isEmpty,
            matchesConfiguredShortcut(event: event, shortcutString: s.screenshotShelfShortcut) {
             if !event.isARepeat {
@@ -949,15 +1016,18 @@ public final class ScreenManager: ObservableObject {
             }
         }
 
-        if s.isRadialLauncherEnabled, !s.radialLauncherShortcut.isEmpty,
+        if !GlobalHotKeyService.shared.isRegistered(key: "radialLauncher"),
+           s.isRadialLauncherEnabled, !s.radialLauncherShortcut.isEmpty,
            matchesConfiguredShortcut(event: event, shortcutString: s.radialLauncherShortcut) {
             if !event.isARepeat {
                 toggleRadialLauncher()
             }
-        } else if s.isCursorPaletteEnabled, !s.cursorPaletteShortcut.isEmpty,
+        } else if !GlobalHotKeyService.shared.isRegistered(key: "cursorPalette"),
+           s.isCursorPaletteEnabled, !s.cursorPaletteShortcut.isEmpty,
            matchesConfiguredShortcut(event: event, shortcutString: s.cursorPaletteShortcut) {
             toggleCursorPalette()
-        } else if !s.secondDockShortcut.isEmpty,
+        } else if !GlobalHotKeyService.shared.isRegistered(key: "secondDock"),
+           !s.secondDockShortcut.isEmpty,
            matchesConfiguredShortcut(event: event, shortcutString: s.secondDockShortcut) {
             if !event.isARepeat {
                 appState.sideDock.toggleDock()

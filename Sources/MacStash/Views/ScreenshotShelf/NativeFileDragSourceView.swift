@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import UniformTypeIdentifiers
 import MacStashCore
 
 public struct NativeFileDragContextAction {
@@ -93,6 +94,48 @@ public struct NativeFileDragSourceView: NSViewRepresentable {
     }
 }
 
+/// Lazy multi-representation pasteboard provider so dragging a single image supplies:
+/// - `public.file-url` (Finder, Mail, AirDrop, Messages, Xcode)
+/// - `public.png` (Slack, Discord, Chrome, Notion, Telegram web)
+/// - `public.tiff` (legacy native macOS drop targets)
+/// Bytes are only loaded/encoded on demand if the drop target actually requests them.
+private final class ImageMultiRepDataProvider: NSObject, NSPasteboardItemDataProvider {
+    private let fileURL: URL
+
+    init(fileURL: URL) {
+        self.fileURL = fileURL
+    }
+
+    func pasteboard(_ pasteboard: NSPasteboard?, item: NSPasteboardItem, provideDataForType type: NSPasteboard.PasteboardType) {
+        if type == .fileURL {
+            item.setString(fileURL.absoluteString, forType: .fileURL)
+            return
+        }
+
+        if type == .png {
+            if fileURL.pathExtension.lowercased() == "png",
+               let directData = try? Data(contentsOf: fileURL) {
+                item.setData(directData, forType: .png)
+                return
+            }
+            if let nsImage = NSImage(contentsOf: fileURL),
+               let tiff = nsImage.tiffRepresentation,
+               let rep = NSBitmapImageRep(data: tiff),
+               let png = rep.representation(using: .png, properties: [:]) {
+                item.setData(png, forType: .png)
+            }
+            return
+        }
+
+        if type == .tiff {
+            if let nsImage = NSImage(contentsOf: fileURL),
+               let tiff = nsImage.tiffRepresentation {
+                item.setData(tiff, forType: .tiff)
+            }
+        }
+    }
+}
+
 @MainActor
 public final class FileDragNSView: NSView, NSDraggingSource {
     private static let dragThresholdSquared: CGFloat = 16.0
@@ -111,6 +154,7 @@ public final class FileDragNSView: NSView, NSDraggingSource {
     private var mouseDownLocation: NSPoint?
     private var didStartDrag: Bool = false
     private var trackingAreaRef: NSTrackingArea?
+    private var activeProviders: [ImageMultiRepDataProvider] = []
 
     public override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
         true
@@ -164,32 +208,51 @@ public final class FileDragNSView: NSView, NSDraggingSource {
         guard (dx * dx + dy * dy) >= Self.dragThresholdSquared else { return }
 
         didStartDrag = true
+        let localAnchor = convert(downLoc, from: nil)
         mouseDownLocation = nil
 
         let urls = urlsProvider?() ?? (item.map { [$0.url] } ?? [])
         guard !urls.isEmpty else { return }
 
         let dragPreview = makeDragPreviewImage(count: urls.count, primaryURL: urls[0])
+        // Anchor preview directly around the cursor point so it never jumps at drag start
         let previewFrame = NSRect(
-            x: max(0, (bounds.width - dragPreview.size.width) * 0.5),
-            y: max(0, (bounds.height - dragPreview.size.height) * 0.5),
+            x: localAnchor.x - dragPreview.size.width * 0.5,
+            y: localAnchor.y - dragPreview.size.height * 0.5,
             width: dragPreview.size.width,
             height: dragPreview.size.height
         )
 
+        activeProviders.removeAll()
         var draggingItems: [NSDraggingItem] = []
-        for (idx, url) in urls.enumerated() {
-            let dragItem = NSDraggingItem(pasteboardWriter: url as NSURL)
-            if idx == 0 {
-                dragItem.setDraggingFrame(previewFrame, contents: dragPreview)
-            } else {
-                let offsetFrame = previewFrame.offsetBy(dx: CGFloat(idx) * 4, dy: -CGFloat(idx) * 4)
-                dragItem.setDraggingFrame(offsetFrame, contents: nil)
-            }
+
+        if urls.count == 1, let singleURL = urls.first,
+           ScreenshotShelfFilterPolicy.mediaKind(forFileName: singleURL.lastPathComponent) == .image {
+            let pbItem = NSPasteboardItem()
+            let provider = ImageMultiRepDataProvider(fileURL: singleURL)
+            activeProviders.append(provider)
+            pbItem.setDataProvider(provider, forTypes: [.fileURL, .png, .tiff])
+            pbItem.setString(singleURL.absoluteString, forType: .fileURL)
+
+            let dragItem = NSDraggingItem(pasteboardWriter: pbItem)
+            dragItem.setDraggingFrame(previewFrame, contents: dragPreview)
             draggingItems.append(dragItem)
+        } else {
+            for (idx, url) in urls.enumerated() {
+                let dragItem = NSDraggingItem(pasteboardWriter: url as NSURL)
+                if idx == 0 {
+                    dragItem.setDraggingFrame(previewFrame, contents: dragPreview)
+                } else {
+                    let offsetFrame = previewFrame.offsetBy(dx: CGFloat(min(idx, 4)) * 5, dy: -CGFloat(min(idx, 4)) * 4)
+                    dragItem.setDraggingFrame(offsetFrame, contents: nil)
+                }
+                draggingItems.append(dragItem)
+            }
         }
 
-        beginDraggingSession(with: draggingItems, event: event, source: self)
+        let session = beginDraggingSession(with: draggingItems, event: event, source: self)
+        session.animatesToStartingPositionsOnCancelOrFail = true
+        session.draggingFormation = urls.count > 1 ? .pile : .none
     }
 
     public override func rightMouseDown(with event: NSEvent) {
@@ -201,24 +264,16 @@ public final class FileDragNSView: NSView, NSDraggingSource {
         let menu = NSMenu()
         menu.autoenablesItems = false
 
-        let copyItem = makeMenuItem(title: loc.localized("shelf.action.copy"), symbol: "doc.on.doc", handler: action.copy)
-        menu.addItem(copyItem)
-
-        let copyPathItem = makeMenuItem(title: loc.localized("shelf.action.copyPath"), symbol: "link", handler: action.copyPath)
-        menu.addItem(copyPathItem)
+        menu.addItem(makeMenuItem(title: loc.localized("shelf.action.copy"), symbol: "doc.on.doc", handler: action.copy))
+        menu.addItem(makeMenuItem(title: loc.localized("shelf.action.copyPath"), symbol: "link", handler: action.copyPath))
 
         if let ocrHandler = action.runOCR {
-            let ocrItem = makeMenuItem(title: loc.localized("shelf.action.ocr"), symbol: "text.viewfinder", handler: ocrHandler)
-            menu.addItem(ocrItem)
+            menu.addItem(makeMenuItem(title: loc.localized("shelf.action.ocr"), symbol: "text.viewfinder", handler: ocrHandler))
         }
 
         menu.addItem(.separator())
-
-        let openItem = makeMenuItem(title: loc.localized("shelf.action.open"), symbol: "arrow.up.forward.app", handler: action.open)
-        menu.addItem(openItem)
-
-        let revealItem = makeMenuItem(title: loc.localized("shelf.action.revealFinder"), symbol: "folder", handler: action.revealInFinder)
-        menu.addItem(revealItem)
+        menu.addItem(makeMenuItem(title: loc.localized("shelf.action.open"), symbol: "arrow.up.forward.app", handler: action.open))
+        menu.addItem(makeMenuItem(title: loc.localized("shelf.action.revealFinder"), symbol: "folder", handler: action.revealInFinder))
 
         let shareItem = makeMenuItem(title: loc.localized("shelf.action.share"), symbol: "square.and.arrow.up") { [weak self] in
             guard let self else { return }
@@ -234,9 +289,7 @@ public final class FileDragNSView: NSView, NSDraggingSource {
         menu.addItem(makeMenuItem(title: pinTitle, symbol: pinSymbol, handler: action.togglePin))
 
         menu.addItem(.separator())
-
-        let trashItem = makeMenuItem(title: loc.localized("shelf.action.trash"), symbol: "trash", handler: action.trash)
-        menu.addItem(trashItem)
+        menu.addItem(makeMenuItem(title: loc.localized("shelf.action.trash"), symbol: "trash", handler: action.trash))
 
         NSMenu.popUpContextMenu(menu, with: event, for: self)
     }
@@ -248,20 +301,34 @@ public final class FileDragNSView: NSView, NSDraggingSource {
     }
 
     private func makeDragPreviewImage(count: Int, primaryURL: URL) -> NSImage {
-        let size = NSSize(width: 84, height: 68)
+        let size = NSSize(width: 96, height: 76)
         let baseImage = thumbnailImage ?? NSWorkspace.shared.icon(forFile: primaryURL.path)
         let composed = NSImage(size: size)
         composed.lockFocus()
 
-        let rect = NSRect(origin: .zero, size: size)
+        // Slight stacked back card when dragging multiple files
+        if count > 1 {
+            let backRect = NSRect(x: 8, y: 2, width: size.width - 14, height: size.height - 10)
+            let backPath = NSBezierPath(roundedRect: backRect, xRadius: 10, yRadius: 10)
+            NSColor.white.withAlphaComponent(0.35).setFill()
+            backPath.fill()
+        }
+
+        let rect = NSRect(x: count > 1 ? 2 : 0, y: count > 1 ? 6 : 0, width: count > 1 ? size.width - 12 : size.width, height: count > 1 ? size.height - 10 : size.height)
         let path = NSBezierPath(roundedRect: rect, xRadius: 10, yRadius: 10)
+        NSGraphicsContext.saveGraphicsState()
         path.addClip()
-        baseImage.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 0.96)
+        baseImage.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 0.98)
+        NSGraphicsContext.restoreGraphicsState()
+
+        NSColor.white.withAlphaComponent(0.45).setStroke()
+        path.lineWidth = 1.2
+        path.stroke()
 
         if count > 1 {
-            let badgeRect = NSRect(x: size.width - 26, y: 6, width: 20, height: 18)
+            let badgeRect = NSRect(x: size.width - 26, y: size.height - 22, width: 22, height: 20)
             NSColor.systemBlue.setFill()
-            NSBezierPath(roundedRect: badgeRect, xRadius: 9, yRadius: 9).fill()
+            NSBezierPath(roundedRect: badgeRect, xRadius: 10, yRadius: 10).fill()
             let str = "\(count)" as NSString
             let attrs: [NSAttributedString.Key: Any] = [
                 .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .bold),
@@ -301,6 +368,7 @@ public final class FileDragNSView: NSView, NSDraggingSource {
         endedAt screenPoint: NSPoint,
         operation: NSDragOperation
     ) {
+        activeProviders.removeAll()
         onDragEnded?(operation != [])
     }
 }

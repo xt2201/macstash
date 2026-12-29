@@ -59,6 +59,14 @@ extension ScreenshotShelfManager {
            let nsImage = NSImage(contentsOf: single.url) {
             let item = NSPasteboardItem()
             item.setString(single.url.absoluteString, forType: .fileURL)
+            if single.url.pathExtension.lowercased() == "png",
+               let pngData = try? Data(contentsOf: single.url) {
+                item.setData(pngData, forType: .png)
+            } else if let tiffData = nsImage.tiffRepresentation,
+                      let rep = NSBitmapImageRep(data: tiffData),
+                      let pngData = rep.representation(using: .png, properties: [:]) {
+                item.setData(pngData, forType: .png)
+            }
             if let tiffData = nsImage.tiffRepresentation {
                 item.setData(tiffData, forType: .tiff)
             }

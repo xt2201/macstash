@@ -5,6 +5,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [2.29.0] - 2026-12-29
+
+### Added
+- **Zero-Permission Global Hotkeys (`GlobalHotKeyService`, `ShortcutChord`)**:
+  - Added Carbon `RegisterEventHotKey` registration in `ScreenManager.syncGlobalHotKeys()` for Screenshot Shelf (`Option+S`), Radial Launcher (non-modifier-only chords), Cursor Palette, and Second Dock (`Control+Option+D`) with zero Accessibility or Input Monitoring prompts.
+  - Registered hotkeys now consume the keystroke cleanly (pressing `Option+S` no longer types `ß` into the foreground app) and display live registration status badges in `ScreenshotShelfTab`.
+- **Reading-Order OCR & Caching (`ScreenshotOCRService`, `ScreenshotOCRPolicy`)**:
+  - Pinned Vision `VNRecognizeTextRequestRevision3` for sharper Vietnamese diacritics (`vi-VN` + `en-US`), passed EXIF `CGImagePropertyOrientation` into `VNImageRequestHandler`, grouped text observations into top-to-bottom / left-to-right visual reading order (`sortInReadingOrder`), and cached results keyed by `path|mtime|size` for instant repeat OCR.
+- **Domain Tests (`ShortcutChordAndOCRTests`)**:
+  - Added automated assertions covering Carbon chord parsing, compact glyph canonicalization (`⌘⇧Space`, `⌃⌥`), transient file filtering, and visual reading-order OCR clustering.
+
+### Changed
+- **CoreServices `FSEvents` Screenshot Watcher (`ScreenshotFolderWatcher`)**:
+  - Upgraded directory monitoring from `DispatchSource` vnodes to `FSEventStream` with `kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagNoDefer` scheduled on a dedicated serial queue, ignoring dotfiles and macOS Sequoia atomic temp files (`.Screenshot...`, `.tmp`, `.crdownload`).
+- **Lazy Multi-Representation Drag-and-Drop & Copy (`NativeFileDragSourceView`, `ScreenshotShelfManager+Actions`)**:
+  - Upgraded single-image drags to lazy `NSPasteboardItemDataProvider` supplying `public.file-url`, `public.png`, and `public.tiff` simultaneously for seamless drops into Slack, Discord, Chrome, Notion, Messages, Mail, and Finder; centered drag previews on the cursor click point with stacked pile previews for multi-file drags and `animatesToStartingPositionsOnCancelOrFail`.
+  - Expanded single-image Copy to include `.fileURL`, `.png`, and `.tiff` representations.
+- **Interactive Hover Preview (`ScreenshotHoverPreviewView`, `ScreenshotShelfPanelController`)**:
+  - Made image hover previews interactive with a `220ms` hover grace delay and compact quick-action bar (Copy, OCR, Open, Reveal in Finder).
+
+### Fixed
+- **Compact Glyph Shortcut Parsing (`ShortcutValidator.canonicalize`)**:
+  - Fixed canonicalization of concatenated glyph strings such as `⌘⇧Space` and `⌃⌥` without `+` delimiters.
+
+---
+
 ## [2.28.0] - 2026-12-29
 
 ### Added

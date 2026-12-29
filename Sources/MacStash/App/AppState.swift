@@ -112,6 +112,20 @@ public final class AppState: ObservableObject {
         if overlayLayoutChanged {
             ScreenManager.shared.reconfigureOverlays()
         }
+
+        let hotKeysChanged = old.isEnabled != settings.isEnabled
+            || old.isScreenshotShelfEnabled != settings.isScreenshotShelfEnabled
+            || old.screenshotShelfConfig.isEnabled != settings.screenshotShelfConfig.isEnabled
+            || old.screenshotShelfShortcut != settings.screenshotShelfShortcut
+            || old.isRadialLauncherEnabled != settings.isRadialLauncherEnabled
+            || old.radialLauncherShortcut != settings.radialLauncherShortcut
+            || old.isCursorPaletteEnabled != settings.isCursorPaletteEnabled
+            || old.cursorPaletteShortcut != settings.cursorPaletteShortcut
+            || old.secondDockShortcut != settings.secondDockShortcut
+
+        if hotKeysChanged {
+            ScreenManager.shared.syncGlobalHotKeys()
+        }
     }
 
     public var resolvedColorScheme: ColorScheme? {

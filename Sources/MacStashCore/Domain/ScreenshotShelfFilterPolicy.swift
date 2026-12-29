@@ -109,9 +109,68 @@ public enum ScreenshotShelfFilterPolicy {
     }
 }
 
+public struct OCRTextBlock: Equatable, Sendable {
+    public let text: String
+    public let minX: Double
+    public let midY: Double
+    public let height: Double
+
+    public init(text: String, minX: Double, midY: Double, height: Double) {
+        self.text = text
+        self.minX = minX
+        self.midY = midY
+        self.height = height
+    }
+}
+
 public enum ScreenshotOCRPolicy {
     public static let maxInputPixelDimension: Int = 3840
     public static let maxRecognitionLanguages: Int = 3
+
+    /// Filters out hidden dotfiles and transient atomic-write staging names created by macOS Sequoia
+    /// screencapture, Chromium downloads, or Finder copies.
+    public static func isTransientFileName(_ fileName: String) -> Bool {
+        let trimmed = fileName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return true }
+        if trimmed.hasPrefix(".") || trimmed.hasPrefix("~$") {
+            return true
+        }
+        let ext = (trimmed as NSString).pathExtension.lowercased()
+        let transientExts: Set<String> = ["tmp", "temp", "part", "partial", "download", "crdownload", "icloud"]
+        return transientExts.contains(ext)
+    }
+
+    /// Groups normalized Vision OCR observations (origin at bottom-left, y upward) into visual
+    /// horizontal rows and sorts each row left-to-right, rows top-to-bottom.
+    public static func sortInReadingOrder(_ blocks: [OCRTextBlock]) -> [String] {
+        let nonEmpty = blocks.filter { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        guard nonEmpty.count > 1 else {
+            return nonEmpty.map { $0.text }
+        }
+
+        let sortedByY = nonEmpty.sorted { $0.midY > $1.midY }
+        var rows: [[OCRTextBlock]] = []
+
+        for block in sortedByY {
+            if let lastRowIdx = rows.indices.last {
+                let row = rows[lastRowIdx]
+                let rowMidY = row.reduce(0.0) { $0 + $1.midY } / Double(row.count)
+                let avgHeight = row.reduce(0.0) { $0 + max(0.008, $1.height) } / Double(row.count)
+                let tolerance = max(avgHeight, max(0.008, block.height)) * 0.55
+                if abs(block.midY - rowMidY) <= tolerance {
+                    rows[lastRowIdx].append(block)
+                    continue
+                }
+            }
+            rows.append([block])
+        }
+
+        return rows.map { row in
+            row.sorted { $0.minX < $1.minX }
+                .map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .joined(separator: " ")
+        }
+    }
 
     /// Constrains Apple Vision OCR to explicit languages instead of scanning all ~25 scripts,
     /// avoiding multi-second full-script language detection stalls while preserving EN + VI accuracy.

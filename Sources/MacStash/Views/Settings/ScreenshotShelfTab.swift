@@ -170,6 +170,7 @@ public struct ScreenshotShelfTab: View {
             }
 
             HStack {
+                hotkeyStatusBadge
                 Spacer()
                 Button {
                     ScreenshotShelfPanelController.shared.showAtCursor()
@@ -272,6 +273,17 @@ public struct ScreenshotShelfTab: View {
                     .monospacedDigit()
                     .frame(width: 34, alignment: .trailing)
             }
+        }
+    }
+
+    @ViewBuilder
+    private var hotkeyStatusBadge: some View {
+        let isRegistered = GlobalHotKeyService.shared.isRegistered(key: "screenshotShelf")
+        let hasFailure = GlobalHotKeyService.shared.failedRegistrations["screenshotShelf"] != nil
+        if isRegistered {
+            StatusBadgePill(text: appState.localized("shelf.settings.hotkeyActive"), color: .green)
+        } else if hasFailure {
+            StatusBadgePill(text: appState.localized("shelf.settings.hotkeyConflict"), color: .orange)
         }
     }
 

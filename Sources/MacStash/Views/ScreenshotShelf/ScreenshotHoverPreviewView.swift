@@ -54,6 +54,10 @@ public struct ScreenshotHoverPreviewView: View {
 
                     metadataBar(for: item)
                         .padding(.horizontal, 12)
+                        .padding(.bottom, 6)
+
+                    quickActionBar(for: item)
+                        .padding(.horizontal, 10)
                         .padding(.bottom, 9)
                 }
                 .frame(
@@ -61,6 +65,9 @@ public struct ScreenshotHoverPreviewView: View {
                     height: Defaults.ScreenshotShelf.previewHeightPoints
                 )
                 .liquidGlass(cornerRadius: 16, tint: .cyan, specularIntensity: 1.05, causticOpacity: 0.16)
+                .onHover { hovering in
+                    ScreenshotShelfPanelController.shared.setPreviewPanelHovered(hovering)
+                }
                 .task(id: "\(item.id)|\(Int64(item.modifiedAt.timeIntervalSince1970))") {
                     previewImage = nil
                     isMuted = true
@@ -131,6 +138,70 @@ public struct ScreenshotHoverPreviewView: View {
                 .monospacedDigit()
                 .foregroundColor(.secondary)
         }
+    }
+
+    private func quickActionBar(for item: ScreenshotMediaItem) -> some View {
+        HStack(spacing: 6) {
+            previewActionButton(
+                icon: manager.copiedItemIDs.contains(item.id) ? "checkmark" : "doc.on.doc.fill",
+                title: appState.localized("shelf.action.copy"),
+                tint: manager.copiedItemIDs.contains(item.id) ? .green : .accentColor
+            ) {
+                manager.copyItems([item])
+            }
+
+            if item.kind == .image {
+                previewActionButton(
+                    icon: manager.isOCRProcessing(item.id) ? "hourglass" : "text.viewfinder",
+                    title: appState.localized("shelf.action.ocr"),
+                    tint: .cyan
+                ) {
+                    manager.runOCR(for: item)
+                }
+                .disabled(manager.isOCRProcessing(item.id))
+            }
+
+            Spacer(minLength: 2)
+
+            previewActionButton(
+                icon: "arrow.up.forward.app",
+                title: appState.localized("shelf.action.open"),
+                tint: .secondary
+            ) {
+                manager.openItem(item)
+            }
+
+            previewActionButton(
+                icon: "folder",
+                title: "",
+                tint: .secondary
+            ) {
+                manager.revealInFinder([item])
+            }
+            .help(appState.localized("shelf.action.revealFinder"))
+        }
+    }
+
+    private func previewActionButton(icon: String, title: String, tint: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Image(systemName: icon)
+                    .font(.system(size: 10, weight: .bold))
+                if !title.isEmpty {
+                    Text(title)
+                        .font(.system(size: 10, weight: .semibold))
+                        .lineLimit(1)
+                }
+            }
+            .foregroundColor(tint == .secondary ? .primary : tint)
+            .padding(.horizontal, title.isEmpty ? 7 : 8)
+            .padding(.vertical, 4)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(tint == .secondary ? Color.primary.opacity(0.08) : tint.opacity(0.16))
+            )
+        }
+        .buttonStyle(.plain)
     }
 
     @ViewBuilder

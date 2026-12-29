@@ -14,7 +14,9 @@ public final class ScreenshotShelfPanelController {
     private var edgePeekPanel: MacStashInteractivePanel?
 
     private var hoverPreviewWorkItem: DispatchWorkItem?
+    private var previewHideWorkItem: DispatchWorkItem?
     private var pendingHoverItem: ScreenshotMediaItem?
+    private var isPreviewPanelHovered: Bool = false
     private var edgePeekTimer: Timer?
     private var edgePeekDeadlineUptime: TimeInterval = 0
     private var edgePeekRemainingOnPause: TimeInterval = 0
@@ -251,12 +253,36 @@ public final class ScreenshotShelfPanelController {
 
     // MARK: - Hover Preview & Drag Visual Helpers
 
+    public func setPreviewPanelHovered(_ hovering: Bool) {
+        isPreviewPanelHovered = hovering
+        if hovering {
+            previewHideWorkItem?.cancel()
+            previewHideWorkItem = nil
+        } else {
+            schedulePreviewHide(delay: 0.22)
+        }
+    }
+
+    private func schedulePreviewHide(delay: TimeInterval) {
+        previewHideWorkItem?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self, !self.isPreviewPanelHovered else { return }
+                self.hidePreviewPanel()
+            }
+        }
+        previewHideWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
     private func handleItemHoverChanged(item: ScreenshotMediaItem, hovering: Bool) {
         guard appState.settings.screenshotShelfConfig.hoverPreviewEnabled,
               !manager.isDraggingOut else {
             return
         }
         if hovering {
+            previewHideWorkItem?.cancel()
+            previewHideWorkItem = nil
             pendingHoverItem = item
             hoverPreviewWorkItem?.cancel()
             let work = DispatchWorkItem { [weak self] in
@@ -271,7 +297,7 @@ public final class ScreenshotShelfPanelController {
         } else if pendingHoverItem?.id == item.id {
             pendingHoverItem = nil
             cancelHoverPreview()
-            hidePreviewPanel()
+            schedulePreviewHide(delay: 0.20)
         }
     }
 
@@ -298,12 +324,16 @@ public final class ScreenshotShelfPanelController {
         )
         manager.hoveredItem = item
         ensurePreviewPanel(initialRect: rect)
-        previewPanel?.ignoresMouseEvents = (item.kind != .video)
+        // Always interactive so users can click Copy / OCR / Open / Reveal on image & video previews
+        previewPanel?.ignoresMouseEvents = false
         previewPanel?.setFrame(rect, display: true)
         previewPanel?.orderFrontRegardless()
     }
 
     private func hidePreviewPanel() {
+        previewHideWorkItem?.cancel()
+        previewHideWorkItem = nil
+        isPreviewPanelHovered = false
         previewPanel?.orderOut(nil)
         previewPanel?.ignoresMouseEvents = true
         manager.hoveredItem = nil

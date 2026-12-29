@@ -280,7 +280,11 @@ public final class ScreenshotShelfManager: ObservableObject {
             parsed.reserveCapacity(min(urls.count, limit))
 
             for fileURL in urls {
-                guard let kind = ScreenshotShelfFilterPolicy.mediaKind(forFileName: fileURL.lastPathComponent) else {
+                let fileName = fileURL.lastPathComponent
+                if ScreenshotOCRPolicy.isTransientFileName(fileName) {
+                    continue
+                }
+                guard let kind = ScreenshotShelfFilterPolicy.mediaKind(forFileName: fileName) else {
                     continue
                 }
                 let values = try? fileURL.resourceValues(forKeys: Set(keys))

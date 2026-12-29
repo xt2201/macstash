@@ -1,5 +1,17 @@
 # Release Notes & Changelog
 
+## Version 2.29.0 (2026-12-29)
+
+### Pro Screenshot Shelf: Zero-Permission Hotkeys, FSEvents, Rev3 OCR & Universal Drag-and-Drop
+
+- **Zero-Permission Global Hotkeys (`Carbon RegisterEventHotKey`)**: Screenshot Shelf (`Option+S`), Cursor Palette, and Second Dock (`Control+Option+D`) now register natively through Carbon without Accessibility or Input Monitoring prompts, consuming keystrokes cleanly so `Option+S` never types `ß` into active apps.
+- **`FSEvents` Screenshot Watcher**: Replaced `DispatchSource` with file-granular CoreServices `FSEventStream` monitoring that reliably catches macOS Sequoia atomic screenshot renames while ignoring dotfiles and temporary staging files.
+- **Reading-Order Vision OCR (`Revision 3`) & Result Cache**: Pinned `VNRecognizeTextRequestRevision3` with EXIF orientation support for sharper Vietnamese diacritics, visual row/column reading-order sorting, and instant repeat lookup caching.
+- **Universal Drag-and-Drop & Copy (`fileURL + PNG + TIFF`)**: Dragging or copying a screenshot now lazily provides file URL, PNG, and TIFF representations so drops work seamlessly in Slack, Discord, Chrome, Notion, Mail, and Finder. Previews anchor to the cursor without jumping, and multi-file drags display stacked fan previews.
+- **Interactive Hover Preview**: Image hover previews now stay interactive with a smooth grace window and built-in Copy, OCR, Open, and Reveal buttons.
+
+---
+
 ## Version 2.28.0 (2026-12-29)
 
 ### Interactive Corner Quick Hub, Bluetooth Control & Smart Corner Actions

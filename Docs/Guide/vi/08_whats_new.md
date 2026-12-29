@@ -1,5 +1,17 @@
 # Lịch Sử Phiên Bản & Tính Năng Mới
 
+## Phiên bản 2.29.0 (2026-12-29)
+
+### Nâng Cấp Kho Ảnh Chụp: Phím Tắt Không Cần Quyền, FSEvents, OCR Revision 3 & Kéo Thả Đa Ứng Dụng
+
+- **Phím Tắt Toàn Hệ Thống Không Cần Quyền (`Carbon RegisterEventHotKey`)**: Mở Kho ảnh chụp (`Option+S`), Bảng nhanh con trỏ và Second Dock (`Control+Option+D`) hoạt động ngay lập tức mà không cần xin quyền Accessibility/Input Monitoring, đồng thời chặn phím rò rỉ (nhấn `Option+S` sẽ không còn gõ ra ký tự `ß` trong ứng dụng nền).
+- **Theo Dõi Thư Mục Bằng `FSEvents`**: Nâng cấp từ `DispatchSource` sang `FSEventStream` cấp độ tệp để bắt chính xác các ảnh chụp ghi nguyên tử (atomic rename) trên macOS Sequoia và tự lọc tệp ẩn / tệp tạm.
+- **OCR `Vision Revision 3` Chuẩn Thứ Tự Đọc & Bộ Nhớ Đệm**: Ghim `VNRecognizeTextRequestRevision3` kèm xử lý xoay EXIF giúp nhận diện dấu tiếng Việt chính xác hơn, tự sắp xếp văn bản theo hàng từ trên xuống / trái sang phải và lưu cache giúp bấm OCR lại phản hồi tức thì.
+- **Kéo Thả & Sao Chép Đa Biểu Diễn (`fileURL + PNG + TIFF`)**: Kéo thả hoặc copy ảnh giờ cung cấp đồng thời cả đường dẫn tệp, PNG và TIFF giúp dán/thả mượt vào Slack, Discord, Chrome, Notion, Mail và Finder. Hình thu nhỏ bám đúng tâm con trỏ không nhảy vị trí khi bắt đầu kéo.
+- **Xem Trước Tương Tác Trực Tiếp**: Cửa sổ xem trước ảnh khi di chuột có khoảng đệm giữ mở mượt mà kèm thanh nút Copy, OCR, Mở và Hiện trong Finder.
+
+---
+
 ## Phiên bản 2.28.0 (2026-12-29)
 
 ### Ngăn Mở Rộng Corner Quick Hub, Bật/Tắt Bluetooth & Thao Tác Thông Minh Cho Từng Góc

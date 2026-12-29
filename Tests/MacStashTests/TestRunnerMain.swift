@@ -76,6 +76,9 @@ enum TestRunnerMain {
         print("[TEST] Running CornerQuickHubPolicyTests...")
         CornerQuickHubPolicyTests.run()
 
+        print("[TEST] Running ShortcutChordAndOCRTests...")
+        ShortcutChordAndOCRTests.run()
+
         let elapsed = ProcessInfo.processInfo.systemUptime - startTime
         let total = TestAssertion.passCount + TestAssertion.failCount
 

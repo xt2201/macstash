@@ -19,9 +19,29 @@ public final class SoftwareDimmingService: BrightnessControlProtocol, @unchecked
     }
 
     public func setBrightness(_ level: Float, for display: DisplayInfo) async -> Bool {
+        return applyGammaBrightness(level, minFloor: 0.05, for: display)
+    }
+
+    /// Forces full software blackout (0.0 gamma) for an explicit user blackout toggle.
+    /// Restored immediately via `restore(display:)`, `setBrightness(_:for:)`, or app exit.
+    public func setBlackout(_ enabled: Bool, for display: DisplayInfo) async -> Bool {
+        if enabled {
+            return applyGammaBrightness(0.0, minFloor: 0.0, for: display)
+        }
+        restore(display: display)
+        let saved = lock.withLock { levels[display.id] ?? Defaults.Brightness.defaultLevel }
+        if saved < 0.99 {
+            return applyGammaBrightness(max(0.05, saved), minFloor: 0.05, for: display)
+        }
+        return true
+    }
+
+    private func applyGammaBrightness(_ level: Float, minFloor: Float, for display: DisplayInfo) -> Bool {
         let clamped = BrightnessPolicy.clamp(level)
-        lock.withLock {
-            levels[display.id] = clamped
+        if minFloor > 0 {
+            lock.withLock {
+                levels[display.id] = clamped
+            }
         }
 
         let tableSize: UInt32 = 256
@@ -29,8 +49,7 @@ public final class SoftwareDimmingService: BrightnessControlProtocol, @unchecked
         var greenTable = [CGGammaValue](repeating: 0, count: Int(tableSize))
         var blueTable = [CGGammaValue](repeating: 0, count: Int(tableSize))
 
-        // Minimum software brightness floor (0.05) to prevent pure black screen lockouts
-        let effectiveLevel = max(0.05, clamped)
+        let effectiveLevel = max(minFloor, clamped)
 
         for i in 0..<Int(tableSize) {
             let val = (CGGammaValue(i) / CGGammaValue(tableSize - 1)) * CGGammaValue(effectiveLevel)

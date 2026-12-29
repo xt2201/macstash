@@ -12,6 +12,7 @@ public final class AppState: ObservableObject {
 
     // Domain & Hardware Services
     public let audio = AudioManager.shared
+    public let bluetooth = BluetoothManager.shared
     public let nowPlaying = NowPlayingManager.shared
     public let keyboard = KeyboardBrightnessManager.shared
     public let keepAwake = KeepAwakeManager.shared
@@ -228,10 +229,16 @@ public final class AppState: ObservableObject {
     }
     @Published public var isAudioDevicePickerPresented: Bool = false
     @Published public var isCursorPalettePresented: Bool = false
+    @Published public var activeQuickHub: CornerQuickHubKind? = nil
+    @Published public var activeQuickHubCorner: CornerPosition? = nil
+    @Published public var activeQuickHubDisplayID: CGDirectDisplayID = 0
+    @Published public var blackoutDisplayUUIDs: Set<String> = []
     @Published public var requestedSettingsTab: String? = nil
 
     private var cachedDisplays: [DisplayInfo] = []
     private var settingsSaveWorkItem: DispatchWorkItem?
+    private var preBlackoutBrightnessByUUID: [String: Float] = [:]
+    private var preKeyboardOffLevel: Float = 0.5
 
     // Pomodoro dynamic published properties
     @Published public var pomodoroRemainingSeconds: TimeInterval = TimeInterval(Defaults.Pomodoro.defaultFocusDurationSeconds)
@@ -575,6 +582,9 @@ public final class AppState: ObservableObject {
             }
             let old = brightnessService.profile(for: d.uuid)?.brightnessLevel
             let live = brightnessService.syncHardwareBrightness(for: d)
+            if blackoutDisplayUUIDs.contains(d.uuid) && live > 0.03 {
+                blackoutDisplayUUIDs.remove(d.uuid)
+            }
             if let old = old, abs(old - live) > 0.005 {
                 objectWillChange.send()
             }
@@ -616,6 +626,9 @@ public final class AppState: ObservableObject {
             let targetID = displayID != 0 ? displayID : (activeDisplayID != 0 ? activeDisplayID : CGMainDisplayID())
             let displays = connectedDisplays()
             if let display = displays.first(where: { $0.id == targetID }) {
+                if blackoutDisplayUUIDs.contains(display.uuid) {
+                    return 0.0
+                }
                 if let lastWrite = lastBrightnessWriteUptimeByUUID[display.uuid],
                    (ProcessInfo.processInfo.systemUptime - lastWrite) < 0.30,
                    let pending = brightnessService.profile(for: display.uuid)?.brightnessLevel {
@@ -661,6 +674,7 @@ public final class AppState: ObservableObject {
             let targetID = displayID != 0 ? displayID : (activeDisplayID != 0 ? activeDisplayID : CGMainDisplayID())
             let displays = connectedDisplays()
             if let display = displays.first(where: { $0.id == targetID }) {
+                blackoutDisplayUUIDs.remove(display.uuid)
                 lastBrightnessWriteUptimeByUUID[display.uuid] = ProcessInfo.processInfo.systemUptime
                 var profile = brightnessService.profile(for: display.uuid) ?? DisplayBrightnessProfile(
                     displayUUID: display.uuid,
@@ -731,15 +745,15 @@ public final class AppState: ObservableObject {
         case .timer:
             togglePomodoro()
         case .brightness:
-            let targetID = displayID != 0 ? displayID : (activeDisplayID != 0 ? activeDisplayID : CGMainDisplayID())
-            let cur = getValue(for: .brightness, displayID: targetID)
-            setValue(for: .brightness, value: cur > 0.5 ? max(0.2, Double(settings.minBrightnessClamp)) : min(0.8, Double(settings.maxBrightnessClamp)), displayID: targetID)
-            haptics.performBoundaryClick(intensity: effectiveHapticIntensity)
-            sound.playAccent(enabled: isSoundEnabled)
+            toggleBlackout(for: displayID)
         case .keyboardBrightness:
             let current = Float(getValue(for: .keyboardBrightness))
-            let next = KeyboardBrightnessPolicy.toggle(current: current)
-            setValue(for: .keyboardBrightness, value: Double(next))
+            if current > 0.02 {
+                preKeyboardOffLevel = current
+                setValue(for: .keyboardBrightness, value: 0.0)
+            } else {
+                setValue(for: .keyboardBrightness, value: Double(max(0.25, preKeyboardOffLevel)))
+            }
             haptics.performBoundaryClick(intensity: effectiveHapticIntensity)
             sound.playAccent(enabled: isSoundEnabled)
         case .keepAwake:
@@ -752,6 +766,66 @@ public final class AppState: ObservableObject {
             sound.playAccent(enabled: isSoundEnabled)
         case .none:
             break
+        }
+    }
+
+    public func isBlackoutActive(displayID: CGDirectDisplayID = 0) -> Bool {
+        let targetID = displayID != 0 ? displayID : (activeDisplayID != 0 ? activeDisplayID : CGMainDisplayID())
+        guard let display = connectedDisplays().first(where: { $0.id == targetID }) else {
+            return false
+        }
+        return blackoutDisplayUUIDs.contains(display.uuid)
+    }
+
+    public func toggleBlackout(for displayID: CGDirectDisplayID = 0) {
+        let targetID = displayID != 0 ? displayID : (activeDisplayID != 0 ? activeDisplayID : CGMainDisplayID())
+        guard let display = connectedDisplays().first(where: { $0.id == targetID }) else { return }
+        let enable = !blackoutDisplayUUIDs.contains(display.uuid)
+        setBlackout(enable, for: display)
+        haptics.performBoundaryClick(intensity: effectiveHapticIntensity)
+        sound.playAccent(enabled: isSoundEnabled)
+    }
+
+    public func setBlackout(_ enabled: Bool, for display: DisplayInfo) {
+        let uuid = display.uuid
+        let restoreLevel: Float
+        if enabled {
+            let current = brightnessService.readBrightnessLevel(for: display)
+            if current > 0.05 {
+                preBlackoutBrightnessByUUID[uuid] = current
+            } else if preBlackoutBrightnessByUUID[uuid] == nil {
+                preBlackoutBrightnessByUUID[uuid] = Defaults.Brightness.defaultLevel
+            }
+            blackoutDisplayUUIDs.insert(uuid)
+            restoreLevel = 0.0
+        } else {
+            blackoutDisplayUUIDs.remove(uuid)
+            restoreLevel = preBlackoutBrightnessByUUID[uuid] ?? Defaults.Brightness.defaultLevel
+        }
+
+        lastBrightnessWriteUptimeByUUID[uuid] = ProcessInfo.processInfo.systemUptime
+        Task { @MainActor [weak self] in
+            guard let self = self else { return }
+            let ok = await self.brightnessService.setBlackout(enabled, for: display, restoreLevel: restoreLevel)
+            if !ok && enabled {
+                self.blackoutDisplayUUIDs.remove(uuid)
+            }
+        }
+    }
+
+    /// Puts connected displays to sleep cleanly via macOS `pmset displaysleepnow`.
+    public func sleepDisplays() {
+        haptics.performBoundaryClick(intensity: effectiveHapticIntensity)
+        sound.playAccent(enabled: isSoundEnabled)
+        DispatchQueue.global(qos: .userInitiated).async {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/pmset")
+            process.arguments = ["displaysleepnow"]
+            do {
+                try process.run()
+            } catch {
+                AppLogger.brightness.warning("Failed to trigger pmset displaysleepnow: \(error.localizedDescription)")
+            }
         }
     }
 

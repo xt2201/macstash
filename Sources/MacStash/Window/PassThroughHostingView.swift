@@ -49,6 +49,36 @@ public final class PassThroughHostingView<Content: View>: NSHostingView<Content>
         return true
     }
 
+    public override func rightMouseDown(with event: NSEvent) {
+        guard appState.isEnabled,
+              appState.isCornerDialsEnabled,
+              appState.activeCorner == corner,
+              appState.activeDisplayID == displayID else {
+            super.rightMouseDown(with: event)
+            return
+        }
+
+        let action = appState.action(for: corner)
+        guard action != .none else {
+            super.rightMouseDown(with: event)
+            return
+        }
+
+        let mouseLoc = NSEvent.mouseLocation
+        if CornerQuickHubPolicy.isPointInCenterBadge(
+            point: mouseLoc,
+            corner: corner,
+            screenFrame: screenFrame,
+            dialSize: appState.settings.dialRadiusPoints,
+            hitPadding: 10.0
+        ) {
+            ScreenManager.shared.handleCenterHubSecondaryClick(action: action, corner: corner, displayID: displayID)
+            return
+        }
+
+        super.rightMouseDown(with: event)
+    }
+
     public override func hitTest(_ point: NSPoint) -> NSView? {
         guard appState.isEnabled && appState.isCornerDialsEnabled else {
             return nil

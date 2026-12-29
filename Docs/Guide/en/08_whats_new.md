@@ -1,5 +1,18 @@
 # Release Notes & Changelog
 
+## Version 2.28.0 (2026-12-29)
+
+### Interactive Corner Quick Hub, Bluetooth Control & Smart Corner Actions
+
+- **Expandable Audio & Bluetooth Quick Hub**: Clicking the Volume corner center icon now opens a floating Liquid Glass 2.0 Quick Hub beside the corner dial with a system volume slider, quick Mute button, **Bluetooth power toggle** (via safe `IOBluetooth` lookup with System Settings fallback), **CoreAudio output device switcher** with smart category icons (AirPods, Headphones, Built-in, Display/HDMI, USB), and a compact Now Playing strip.
+- **Smart Center Icon Actions Across Every Corner**:
+  - **Brightness**: Click toggles true **Display Blackout (`0%`)** and remembers your previous brightness (restores automatically on second click, slider drag, hardware F2, or app quit). Right-click or tap the satellite button for per-display sliders, presets, and Sleep Screen.
+  - **Media Playback**: Click toggles **Play/Pause** immediately with a live glyph; right-click opens the Audio & Bluetooth Quick Hub.
+  - **Pomodoro, Keep Awake & Keyboard Backlight**: Instant primary toggle on click, plus right-click or satellite buttons for expandable Quick Hubs with presets and mode switches.
+- **New Orbital Satellites & Right-Click Precision**: Added clean satellites for Display, Keyboard Backlight, and silent Volume states while preserving the `-10s / Play-Pause / +10s` layout during active media playback.
+
+---
+
 ## Version 2.27.1 (2026-12-29)
 
 ### Real-Time Corner Sync, Pro 2-Finger Scrubbing & Liquid Glass 2.0 Redesign

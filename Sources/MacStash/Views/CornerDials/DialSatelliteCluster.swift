@@ -8,6 +8,7 @@ public struct DialSatelliteCluster: View {
     @ObservedObject private var nowPlaying = NowPlayingManager.shared
     @ObservedObject private var keepAwake = KeepAwakeManager.shared
     public let action: ControlAction
+    public let corner: CornerPosition
     public let geometry: RadialDialGeometry
     public let satelliteRadius: CGFloat
     public let satSize: CGFloat
@@ -18,6 +19,7 @@ public struct DialSatelliteCluster: View {
     public init(
         appState: AppState,
         action: ControlAction,
+        corner: CornerPosition = .bottomLeft,
         geometry: RadialDialGeometry,
         satelliteRadius: CGFloat,
         satSize: CGFloat,
@@ -25,6 +27,7 @@ public struct DialSatelliteCluster: View {
     ) {
         self.appState = appState
         self.action = action
+        self.corner = corner
         self.geometry = geometry
         self.satelliteRadius = satelliteRadius
         self.satSize = satSize
@@ -41,6 +44,12 @@ public struct DialSatelliteCluster: View {
                 timerSatellites
             } else if action == .volume && appState.nowPlaying.hasMedia {
                 volumeMediaSatellites
+            } else if action == .volume {
+                volumeQuickSatellites
+            } else if action == .brightness {
+                brightnessSatellites
+            } else if action == .keyboardBrightness {
+                keyboardSatellites
             } else if action == .mediaPlayback {
                 mediaPlaybackSatellites
             } else if action == .keepAwake {
@@ -112,6 +121,91 @@ public struct DialSatelliteCluster: View {
                 normalizedAngle: 0.84
             ) {
                 appState.nowPlaying.skipForward(seconds: 10)
+            }
+        }
+    }
+
+    // MARK: - Volume Quick Satellites (when no media playing)
+
+    private var volumeQuickSatellites: some View {
+        Group {
+            satelliteButton(
+                key: "vol_mute",
+                icon: appState.audio.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill",
+                iconSize: 9,
+                tint: appState.audio.isMuted ? .red : .blue,
+                label: appState.audio.isMuted ? appState.localized("menubar.unmute") : appState.localized("menubar.mute"),
+                normalizedAngle: 0.18
+            ) {
+                appState.audio.toggleMute()
+                appState.haptics.performBoundaryClick(intensity: appState.effectiveHapticIntensity)
+            }
+
+            satelliteButton(
+                key: "vol_hub",
+                icon: "dot.radiowaves.left.and.right",
+                iconSize: 9,
+                tint: .blue,
+                label: appState.localized("hub.audio.title"),
+                normalizedAngle: 0.82
+            ) {
+                ScreenManager.shared.toggleQuickHub(.audio, corner: corner, displayID: displayID)
+            }
+        }
+    }
+
+    // MARK: - Brightness Satellites
+
+    private var brightnessSatellites: some View {
+        Group {
+            satelliteButton(
+                key: "bri_hub",
+                icon: "slider.horizontal.3",
+                iconSize: 9,
+                tint: .orange,
+                label: appState.localized("hub.display.title"),
+                normalizedAngle: 0.18
+            ) {
+                ScreenManager.shared.toggleQuickHub(.display, corner: corner, displayID: displayID)
+            }
+
+            satelliteButton(
+                key: "bri_sleep",
+                icon: "moon.zzz.fill",
+                iconSize: 9,
+                tint: .indigo,
+                label: appState.localized("hub.display.sleep"),
+                normalizedAngle: 0.82
+            ) {
+                appState.sleepDisplays()
+            }
+        }
+    }
+
+    // MARK: - Keyboard Backlight Satellites
+
+    private var keyboardSatellites: some View {
+        Group {
+            satelliteButton(
+                key: "kbd_hub",
+                icon: "slider.horizontal.3",
+                iconSize: 9,
+                tint: .teal,
+                label: appState.localized("hub.keyboard.title"),
+                normalizedAngle: 0.18
+            ) {
+                ScreenManager.shared.toggleQuickHub(.keyboard, corner: corner, displayID: displayID)
+            }
+
+            satelliteButton(
+                key: "kbd_off",
+                icon: "power",
+                iconSize: 9,
+                tint: .clear,
+                label: appState.localized("hub.display.off"),
+                normalizedAngle: 0.82
+            ) {
+                appState.setValue(for: .keyboardBrightness, value: 0.0, displayID: displayID)
             }
         }
     }

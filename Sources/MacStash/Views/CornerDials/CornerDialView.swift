@@ -72,8 +72,14 @@ public struct CornerDialView: View {
                     action == .timer
                     || action == .keepAwake
                     || action == .mediaPlayback
-                    || (action == .volume && nowPlaying.hasMedia)
+                    || action == .volume
+                    || action == .brightness
+                    || action == .keyboardBrightness
                 )
+                let isHubExpandedForCorner = appState.activeQuickHub != nil
+                    && appState.activeQuickHubCorner == corner
+                    && appState.activeQuickHubDisplayID == displayID
+                let isBlackout = action == .brightness && appState.isBlackoutActive(displayID: displayID)
                 let shouldReduceMotion = appState.settings.respectReduceMotion && NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
                 let shouldRunLiveMediaClock = isExpanded
                     && (action == .mediaPlayback || (action == .volume && nowPlaying.hasMedia))
@@ -116,7 +122,11 @@ public struct CornerDialView: View {
 
                         // 4. Floating Glass Jewel Center Action Hub
                         Button(action: {
-                            appState.toggleAction(action, displayID: displayID)
+                            ScreenManager.shared.handleCenterHubPrimaryClick(
+                                action: action,
+                                corner: corner,
+                                displayID: displayID
+                            )
                         }) {
                             CenterActionBadge(
                                 action: action,
@@ -137,7 +147,10 @@ public struct CornerDialView: View {
                                 gradientColors: actionColors,
                                 mediaTimeText: liveMediaTimeText,
                                 scrubDeltaText: isScrubbingMedia ? nowPlaying.formattedScrubDelta : nil,
-                                isScrubbing: isScrubbingMedia
+                                isScrubbing: isScrubbingMedia,
+                                isHubExpanded: isHubExpandedForCorner,
+                                isBlackoutActive: isBlackout,
+                                isMediaPlaying: nowPlaying.isPlaying
                             )
                         }
                         .buttonStyle(.plain)
@@ -147,6 +160,7 @@ public struct CornerDialView: View {
                             DialSatelliteCluster(
                                 appState: appState,
                                 action: action,
+                                corner: corner,
                                 geometry: geom,
                                 satelliteRadius: metrics.satelliteRadius,
                                 satSize: metrics.satelliteDiameter,

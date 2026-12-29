@@ -73,6 +73,9 @@ enum TestRunnerMain {
         print("[TEST] Running PrecisionScrubEngineTests...")
         PrecisionScrubEngineTests.run()
 
+        print("[TEST] Running CornerQuickHubPolicyTests...")
+        CornerQuickHubPolicyTests.run()
+
         let elapsed = ProcessInfo.processInfo.systemUptime - startTime
         let total = TestAssertion.passCount + TestAssertion.failCount
 

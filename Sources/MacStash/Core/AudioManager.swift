@@ -2,11 +2,32 @@ import Foundation
 import CoreAudio
 import AudioToolbox
 import Combine
+import MacStashCore
 
 public struct AudioDeviceItem: Identifiable, Equatable {
     public var id: AudioDeviceID
     public var name: String
     public var isDefault: Bool
+    public var transportType: UInt32
+    public var category: AudioDeviceCategory
+
+    public init(
+        id: AudioDeviceID,
+        name: String,
+        isDefault: Bool,
+        transportType: UInt32 = 0,
+        category: AudioDeviceCategory? = nil
+    ) {
+        self.id = id
+        self.name = name
+        self.isDefault = isDefault
+        self.transportType = transportType
+        self.category = category ?? CornerQuickHubPolicy.classifyAudioDevice(name: name, transportType: transportType)
+    }
+
+    public var systemImageName: String {
+        category.systemImageName
+    }
 }
 
 /// Manages macOS system master volume, mute, and output device routing via CoreAudio
@@ -112,18 +133,56 @@ public final class AudioManager: ObservableObject {
                     mElement: kAudioObjectPropertyElementMain
                 )
                 AudioObjectGetPropertyData(dev, &nameAddr, 0, nil, &nameSize, &name)
+
+                var transport: UInt32 = 0
+                var transportSize = UInt32(MemoryLayout<UInt32>.size)
+                var transportAddr = AudioObjectPropertyAddress(
+                    mSelector: kAudioDevicePropertyTransportType,
+                    mScope: kAudioObjectPropertyScopeGlobal,
+                    mElement: kAudioObjectPropertyElementMain
+                )
+                AudioObjectGetPropertyData(dev, &transportAddr, 0, nil, &transportSize, &transport)
+
                 if let str = name?.takeRetainedValue() as String? {
-                    list.append(AudioDeviceItem(id: dev, name: str, isDefault: dev == self.defaultOutputDeviceID))
+                    let category = CornerQuickHubPolicy.classifyAudioDevice(name: str, transportType: transport)
+                    list.append(
+                        AudioDeviceItem(
+                            id: dev,
+                            name: str,
+                            isDefault: dev == self.defaultOutputDeviceID,
+                            transportType: transport,
+                            category: category
+                        )
+                    )
                 }
             }
         }
 
+        let sorted = list.sorted { lhs, rhs in
+            if lhs.isDefault != rhs.isDefault { return lhs.isDefault }
+            if lhs.category.sortPriority != rhs.category.sortPriority {
+                return lhs.category.sortPriority < rhs.category.sortPriority
+            }
+            return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
+        }
+
         DispatchQueue.main.async {
-            self.outputDevices = list
+            self.outputDevices = sorted
         }
     }
 
     public func selectOutputDevice(id: AudioDeviceID) {
+        // Optimistic UI update so switching feels instantaneous
+        if let matched = outputDevices.first(where: { $0.id == id }) {
+            self.deviceName = matched.name
+            self.defaultOutputDeviceID = id
+            self.outputDevices = outputDevices.map { item in
+                var copy = item
+                copy.isDefault = (item.id == id)
+                return copy
+            }
+        }
+
         var targetID = id
         let size = UInt32(MemoryLayout.size(ofValue: targetID))
         var address = AudioObjectPropertyAddress(
@@ -144,7 +203,10 @@ public final class AudioManager: ObservableObject {
         if status == noErr {
             refreshDefaultDevice()
             refreshOutputDevices()
-            updateVolumeFromHardware()
+            updateVolumeFromHardware(force: true)
+        } else {
+            refreshDefaultDevice()
+            refreshOutputDevices()
         }
     }
 

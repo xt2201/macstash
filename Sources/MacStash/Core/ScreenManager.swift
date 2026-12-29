@@ -310,11 +310,12 @@ public final class ScreenManager: ObservableObject {
         let dialRadius = appState.settings.dialRadiusPoints
         let sensitivity = max(Defaults.HotCorner.minHitZoneSizePoints, appState.cornerSensitivityRadius)
 
-        // 4. Check Active Dial State
+        // 4. Check Active Dial State (keep alive while hovering dial OR expanded Quick Hub)
         if let activeCorner = appState.activeCorner, let activeInstance = instances[appState.activeDisplayID] {
             let vertex = cornerVertex(for: activeCorner, in: activeInstance.screen.frame)
             let dist = hypot(mouseLoc.x - vertex.x, mouseLoc.y - vertex.y)
-            if dist <= dialRadius + 25 {
+            let insideHub = CornerQuickHubController.shared.containsPoint(mouseLoc)
+            if dist <= dialRadius + 25 || insideHub {
                 hideWorkItem?.cancel()
                 hideWorkItem = nil
                 activeInstance.setMouseInteractive(true, for: activeCorner)
@@ -323,7 +324,11 @@ public final class ScreenManager: ObservableObject {
                     dismissActiveDial()
                     return
                 }
-                if hideWorkItem == nil {
+                if CornerQuickHubController.shared.isPresented {
+                    // Keep hub open until the user explicitly clicks outside, presses Esc, or clicks Close
+                    hideWorkItem?.cancel()
+                    hideWorkItem = nil
+                } else if hideWorkItem == nil {
                     scheduleHideTimer(delay: appState.settings.cornerHideDelaySeconds)
                 }
             }
@@ -762,6 +767,7 @@ public final class ScreenManager: ObservableObject {
         hideWorkItem?.cancel()
         hideWorkItem = nil
         cancelPendingDwell()
+        CornerQuickHubController.shared.dismiss()
         appState.activeCorner = nil
         if !appState.isLeftSliderActive && !appState.isRightSliderActive {
             appState.activeDisplayID = 0
@@ -772,6 +778,55 @@ public final class ScreenManager: ObservableObject {
             }
         }
         updateWatchdogTimerState()
+    }
+
+    public func toggleQuickHub(_ kind: CornerQuickHubKind, corner: CornerPosition, displayID: CGDirectDisplayID) {
+        guard let screen = instances[displayID]?.screen ?? NSScreen.main else { return }
+        hideWorkItem?.cancel()
+        hideWorkItem = nil
+        CornerQuickHubController.shared.toggle(
+            kind: kind,
+            corner: corner,
+            displayID: displayID,
+            screen: screen,
+            appState: appState
+        )
+    }
+
+    public func handleCenterHubPrimaryClick(action: ControlAction, corner: CornerPosition, displayID: CGDirectDisplayID) {
+        switch CornerQuickHubPolicy.primaryClickBehavior(for: action) {
+        case .expandQuickHub(let kind):
+            toggleQuickHub(kind, corner: corner, displayID: displayID)
+        case .toggleBlackout:
+            appState.toggleBlackout(for: displayID)
+        case .togglePlayPause:
+            appState.nowPlaying.togglePlayPause()
+            appState.haptics.performBoundaryClick(intensity: appState.effectiveHapticIntensity)
+            appState.sound.playAccent(enabled: appState.isSoundEnabled)
+        case .togglePomodoro:
+            appState.togglePomodoro()
+        case .toggleKeepAwake:
+            appState.keepAwake.toggle(defaultMinutes: appState.settings.keepAwakeDefaultMinutes)
+            appState.haptics.performBoundaryClick(intensity: appState.effectiveHapticIntensity)
+            appState.sound.playAccent(enabled: appState.isSoundEnabled)
+        case .toggleKeyboardBacklight:
+            appState.toggleAction(.keyboardBrightness, displayID: displayID)
+        case .none:
+            break
+        }
+    }
+
+    public func handleCenterHubSecondaryClick(action: ControlAction, corner: CornerPosition, displayID: CGDirectDisplayID) {
+        if action == .volume {
+            // Right-click on Volume hub performs instant quick mute/unmute
+            appState.audio.toggleMute()
+            appState.haptics.performBoundaryClick(intensity: appState.effectiveHapticIntensity)
+            appState.sound.playAccent(enabled: appState.isSoundEnabled)
+            return
+        }
+        if let kind = CornerQuickHubPolicy.quickHubKind(for: action) {
+            toggleQuickHub(kind, corner: corner, displayID: displayID)
+        }
     }
 
     public func cornerVertex(for corner: CornerPosition, in frame: NSRect) -> CGPoint {

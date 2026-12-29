@@ -24,6 +24,9 @@ public struct CenterActionBadge: View {
     public let mediaTimeText: String?
     public let scrubDeltaText: String?
     public let isScrubbing: Bool
+    public let isHubExpanded: Bool
+    public let isBlackoutActive: Bool
+    public let isMediaPlaying: Bool
 
     @State private var isHovered: Bool = false
 
@@ -46,7 +49,10 @@ public struct CenterActionBadge: View {
         gradientColors: [Color]? = nil,
         mediaTimeText: String? = nil,
         scrubDeltaText: String? = nil,
-        isScrubbing: Bool = false
+        isScrubbing: Bool = false,
+        isHubExpanded: Bool = false,
+        isBlackoutActive: Bool = false,
+        isMediaPlaying: Bool = false
     ) {
         self.action = action
         self.corner = corner
@@ -67,6 +73,9 @@ public struct CenterActionBadge: View {
         self.mediaTimeText = mediaTimeText
         self.scrubDeltaText = scrubDeltaText
         self.isScrubbing = isScrubbing
+        self.isHubExpanded = isHubExpanded
+        self.isBlackoutActive = isBlackoutActive
+        self.isMediaPlaying = isMediaPlaying
     }
 
     private var reduceMotion: Bool {
@@ -79,10 +88,25 @@ public struct CenterActionBadge: View {
             return "\(actionName): \(formattedTimer)"
         } else if action == .volume && isMuted {
             return "\(actionName): \(LocalizationService.shared.localized("dial.mute"))"
+        } else if action == .brightness && isBlackoutActive {
+            return "\(actionName): \(LocalizationService.shared.localized("hub.display.blackoutActive"))"
         } else if action == .keepAwake {
             return "\(actionName): \(formattedKeepAwake)"
         } else {
             return "\(actionName): \(Int(round(value * 100))) percent"
+        }
+    }
+
+    private var accessibilityHintText: String {
+        switch action {
+        case .volume:
+            return LocalizationService.shared.localized("hub.hint.volume")
+        case .brightness:
+            return LocalizationService.shared.localized("hub.hint.brightness")
+        case .mediaPlayback:
+            return LocalizationService.shared.localized("hub.hint.media")
+        default:
+            return LocalizationService.shared.localized("corners.action.toggle")
         }
     }
 
@@ -97,6 +121,9 @@ public struct CenterActionBadge: View {
             if action == .volume && isMuted {
                 return [Color.red, Color.red.opacity(0.65)]
             }
+            if action == .brightness && isBlackoutActive {
+                return [Color.indigo, Color.indigo.opacity(0.6)]
+            }
             if let explicit = gradientColors, !explicit.isEmpty {
                 return explicit
             }
@@ -104,7 +131,7 @@ public struct CenterActionBadge: View {
         }()
         let ringWidth = max(1.8, 2.2 * scale)
         let ringInset = max(2.8, 3.2 * scale)
-        let hoverScale: CGFloat = (isHovered && !reduceMotion) ? 1.045 : 1.0
+        let hoverScale: CGFloat = (isHovered && !reduceMotion) ? 1.055 : (isHubExpanded && !reduceMotion ? 1.04 : 1.0)
 
         VStack(spacing: 1.5 * scale) {
             actionIconView(scale: scale)
@@ -169,18 +196,37 @@ public struct CenterActionBadge: View {
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
                         ),
-                        lineWidth: (isHovered || isScrubbing) ? 1.45 : 1.0
+                        lineWidth: (isHovered || isScrubbing || isHubExpanded) ? 1.6 : 1.0
                     )
+
+                // Subtle expand indicator pill for Volume hub (hints click expands Audio & Bluetooth)
+                if action == .volume {
+                    Image(systemName: isHubExpanded ? "chevron.down" : "chevron.up")
+                        .font(.system(size: max(5.5, 6.2 * scale), weight: .black))
+                        .foregroundColor(isHubExpanded ? .white : (isHovered ? .blue : .secondary.opacity(0.75)))
+                        .frame(width: max(11, 13 * scale), height: max(11, 13 * scale))
+                        .background(
+                            Circle()
+                                .fill(isHubExpanded ? Color.blue : (isDark ? Color(white: 0.16) : Color.white).opacity(0.92))
+                        )
+                        .overlay(Circle().strokeBorder(Color.white.opacity(isDark ? 0.35 : 0.7), lineWidth: 0.5))
+                        .offset(
+                            x: (corner == .bottomLeft || corner == .topLeft ? 1 : -1) * badgeSide * 0.34,
+                            y: (corner == .bottomLeft || corner == .bottomRight ? -1 : 1) * badgeSide * 0.34
+                        )
+                }
             }
         )
         .shadow(color: Color.black.opacity(isDark ? 0.38 : 0.16), radius: max(5, 6 * scale), x: 0, y: 2.5)
         .scaleEffect(hoverScale)
         .animation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.76), value: isHovered)
+        .animation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.76), value: isHubExpanded)
         .offset(x: offset.x, y: offset.y)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibleDescription)
-        .accessibilityHint(LocalizationService.shared.localized("corners.action.toggle"))
+        .accessibilityHint(accessibilityHintText)
         .accessibilityAddTraits(.isButton)
+        .help(accessibilityHintText)
         .onHover { hovering in
             isHovered = hovering
         }
@@ -216,10 +262,14 @@ public struct CenterActionBadge: View {
                 .symbolRenderingMode(.hierarchical)
                 .foregroundStyle(LinearGradient(colors: resolvedGradient, startPoint: .top, endPoint: .bottom))
         } else if action == .brightness {
-            Image(systemName: "sun.max.fill")
+            Image(systemName: isBlackoutActive ? "moon.fill" : "sun.max.fill")
                 .font(.system(size: iconSize, weight: .bold))
                 .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(LinearGradient(colors: resolvedGradient, startPoint: .top, endPoint: .bottom))
+                .foregroundStyle(
+                    isBlackoutActive
+                        ? LinearGradient(colors: [Color.indigo, Color.purple], startPoint: .top, endPoint: .bottom)
+                        : LinearGradient(colors: resolvedGradient, startPoint: .top, endPoint: .bottom)
+                )
         } else if action == .keyboardBrightness {
             Image(systemName: isKeyboardSupported ? "keyboard.fill" : "keyboard.badge.ellipsis")
                 .font(.system(size: iconSize, weight: .bold))
@@ -230,8 +280,8 @@ public struct CenterActionBadge: View {
                         : LinearGradient(colors: [Color.secondary, Color.secondary.opacity(0.6)], startPoint: .top, endPoint: .bottom)
                 )
         } else if action == .mediaPlayback {
-            Image(systemName: "music.note")
-                .font(.system(size: iconSize, weight: .bold))
+            Image(systemName: isMediaPlaying ? "pause.fill" : "play.fill")
+                .font(.system(size: iconSize * 0.92, weight: .bold))
                 .symbolRenderingMode(.hierarchical)
                 .foregroundStyle(LinearGradient(colors: resolvedGradient, startPoint: .top, endPoint: .bottom))
         } else {
@@ -269,6 +319,10 @@ public struct CenterActionBadge: View {
             Text(LocalizationService.shared.localized("dial.mute"))
                 .font(.system(size: 9.5 * scale, weight: .heavy, design: .rounded))
                 .foregroundColor(.red)
+        } else if action == .brightness && isBlackoutActive {
+            Text(LocalizationService.shared.localized("hub.display.off"))
+                .font(.system(size: 9.5 * scale, weight: .heavy, design: .rounded))
+                .foregroundColor(.indigo)
         } else if (action == .volume || action == .mediaPlayback), let time = mediaTimeText, !time.isEmpty {
             VStack(spacing: 0.5 * scale) {
                 Text(time)

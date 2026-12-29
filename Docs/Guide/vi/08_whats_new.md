@@ -1,5 +1,18 @@
 # Lịch Sử Phiên Bản & Tính Năng Mới
 
+## Phiên bản 2.28.0 (2026-12-29)
+
+### Ngăn Mở Rộng Corner Quick Hub, Bật/Tắt Bluetooth & Thao Tác Thông Minh Cho Từng Góc
+
+- **Mở Rộng Điều Khiển Âm Thanh & Bluetooth**: Nhấn vào icon loa ở tâm Corner Dial Âm lượng sẽ mở nổi bảng Liquid Glass 2.0 **Quick Hub** ngay cạnh góc màn hình với thanh kéo âm lượng, nút tắt tiếng nhanh, **công tắc bật/tắt Bluetooth** (tải symbol `IOBluetooth` an toàn kèm fallback mở Cài đặt hệ thống), **chọn nguồn âm thanh đầu ra CoreAudio** tự phân loại icon (AirPods, tai nghe, loa trong, màn hình/HDMI, USB), và dải điều khiển nhạc mini.
+- **Tính Năng Thông Minh Khi Nhấn Icon Trung Tâm Ở Mọi Góc**:
+  - **Độ sáng màn hình**: Nhấn để **tắt hẳn ánh sáng (0% Blackout)** và tự nhớ mức sáng cũ để bật lại (tự khôi phục khi nhấn lại, kéo thanh trượt, nhấn phím F2 hoặc thoát app). Nhấn chuột phải hoặc nút vệ tinh để mở bảng chỉnh từng màn hình, preset `25/50/75/100%` và Ngủ màn hình.
+  - **Media / Audio**: Nhấn trực tiếp để **Phát / Tạm dừng** tức thì kèm icon trạng thái trực quan; nhấn chuột phải để mở Quick Hub Âm thanh & Bluetooth.
+  - **Pomodoro, Giữ máy thức & Đèn bàn phím**: Giữ thao tác bật/tắt nhanh khi nhấn trái, đồng thời mở bảng preset chuyên sâu khi nhấn chuột phải hoặc nút vệ tinh.
+- **Vệ Tinh Điều Khiển Mới**: Bổ sung nút vệ tinh mở Quick Hub cho Độ sáng, Đèn bàn phím và trạng thái Âm lượng khi không phát nhạc (vẫn giữ nguyên bộ `-10s / Play-Pause / +10s` khi đang có nhạc).
+
+---
+
 ## Phiên bản 2.27.1 (2026-12-29)
 
 ### Đồng Bộ Góc Thời Gian Thực, Vuốt 2 Ngón Siêu Mượt & Redesign Liquid Glass 2.0

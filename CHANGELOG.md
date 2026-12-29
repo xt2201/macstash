@@ -5,6 +5,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [2.28.0] - 2026-12-29
+
+### Added
+- **Interactive Corner Quick Hub (`CornerQuickHubController`, `CornerQuickHubView`, `CornerQuickHubPolicy`)**:
+  - Clicking the center speaker icon on the Volume corner dial now expands a floating Liquid Glass 2.0 Quick Hub anchored cleanly beside the active corner with system volume slider, quick Mute button, **Bluetooth power toggle** (`BluetoothManager` with safe `IOBluetooth` dynamic symbol loading and System Settings fallback), **CoreAudio output device routing** with smart transport-type icon classification (`AirPods`, `Headphones`, `Bluetooth`, `Built-in`, `Display/HDMI`, `USB`, `Virtual`), and a compact Now Playing mini strip.
+  - Added context-aware floating Quick Hubs for Display (per-display sliders, `25/50/75/100%` presets, Blackout toggle, Sleep Screen), Pomodoro (mode switcher, duration presets, transport controls), Keep Awake (`15m/30m/1h/2h/5h/inf` presets, sleep mode switch), and Keyboard Backlight (`0/25/50/75/100%` presets).
+  - Added full-luminance **Display Blackout (0%)** support in `SoftwareDimmingService`, `CompositeBrightnessService`, and `AppState` (restores previous brightness level on second click, slider drag, hardware F2 press, or app exit).
+  - Added `CornerQuickHubPolicyTests` verifying primary click behaviors, hub kind mapping, audio device classification, visible-frame clamping for all four corners, and center badge hit detection.
+
+### Changed
+- **Smart Center Icon Actions & Right-Click Shortcuts on Corner Dials**:
+  - Volume center click expands Audio & Bluetooth Quick Hub (subtle chevron indicator on rim); right-click performs instant mute/unmute.
+  - Brightness center click toggles Display Blackout (`0%` <-> saved level) with moon/`OFF` badge indicator; right-click or satellite opens Display Quick Hub.
+  - Media center click toggles Play/Pause immediately with live play/pause glyph; right-click opens Audio & Bluetooth Quick Hub.
+  - Timer, Keep Awake, and Keyboard Backlight keep instant primary toggles while exposing expandable Quick Hubs via right-click and dedicated orbital satellites.
+- **Audio Output Device Classification (`AudioManager`)**:
+  - Added `kAudioDevicePropertyTransportType` inspection, category sorting (AirPods/Bluetooth/Headphones above Built-in and Virtual), and optimistic default switching.
+
+---
+
 ## [2.27.1] - 2026-12-29
 
 ### Added

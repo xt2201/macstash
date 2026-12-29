@@ -134,6 +134,53 @@ public final class CompositeBrightnessService: ObservableObject, @unchecked Send
         return success
     }
 
+    /// Applies an explicit zero-luminance blackout for a display (hardware backlight 0.0 on built-in,
+    /// full gamma blackout on external displays). Always paired with safe restore on toggle/exit.
+    public func setBlackout(_ enabled: Bool, for display: DisplayInfo, restoreLevel: Float) async -> Bool {
+        let targetLevel = enabled ? Float(0.0) : BrightnessPolicy.clamp(max(0.08, restoreLevel))
+        let success: Bool
+        if display.isBuiltIn {
+            success = await builtInService.setBrightness(targetLevel, for: display)
+        } else {
+            if enabled {
+                let ddcOff = await ddcService.setBrightness(0.0, for: display)
+                let gammaOff = await softwareService.setBlackout(true, for: display)
+                success = ddcOff || gammaOff
+            } else {
+                _ = await softwareService.setBlackout(false, for: display)
+                let isDDC = await ddcService.isDDCSupported(for: display)
+                if isDDC {
+                    let ddcRestored = await ddcService.setBrightness(targetLevel, for: display)
+                    if ddcRestored {
+                        softwareService.restore(display: display)
+                        success = true
+                    } else {
+                        success = await softwareService.setBrightness(targetLevel, for: display)
+                    }
+                } else {
+                    success = await softwareService.setBrightness(targetLevel, for: display)
+                }
+            }
+        }
+
+        if success {
+            let existing = profileLock.withLock { profiles[display.uuid] }
+            var profile = existing ?? DisplayBrightnessProfile(
+                displayUUID: display.uuid,
+                displayName: display.name,
+                isBuiltIn: display.isBuiltIn
+            )
+            profile.brightnessLevel = targetLevel
+            let updatedProfile = profile
+            DispatchQueue.main.async {
+                self.profileLock.lock()
+                self.profiles[display.uuid] = updatedProfile
+                self.profileLock.unlock()
+            }
+        }
+        return success
+    }
+
     public func restoreAllSoftwareDimming() {
         softwareService.restoreAllDisplays()
     }

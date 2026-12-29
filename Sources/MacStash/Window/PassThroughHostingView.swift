@@ -2,12 +2,32 @@ import AppKit
 import SwiftUI
 import MacStashCore
 
+/// Lightweight observable state driving center-hub press compression and the 0.35s luminous hold ring.
+/// Owned deterministically by `PassThroughHostingView` so tap/hold never gets stuck across panel transitions.
+@MainActor
+public final class CornerHubPressState: ObservableObject {
+    public static let holdThresholdSeconds: TimeInterval = 0.35
+    public static let cancelDistancePoints: CGFloat = 18.0
+
+    @Published public var isPressing: Bool = false
+    @Published public var holdProgress: CGFloat = 0.0
+
+    public init() {}
+
+    public func reset() {
+        if isPressing { isPressing = false }
+        if holdProgress != 0.0 { holdProgress = 0.0 }
+    }
+}
+
 /// An NSView hosting wrapper that implements precise outer-corner dwell detection,
-/// pass-through mouse handling, and formal overlay state machine transitions.
+/// pass-through mouse handling, deterministic AppKit tap/hold on the center hub,
+/// and formal overlay state machine transitions.
 public final class PassThroughHostingView<Content: View>: NSHostingView<Content> {
     public let corner: CornerPosition
     public let displayID: CGDirectDisplayID
     public let screenFrame: NSRect
+    public let pressState: CornerHubPressState
     private let appState: AppState
 
     private var stateMachine: OverlayStateMachine
@@ -16,17 +36,26 @@ public final class PassThroughHostingView<Content: View>: NSHostingView<Content>
     private var dwellTimer: Timer?
     private var hideTimer: Timer?
 
+    // Deterministic center-hub left-mouse tap/hold state machine
+    private var isTrackingCenterPress: Bool = false
+    private var didTriggerCenterHold: Bool = false
+    private var centerMouseDownLocation: NSPoint = .zero
+    private var centerHoldStartUptime: TimeInterval = 0
+    private var centerHoldTimer: Timer?
+
     public init(
         rootView: Content,
         corner: CornerPosition,
         displayID: CGDirectDisplayID,
         screenFrame: NSRect,
-        appState: AppState
+        appState: AppState,
+        pressState: CornerHubPressState = CornerHubPressState()
     ) {
         self.corner = corner
         self.displayID = displayID
         self.screenFrame = screenFrame
         self.appState = appState
+        self.pressState = pressState
         self.stateMachine = OverlayStateMachine(
             dwellDelaySeconds: appState.cornerDwellDelay,
             hideDelaySeconds: appState.settings.cornerHideDelaySeconds
@@ -49,7 +78,68 @@ public final class PassThroughHostingView<Content: View>: NSHostingView<Content>
         return true
     }
 
+    public override func mouseDown(with event: NSEvent) {
+        guard appState.isEnabled,
+              appState.isCornerDialsEnabled,
+              appState.activeCorner == corner,
+              appState.activeDisplayID == displayID else {
+            super.mouseDown(with: event)
+            return
+        }
+
+        let action = appState.action(for: corner)
+        guard action != .none else {
+            super.mouseDown(with: event)
+            return
+        }
+
+        let mouseLoc = NSEvent.mouseLocation
+        if CornerQuickHubPolicy.isPointInCenterBadge(
+            point: mouseLoc,
+            corner: corner,
+            screenFrame: screenFrame,
+            dialSize: appState.settings.dialRadiusPoints,
+            hitPadding: 8.0
+        ) {
+            beginCenterPress(at: mouseLoc, action: action)
+            return
+        }
+
+        super.mouseDown(with: event)
+    }
+
+    public override func mouseDragged(with event: NSEvent) {
+        guard isTrackingCenterPress else {
+            super.mouseDragged(with: event)
+            return
+        }
+        let dist = hypot(NSEvent.mouseLocation.x - centerMouseDownLocation.x, NSEvent.mouseLocation.y - centerMouseDownLocation.y)
+        if dist > CornerHubPressState.cancelDistancePoints {
+            cancelCenterPress()
+        }
+    }
+
+    public override func mouseUp(with event: NSEvent) {
+        guard isTrackingCenterPress else {
+            super.mouseUp(with: event)
+            return
+        }
+
+        let shouldTap = !didTriggerCenterHold
+        let action = appState.action(for: corner)
+        cancelCenterPress()
+
+        if shouldTap && action != .none {
+            ScreenManager.shared.handleCenterHubPrimaryClick(
+                action: action,
+                corner: corner,
+                displayID: displayID
+            )
+        }
+    }
+
     public override func rightMouseDown(with event: NSEvent) {
+        cancelCenterPress()
         guard appState.isEnabled,
               appState.isCornerDialsEnabled,
               appState.activeCorner == corner,
@@ -77,6 +167,48 @@ public final class PassThroughHostingView<Content: View>: NSHostingView<Content>
         }
 
         super.rightMouseDown(with: event)
+    }
+
+    private func beginCenterPress(at screenPoint: NSPoint, action: ControlAction) {
+        cancelCenterPress()
+        isTrackingCenterPress = true
+        didTriggerCenterHold = false
+        centerMouseDownLocation = screenPoint
+        pressState.isPressing = true
+        pressState.holdProgress = 0.0
+
+        guard CornerQuickHubPolicy.quickHubKind(for: action) != nil else {
+            return
+        }
+
+        centerHoldStartUptime = ProcessInfo.processInfo.systemUptime
+        let timer = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self, self.isTrackingCenterPress, !self.didTriggerCenterHold else { return }
+                let elapsed = ProcessInfo.processInfo.systemUptime - self.centerHoldStartUptime
+                self.pressState.holdProgress = CGFloat(min(1.0, elapsed / CornerHubPressState.holdThresholdSeconds))
+
+                if elapsed >= CornerHubPressState.holdThresholdSeconds {
+                    self.didTriggerCenterHold = true
+                    self.centerHoldTimer?.invalidate()
+                    self.centerHoldTimer = nil
+                    self.pressState.reset()
+                    if let kind = CornerQuickHubPolicy.quickHubKind(for: action) {
+                        ScreenManager.shared.toggleQuickHub(kind, corner: self.corner, displayID: self.displayID)
+                    }
+                }
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        centerHoldTimer = timer
+    }
+
+    private func cancelCenterPress() {
+        centerHoldTimer?.invalidate()
+        centerHoldTimer = nil
+        isTrackingCenterPress = false
+        didTriggerCenterHold = false
+        pressState.reset()
     }
 
     public override func hitTest(_ point: NSPoint) -> NSView? {
@@ -217,6 +349,7 @@ public final class PassThroughHostingView<Content: View>: NSHostingView<Content>
     }
 
     public func reset(reason: ResetReason) {
+        cancelCenterPress()
         dwellTimer?.invalidate()
         dwellTimer = nil
         hideTimer?.invalidate()

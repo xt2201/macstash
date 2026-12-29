@@ -1,5 +1,15 @@
 # Lịch Sử Phiên Bản & Tính Năng Mới
 
+## Phiên bản 2.30.1 (2026-12-29)
+
+### Khắc Phục Triệt Để Kẹt Bấm Lại, Chồng Lấn Edge Slider & Co Giãn Động Quick Hub
+
+- **Bấm Lại / Giữ Mượt Mà 100%**: Chuyển cơ chế chạm (`Tắt tiếng / Tắt sáng 0% / Phát-Tạm dừng`) và nhấn giữ `0.35s` ở vòng tròn trung tâm sang state machine AppKit chuẩn xác trong `PassThroughHostingView` (`CornerHubPressState`), triệt tiêu lỗi kẹt thao tác sau khi mở Quick Hub.
+- **Chống Chồng Lấn Tuyệt Đối Với Edge Slider**: Tự động ẩn và chặn Edge Slider bật đè khi Corner Dial hoặc Quick Hub đang mở; bổ sung tự chuyển xếp dọc trên màn hình hẹp hoặc khi đặt kích thước dial lớn.
+- **Co Giãn Động & Chống Race Khi Đóng/Mở Nhanh**: Thêm `presentationGeneration` tránh animation đóng cũ ẩn nhầm Quick Hub mới mở và tự cập nhật chiều cao bảng khi mở mục `Ảo` hoặc tải xong chip Bluetooth.
+
+---
+
 ## Phiên bản 2.30.0 (2026-12-29)
 
 ### Nhấn Giữ 0.35s Mở Quick Hub, Chạm Để Bật/Tắt Đồng Nhất & Bố Cục Không Chồng Lấn

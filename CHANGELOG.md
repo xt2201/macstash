@@ -5,6 +5,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [2.30.1] - 2026-12-29
+
+### Fixed
+- **Locked-Out Center Hub Clicks After Hold (`PassThroughHostingView`, `CornerHubPressState`)**:
+  - Replaced the nested SwiftUI `DragGesture(minimumDistance: 0)` on `CenterActionBadge` with a deterministic AppKit `mouseDown`/`mouseDragged`/`mouseUp` state machine inside `PassThroughHostingView`. Eliminates the state lock where interrupting a `0.35s` hold left `didTriggerCenterHold == true` and blocked all future taps/holds.
+- **Quick Hub vs. Edge Slider / Narrow-Screen Overlap (`ScreenManager`, `CornerQuickHubPolicy`)**:
+  - Enforced mutual exclusion between Edge Sliders and active Corner Dials / Quick Hubs so Edge Sliders never open on top of an expanded Quick Hub and dismiss immediately when activating a dial or Quick Hub.
+  - Added automatic vertical fallback in `CornerQuickHubPolicy.panelFrame` when horizontal space beside a large dial is insufficient on narrow displays.
+- **Quick Hub Fade-Out Race & Dynamic Resize (`CornerQuickHubController`)**:
+  - Added `presentationGeneration` guarding to prevent stale fade-out completion blocks from hiding a freshly reopened Quick Hub, and wired `refreshLayout()` when toggling virtual audio devices or loading paired Bluetooth devices asynchronously.
+- **Swift 6 Concurrency Warning (`BluetoothManager`)**:
+  - Captured immutable snapshots before crossing into `Task { @MainActor in ... }` to eliminate `SendingRisksDataRace` warning.
+
+---
+
 ## [2.30.0] - 2026-12-29
 
 ### Added

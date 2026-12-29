@@ -91,6 +91,7 @@ struct CornerAudioHubSection: View {
                                 withAnimation(.easeInOut(duration: 0.16)) {
                                     showVirtualDevices.toggle()
                                 }
+                                CornerQuickHubController.shared.refreshLayout()
                             }) {
                                 HStack(spacing: 3) {
                                     Text("\(appState.localized("hub.audio.virtual")) (\(virtualOutputDevices.count))")
@@ -134,6 +135,12 @@ struct CornerAudioHubSection: View {
                     .frame(height: 0.5)
                 nowPlayingStrip
             }
+        }
+        .onChange(of: bluetooth.pairedAudioDevices) { _, _ in
+            CornerQuickHubController.shared.refreshLayout()
+        }
+        .onChange(of: audio.outputDevices) { _, _ in
+            CornerQuickHubController.shared.refreshLayout()
         }
     }
 

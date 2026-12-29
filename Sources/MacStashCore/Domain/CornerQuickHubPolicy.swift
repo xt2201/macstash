@@ -154,8 +154,9 @@ public enum CornerQuickHubPolicy {
     }
 
     /// Computes the AppKit global frame for a floating Corner Quick Hub panel anchored cleanly
-    /// outside the active corner dial's outer perimeter (`dialSize + dialGap`) so there is zero
-    /// geometric overlap with the dial, satellites, or edge sliders.
+    /// outside the active corner dial's outer perimeter (`dialSize + dialGap`).
+    /// If horizontal room is insufficient on a narrow display or very large dial, automatically
+    /// falls back to stacking vertically outside the dial so there is zero overlap.
     public static func panelFrame(
         corner: CornerPosition,
         dialSize: CGFloat,
@@ -170,23 +171,35 @@ public enum CornerQuickHubPolicy {
         let safeYMin = visibleFrame.minY + edgeMargin
         let safeYMax = max(safeYMin, visibleFrame.maxY - panelSize.height - edgeMargin)
 
-        let horizontalClearance = dialSize + dialGap
+        let clearance = dialSize + dialGap
+        let isLeft = (corner == .bottomLeft || corner == .topLeft)
+        let isBottom = (corner == .bottomLeft || corner == .bottomRight)
+
+        let horizontalFits: Bool = {
+            if isLeft {
+                return (screenFrame.minX + clearance + panelSize.width) <= (visibleFrame.maxX - edgeMargin)
+            } else {
+                return (screenFrame.maxX - clearance - panelSize.width) >= (visibleFrame.minX + edgeMargin)
+            }
+        }()
 
         let rawX: CGFloat
         let rawY: CGFloat
-        switch corner {
-        case .bottomLeft:
-            rawX = screenFrame.minX + horizontalClearance
-            rawY = visibleFrame.minY + edgeMargin
-        case .bottomRight:
-            rawX = screenFrame.maxX - horizontalClearance - panelSize.width
-            rawY = visibleFrame.minY + edgeMargin
-        case .topLeft:
-            rawX = screenFrame.minX + horizontalClearance
-            rawY = visibleFrame.maxY - edgeMargin - panelSize.height
-        case .topRight:
-            rawX = screenFrame.maxX - horizontalClearance - panelSize.width
-            rawY = visibleFrame.maxY - edgeMargin - panelSize.height
+        if horizontalFits {
+            rawX = isLeft
+                ? (screenFrame.minX + clearance)
+                : (screenFrame.maxX - clearance - panelSize.width)
+            rawY = isBottom
+                ? (visibleFrame.minY + edgeMargin)
+                : (visibleFrame.maxY - edgeMargin - panelSize.height)
+        } else {
+            // Vertical fallback on very narrow screens / huge dials
+            rawX = isLeft
+                ? (visibleFrame.minX + edgeMargin)
+                : (visibleFrame.maxX - edgeMargin - panelSize.width)
+            rawY = isBottom
+                ? (screenFrame.minY + clearance)
+                : (screenFrame.maxY - clearance - panelSize.height)
         }
 
         let clampedX = min(max(rawX, safeXMin), safeXMax)

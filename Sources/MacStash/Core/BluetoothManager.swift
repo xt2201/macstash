@@ -4,7 +4,7 @@ import AppKit
 import Darwin
 import MacStashCore
 
-public struct BluetoothAudioDeviceInfo: Identifiable, Equatable {
+public struct BluetoothAudioDeviceInfo: Identifiable, Equatable, Sendable {
     public let id: String
     public let name: String
     public let isConnected: Bool
@@ -121,12 +121,14 @@ public final class BluetoothManager: ObservableObject {
                 }
             }
 
+            let finalConnected = connectedList
+            let finalPaired = allAudioList
             Task { @MainActor [weak self] in
                 guard let self = self else { return }
                 self.isPoweredOn = powered
                 if allowPairedQuery || !powered {
-                    self.connectedAudioDevices = connectedList
-                    self.pairedAudioDevices = allAudioList
+                    self.connectedAudioDevices = finalConnected
+                    self.pairedAudioDevices = finalPaired
                 }
                 if powered {
                     self.statusNote = nil

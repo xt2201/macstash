@@ -4,7 +4,7 @@ import MacStashCore
 
 /// Dedicated floating panel controller for Corner Dial Quick Hubs (Audio/Bluetooth, Display/Blackout,
 /// Pomodoro, Keep Awake, Keyboard Backlight). Uses a non-activating Liquid Glass panel anchored cleanly
-/// beside the active corner dial without inflating or clipping the corner panel bounds.
+/// outside the active corner dial with generation-guarded fade transitions and live size updates.
 @MainActor
 public final class CornerQuickHubController {
     public static let shared = CornerQuickHubController()
@@ -14,7 +14,9 @@ public final class CornerQuickHubController {
     private var currentCorner: CornerPosition?
     private var currentDisplayID: CGDirectDisplayID = 0
     private var currentKind: CornerQuickHubKind?
+    private var currentScreen: NSScreen?
     private var escapeMonitor: Any?
+    private var presentationGeneration: Int = 0
 
     public var isPresented: Bool {
         guard let panel = panel else { return false }
@@ -50,9 +52,13 @@ public final class CornerQuickHubController {
         screen: NSScreen,
         appState: AppState
     ) {
+        presentationGeneration += 1
+        let gen = presentationGeneration
+
         currentKind = kind
         currentCorner = corner
         currentDisplayID = displayID
+        currentScreen = screen
         appState.activeQuickHub = kind
         appState.activeQuickHubCorner = corner
         appState.activeQuickHubDisplayID = displayID
@@ -92,25 +98,9 @@ public final class CornerQuickHubController {
         p.contentView = hosting
         self.hostingView = hosting
 
-        hosting.layoutSubtreeIfNeeded()
-        let fitted = hosting.fittingSize
-        let panelSize = CGSize(
-            width: max(314, fitted.width),
-            height: max(180, min(460, fitted.height))
-        )
-
-        let targetFrame = CornerQuickHubPolicy.panelFrame(
-            corner: corner,
-            dialSize: appState.settings.dialRadiusPoints,
-            panelSize: panelSize,
-            screenFrame: screen.frame,
-            visibleFrame: screen.visibleFrame,
-            edgeMargin: 10.0,
-            dialGap: 10.0
-        )
+        applyFittedFrame(animate: false)
 
         let reduceMotion = appState.settings.respectReduceMotion && NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        p.setFrame(targetFrame, display: true)
         p.ignoresMouseEvents = false
 
         if reduceMotion {
@@ -120,7 +110,7 @@ public final class CornerQuickHubController {
             p.alphaValue = 0.0
             p.orderFrontRegardless()
             NSAnimationContext.runAnimationGroup { ctx in
-                ctx.duration = 0.20
+                ctx.duration = 0.18
                 ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
                 p.animator().alphaValue = 1.0
             }
@@ -129,13 +119,62 @@ public final class CornerQuickHubController {
         installEscapeMonitor()
         appState.haptics.performBoundaryClick(intensity: appState.effectiveHapticIntensity)
         appState.sound.playAccent(enabled: appState.isSoundEnabled)
+
+        // Re-measure cleanly on next tick in case async state populated content during appear
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { [weak self] in
+            guard let self, self.presentationGeneration == gen, self.isPresented else { return }
+            self.applyFittedFrame(animate: true)
+        }
+    }
+
+    /// Recomputes and animates the panel frame whenever dynamic sections expand/collapse (e.g. Virtual drivers, Bluetooth chips).
+    public func refreshLayout() {
+        guard isPresented else { return }
+        DispatchQueue.main.async { [weak self] in
+            self?.applyFittedFrame(animate: true)
+        }
+    }
+
+    private func applyFittedFrame(animate: Bool) {
+        guard let p = panel,
+              let hosting = hostingView,
+              let corner = currentCorner,
+              let screen = currentScreen ?? NSScreen.main else { return }
+
+        hosting.layoutSubtreeIfNeeded()
+        let fitted = hosting.fittingSize
+        let panelSize = CGSize(
+            width: max(314, fitted.width),
+            height: max(180, min(520, fitted.height))
+        )
+
+        let targetFrame = CornerQuickHubPolicy.panelFrame(
+            corner: corner,
+            dialSize: AppState.shared.settings.dialRadiusPoints,
+            panelSize: panelSize,
+            screenFrame: screen.frame,
+            visibleFrame: screen.visibleFrame,
+            edgeMargin: 10.0,
+            dialGap: 10.0
+        )
+
+        if abs(p.frame.width - targetFrame.width) > 1.0
+            || abs(p.frame.height - targetFrame.height) > 1.0
+            || abs(p.frame.minX - targetFrame.minX) > 1.0
+            || abs(p.frame.minY - targetFrame.minY) > 1.0 {
+            p.setFrame(targetFrame, display: true, animate: animate)
+        }
     }
 
     public func dismiss() {
+        presentationGeneration += 1
+        let gen = presentationGeneration
+
         removeEscapeMonitor()
         currentKind = nil
         currentCorner = nil
         currentDisplayID = 0
+        currentScreen = nil
         AppState.shared.activeQuickHub = nil
         AppState.shared.activeQuickHubCorner = nil
         AppState.shared.activeQuickHubDisplayID = 0
@@ -151,8 +190,9 @@ public final class CornerQuickHubController {
                 ctx.duration = 0.14
                 ctx.timingFunction = CAMediaTimingFunction(name: .easeIn)
                 p.animator().alphaValue = 0.0
-            }, completionHandler: { [weak p] in
+            }, completionHandler: { [weak self, weak p] in
                 Task { @MainActor in
+                    guard let self, self.presentationGeneration == gen else { return }
                     p?.orderOut(nil)
                     p?.alphaValue = 1.0
                 }

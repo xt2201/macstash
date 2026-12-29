@@ -1,5 +1,15 @@
 # Release Notes & Changelog
 
+## Version 2.30.1 (2026-12-29)
+
+### Reliability Fixes: Tap/Hold State Machine, Zero-Overlap Enforcement & Dynamic Resizing
+
+- **Reliable Repeated Taps & Holds**: Moved center badge tap (`Mute / Blackout / Play-Pause`) and `0.35s` press-and-hold detection from nested SwiftUI gestures into a deterministic AppKit state machine (`PassThroughHostingView` + `CornerHubPressState`) so clicks never lock up after opening the Quick Hub.
+- **Mutual Exclusion Against Edge Slider Overlap**: Edge Sliders now dismiss cleanly when a Corner Dial or Quick Hub opens and stay suppressed while the hub is visible. Added automatic vertical fallback layout for narrow displays / large dials.
+- **Dynamic Quick Hub Sizing & Fade Race Fix**: Added generation-guarded dismissal animations and live panel height resizing when expanding `Virtual` audio drivers or loading paired Bluetooth chips.
+
+---
+
 ## Version 2.30.0 (2026-12-29)
 
 ### Press-and-Hold Quick Hub, Unified Tap-to-Toggle & Zero-Overlap Audio Controls

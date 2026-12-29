@@ -133,6 +133,23 @@ public enum CornerQuickHubPolicyTests {
                 "Quick hub stays horizontally clear of corner dial for \(corner.rawValue)"
             )
         }
+
+        // Narrow screen fallback: vertical clearance prevents clamping back onto the corner dial
+        let narrowScreen = CGRect(x: 0, y: 0, width: 520, height: 800)
+        let narrowVisible = CGRect(x: 0, y: 40, width: 520, height: 736)
+        let narrowRect = CornerQuickHubPolicy.panelFrame(
+            corner: .bottomLeft,
+            dialSize: 220,
+            panelSize: panelSize,
+            screenFrame: narrowScreen,
+            visibleFrame: narrowVisible,
+            edgeMargin: 10,
+            dialGap: 10
+        )
+        TestAssertion.assertTrue(
+            narrowRect.minY >= narrowScreen.minY + 220 + 9.9,
+            "Narrow display stacks Quick Hub vertically clear of large corner dial"
+        )
     }
 
     private static func testCenterBadgeHitDetection() {

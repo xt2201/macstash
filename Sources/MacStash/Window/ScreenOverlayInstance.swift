@@ -124,13 +124,15 @@ public final class ScreenOverlayInstance {
             let panelRect = cornerRect(for: corner, in: frame)
             let panel = makeFloatingPanel(contentRect: panelRect)
 
-            let dialView = CornerDialView(appState: appState, corner: corner, displayID: displayID)
+            let pressState = CornerHubPressState()
+            let dialView = CornerDialView(appState: appState, corner: corner, displayID: displayID, pressState: pressState)
             let hostingView = PassThroughHostingView(
                 rootView: dialView,
                 corner: corner,
                 displayID: displayID,
                 screenFrame: frame,
-                appState: appState
+                appState: appState,
+                pressState: pressState
             )
 
             panel.contentView = hostingView
@@ -218,12 +220,14 @@ public final class ScreenOverlayInstance {
             let rect = cornerRect(for: corner, in: frame)
             panel.setFrame(rect, display: true)
             if let existingView = passThroughViews[corner], existingView.screenFrame != frame {
+                let pressState = CornerHubPressState()
                 let updatedView = PassThroughHostingView(
-                    rootView: CornerDialView(appState: appState, corner: corner, displayID: displayID),
+                    rootView: CornerDialView(appState: appState, corner: corner, displayID: displayID, pressState: pressState),
                     corner: corner,
                     displayID: displayID,
                     screenFrame: frame,
-                    appState: appState
+                    appState: appState,
+                    pressState: pressState
                 )
                 panel.contentView = updatedView
                 passThroughViews[corner] = updatedView

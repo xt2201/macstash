@@ -435,6 +435,19 @@ public final class ScreenManager: ObservableObject {
     private func updateEdgePanelsInteractivity(mouseLoc: NSPoint, isDragging: Bool) {
         guard appState.isEnabled else { return }
 
+        // Mutual exclusion: never open or keep Edge Sliders overlapping an active Corner Dial or Quick Hub
+        if appState.activeCorner != nil || CornerQuickHubController.shared.isPresented {
+            cancelPendingEdgeDwell(edge: .left)
+            cancelPendingEdgeDwell(edge: .right)
+            if appState.isLeftSliderActive { dismissEdgeSlider(edge: .left) }
+            if appState.isRightSliderActive { dismissEdgeSlider(edge: .right) }
+            for instance in instances.values {
+                instance.setEdgeInteractive(false, for: .left)
+                instance.setEdgeInteractive(false, for: .right)
+            }
+            return
+        }
+
         // Edge Slider Interactivity (Dual Edge Sliders)
         if appState.isEdgeSlidersEnabled {
             let allFrames = NSScreen.screens.map { $0.frame }
@@ -750,6 +763,9 @@ public final class ScreenManager: ObservableObject {
 
     public func activateDial(corner: CornerPosition, displayID: CGDirectDisplayID) {
         AppLogger.hotcorner.info("Activating corner dial at \(corner.rawValue) on display \(displayID)")
+        // Dismiss any active Edge Slider so it never overlaps the Corner Dial or Quick Hub
+        if appState.isLeftSliderActive { dismissEdgeSlider(edge: .left) }
+        if appState.isRightSliderActive { dismissEdgeSlider(edge: .right) }
         appState.syncHardwareState(force: true)
         let action = appState.action(for: corner)
         if action == .mediaPlayback || action == .volume {
@@ -782,6 +798,8 @@ public final class ScreenManager: ObservableObject {
 
     public func toggleQuickHub(_ kind: CornerQuickHubKind, corner: CornerPosition, displayID: CGDirectDisplayID) {
         guard let screen = instances[displayID]?.screen ?? NSScreen.main else { return }
+        if appState.isLeftSliderActive { dismissEdgeSlider(edge: .left) }
+        if appState.isRightSliderActive { dismissEdgeSlider(edge: .right) }
         hideWorkItem?.cancel()
         hideWorkItem = nil
         CornerQuickHubController.shared.toggle(

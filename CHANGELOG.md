@@ -5,6 +5,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [2.30.0] - 2026-12-29
+
+### Added
+- **Press-and-Hold Center Hub Expansion (`0.35s` Luminous Ring)**:
+  - Pressing and holding any corner dial's center badge smoothly compresses it (`0.94x`) and fills a progressive luminous ring around the rim over `0.35s`, then expands its context-aware Quick Hub with a haptic detent.
+- **Paired Bluetooth Audio Quick-Connect Chips (`BluetoothManager`)**:
+  - Added `pairedAudioDevices` discovery (only queried when opening the Audio Quick Hub) and `toggleDeviceConnection(address:)` to connect or disconnect paired Bluetooth headphones/speakers directly from the Quick Hub.
+
+### Changed
+- **Unified Tap-to-Toggle Across All Corners (`CornerQuickHubPolicy`, `CenterActionBadge`)**:
+  - Removed the `^` chevron badge from the Volume center hub; tapping any corner center icon now triggers its primary instant toggle (Mute/Unmute for Volume, Blackout for Brightness, Play/Pause for Media, Start/Pause for Pomodoro, Keep Awake, Keyboard Backlight), while press-and-hold (`0.35s`) or right-click opens the Quick Hub.
+- **Non-Overlapping Quick Hub Placement & Virtual Audio Grouping**:
+  - Repositioned `CornerQuickHubPolicy.panelFrame` cleanly outside `dialSize + dialGap` so the Quick Hub never overlaps the corner dial or edge slider.
+  - Grouped virtual audio drivers (Teams, Messenger Loopback, BlackHole) under a collapsible `Virtual` pill so physical speakers, AirPods, and Bluetooth devices remain front and center.
+
+---
+
 ## [2.29.0] - 2026-12-29
 
 ### Added

@@ -11,6 +11,15 @@ struct CornerAudioHubSection: View {
     @ObservedObject var audio: AudioManager
     @ObservedObject var bluetooth: BluetoothManager
     @ObservedObject var nowPlaying: NowPlayingManager
+    @State private var showVirtualDevices: Bool = false
+
+    private var primaryOutputDevices: [AudioDeviceItem] {
+        audio.outputDevices.filter { $0.category != .virtual || $0.isDefault }
+    }
+
+    private var virtualOutputDevices: [AudioDeviceItem] {
+        audio.outputDevices.filter { $0.category == .virtual && !$0.isDefault }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -57,7 +66,18 @@ struct CornerAudioHubSection: View {
                 }
             }
 
-            // 3. Output Device Picker
+            // 3. Paired Bluetooth Quick Connect Chips (when Bluetooth is on)
+            if bluetooth.isPoweredOn && !bluetooth.pairedAudioDevices.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 5) {
+                        ForEach(bluetooth.pairedAudioDevices) { bt in
+                            pairedBluetoothChip(bt)
+                        }
+                    }
+                }
+            }
+
+            // 4. Output Device Picker (Real devices first, virtual drivers collapsed cleanly)
             if !audio.outputDevices.isEmpty {
                 VStack(alignment: .leading, spacing: 5) {
                     HStack {
@@ -66,9 +86,27 @@ struct CornerAudioHubSection: View {
                             .tracking(0.5)
                             .foregroundColor(.secondary)
                         Spacer()
+                        if !virtualOutputDevices.isEmpty {
+                            Button(action: {
+                                withAnimation(.easeInOut(duration: 0.16)) {
+                                    showVirtualDevices.toggle()
+                                }
+                            }) {
+                                HStack(spacing: 3) {
+                                    Text("\(appState.localized("hub.audio.virtual")) (\(virtualOutputDevices.count))")
+                                    Image(systemName: showVirtualDevices ? "chevron.up" : "chevron.down")
+                                }
+                                .font(.system(size: 9, weight: .semibold))
+                                .foregroundColor(.secondary)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(Capsule().fill(Color.primary.opacity(0.06)))
+                            }
+                            .buttonStyle(.plain)
+                        }
                         Button(action: {
                             audio.refreshOutputDevices()
-                            bluetooth.refreshState()
+                            bluetooth.refreshState(includePairedDevices: true)
                         }) {
                             Image(systemName: "arrow.clockwise")
                                 .font(.system(size: 9, weight: .bold))
@@ -77,14 +115,15 @@ struct CornerAudioHubSection: View {
                         .buttonStyle(.plain)
                     }
 
-                    ScrollView(.vertical, showsIndicators: audio.outputDevices.count > 4) {
+                    let visibleList = showVirtualDevices ? (primaryOutputDevices + virtualOutputDevices) : primaryOutputDevices
+                    ScrollView(.vertical, showsIndicators: visibleList.count > 4) {
                         VStack(spacing: 3) {
-                            ForEach(audio.outputDevices) { dev in
+                            ForEach(visibleList) { dev in
                                 outputDeviceRow(dev)
                             }
                         }
                     }
-                    .frame(maxHeight: min(CGFloat(audio.outputDevices.count) * 34.0, 138.0))
+                    .frame(maxHeight: min(CGFloat(visibleList.count) * 34.0, 140.0))
                 }
             }
 
@@ -177,6 +216,40 @@ struct CornerAudioHubSection: View {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .strokeBorder(isOn ? Color.blue.opacity(0.28) : DSBorder.subtle(for: colorScheme), lineWidth: 0.7)
         )
+    }
+
+    private func pairedBluetoothChip(_ dev: BluetoothAudioDeviceInfo) -> some View {
+        let isBusy = bluetooth.busyDeviceAddress == dev.id
+        return Button(action: {
+            bluetooth.toggleDeviceConnection(address: dev.id)
+            appState.haptics.performDetentTick(intensity: appState.effectiveHapticIntensity)
+        }) {
+            HStack(spacing: 5) {
+                if isBusy {
+                    ProgressView().controlSize(.mini).scaleEffect(0.65)
+                } else {
+                    Circle()
+                        .fill(dev.isConnected ? Color.green : Color.secondary.opacity(0.45))
+                        .frame(width: 6, height: 6)
+                }
+                Text(dev.name)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundColor(dev.isConnected ? .primary : .secondary)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(dev.isConnected ? Color.blue.opacity(colorScheme == .dark ? 0.16 : 0.10) : DSSurface.pillChipFill(for: colorScheme))
+            )
+            .overlay(
+                Capsule(style: .continuous)
+                    .strokeBorder(dev.isConnected ? Color.blue.opacity(0.32) : DSBorder.subtle(for: colorScheme), lineWidth: 0.6)
+            )
+        }
+        .buttonStyle(.plain)
+        .disabled(isBusy)
     }
 
     private func outputDeviceRow(_ dev: AudioDeviceItem) -> some View {

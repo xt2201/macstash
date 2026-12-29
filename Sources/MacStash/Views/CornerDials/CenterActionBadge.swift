@@ -27,6 +27,8 @@ public struct CenterActionBadge: View {
     public let isHubExpanded: Bool
     public let isBlackoutActive: Bool
     public let isMediaPlaying: Bool
+    public let isPressing: Bool
+    public let holdProgress: CGFloat
 
     @State private var isHovered: Bool = false
 
@@ -52,7 +54,9 @@ public struct CenterActionBadge: View {
         isScrubbing: Bool = false,
         isHubExpanded: Bool = false,
         isBlackoutActive: Bool = false,
-        isMediaPlaying: Bool = false
+        isMediaPlaying: Bool = false,
+        isPressing: Bool = false,
+        holdProgress: CGFloat = 0.0
     ) {
         self.action = action
         self.corner = corner
@@ -76,6 +80,8 @@ public struct CenterActionBadge: View {
         self.isHubExpanded = isHubExpanded
         self.isBlackoutActive = isBlackoutActive
         self.isMediaPlaying = isMediaPlaying
+        self.isPressing = isPressing
+        self.holdProgress = holdProgress
     }
 
     private var reduceMotion: Bool {
@@ -131,7 +137,14 @@ public struct CenterActionBadge: View {
         }()
         let ringWidth = max(1.8, 2.2 * scale)
         let ringInset = max(2.8, 3.2 * scale)
-        let hoverScale: CGFloat = (isHovered && !reduceMotion) ? 1.055 : (isHubExpanded && !reduceMotion ? 1.04 : 1.0)
+        let clampedHold = max(0.0, min(1.0, holdProgress))
+        let interactionScale: CGFloat = {
+            guard !reduceMotion else { return 1.0 }
+            if isPressing { return 0.94 }
+            if isHovered { return 1.055 }
+            if isHubExpanded { return 1.04 }
+            return 1.0
+        }()
 
         VStack(spacing: 1.5 * scale) {
             actionIconView(scale: scale)
@@ -199,26 +212,27 @@ public struct CenterActionBadge: View {
                         lineWidth: (isHovered || isScrubbing || isHubExpanded) ? 1.6 : 1.0
                     )
 
-                // Subtle expand indicator pill for Volume hub (hints click expands Audio & Bluetooth)
-                if action == .volume {
-                    Image(systemName: isHubExpanded ? "chevron.down" : "chevron.up")
-                        .font(.system(size: max(5.5, 6.2 * scale), weight: .black))
-                        .foregroundColor(isHubExpanded ? .white : (isHovered ? .blue : .secondary.opacity(0.75)))
-                        .frame(width: max(11, 13 * scale), height: max(11, 13 * scale))
-                        .background(
-                            Circle()
-                                .fill(isHubExpanded ? Color.blue : (isDark ? Color(white: 0.16) : Color.white).opacity(0.92))
+                // Progressive luminous hold ring when pressing & holding (0.35s) to expand Quick Hub
+                if clampedHold > 0.01 {
+                    Circle()
+                        .inset(by: 0.8)
+                        .trim(from: 0, to: clampedHold)
+                        .stroke(
+                            LinearGradient(
+                                colors: [Color.white, ringColors.first ?? .accentColor],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            style: StrokeStyle(lineWidth: max(2.4, 2.8 * scale), lineCap: .round)
                         )
-                        .overlay(Circle().strokeBorder(Color.white.opacity(isDark ? 0.35 : 0.7), lineWidth: 0.5))
-                        .offset(
-                            x: (corner == .bottomLeft || corner == .topLeft ? 1 : -1) * badgeSide * 0.34,
-                            y: (corner == .bottomLeft || corner == .bottomRight ? -1 : 1) * badgeSide * 0.34
-                        )
+                        .rotationEffect(.degrees(-90))
+                        .shadow(color: (ringColors.first ?? .accentColor).opacity(0.6), radius: 4)
                 }
             }
         )
         .shadow(color: Color.black.opacity(isDark ? 0.38 : 0.16), radius: max(5, 6 * scale), x: 0, y: 2.5)
-        .scaleEffect(hoverScale)
+        .scaleEffect(interactionScale)
+        .animation(reduceMotion ? nil : .spring(response: 0.18, dampingFraction: 0.78), value: isPressing)
         .animation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.76), value: isHovered)
         .animation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.76), value: isHubExpanded)
         .offset(x: offset.x, y: offset.y)

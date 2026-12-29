@@ -14,8 +14,8 @@ public enum CornerQuickHubPolicyTests {
     private static func testPrimaryClickBehaviors() {
         TestAssertion.assertEqual(
             CornerQuickHubPolicy.primaryClickBehavior(for: .volume),
-            .expandQuickHub(.audio),
-            "Volume center badge expands Audio & Bluetooth Quick Hub"
+            .toggleMute,
+            "Volume center badge tap toggles mute/unmute immediately"
         )
         TestAssertion.assertEqual(
             CornerQuickHubPolicy.primaryClickBehavior(for: .brightness),
@@ -122,6 +122,15 @@ public enum CornerQuickHubPolicyTests {
             TestAssertion.assertTrue(
                 rect.minY >= visible.minY + 8 - 0.01 && rect.maxY <= visible.maxY - 8 + 0.01,
                 "Quick hub Y stays inside visibleFrame for \(corner.rawValue)"
+            )
+
+            // Verify zero overlap with the quarter-circle corner dial
+            let dialSize: CGFloat = 165
+            let vertexX: CGFloat = (corner == .bottomLeft || corner == .topLeft) ? screen.minX : screen.maxX
+            let nearestX = (corner == .bottomLeft || corner == .topLeft) ? rect.minX : (vertexX - rect.maxX) + vertexX
+            TestAssertion.assertTrue(
+                abs(nearestX - vertexX) >= dialSize + 7.9,
+                "Quick hub stays horizontally clear of corner dial for \(corner.rawValue)"
             )
         }
     }

@@ -25,6 +25,8 @@ public final class BluetoothManager: ObservableObject {
     @Published public private(set) var isControlAvailable: Bool = false
     @Published public private(set) var isToggling: Bool = false
     @Published public private(set) var connectedAudioDevices: [BluetoothAudioDeviceInfo] = []
+    @Published public private(set) var pairedAudioDevices: [BluetoothAudioDeviceInfo] = []
+    @Published public private(set) var busyDeviceAddress: String? = nil
     @Published public private(set) var statusNote: String? = nil
 
     private var getPowerStateFn: BTGetPowerStateFn?
@@ -93,22 +95,29 @@ public final class BluetoothManager: ObservableObject {
                 powered = false
             }
 
-            var audioList: [BluetoothAudioDeviceInfo] = []
+            var connectedList: [BluetoothAudioDeviceInfo] = []
+            var allAudioList: [BluetoothAudioDeviceInfo] = []
             if powered && allowPairedQuery, let paired = IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice] {
                 for dev in paired {
                     let isAudio = (dev.deviceClassMajor == 0x04) // Audio/Video Major Device Class
+                    guard isAudio else { continue }
                     let connected = dev.isConnected()
-                    guard isAudio && connected else { continue }
                     let name = dev.name ?? dev.addressString ?? "Bluetooth Audio"
                     let id = dev.addressString ?? name
-                    audioList.append(
-                        BluetoothAudioDeviceInfo(
-                            id: id,
-                            name: name,
-                            isConnected: connected,
-                            isAudioDevice: true
-                        )
+                    let item = BluetoothAudioDeviceInfo(
+                        id: id,
+                        name: name,
+                        isConnected: connected,
+                        isAudioDevice: true
                     )
+                    allAudioList.append(item)
+                    if connected {
+                        connectedList.append(item)
+                    }
+                }
+                allAudioList.sort { lhs, rhs in
+                    if lhs.isConnected != rhs.isConnected { return lhs.isConnected }
+                    return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
                 }
             }
 
@@ -116,7 +125,8 @@ public final class BluetoothManager: ObservableObject {
                 guard let self = self else { return }
                 self.isPoweredOn = powered
                 if allowPairedQuery || !powered {
-                    self.connectedAudioDevices = audioList
+                    self.connectedAudioDevices = connectedList
+                    self.pairedAudioDevices = allAudioList
                 }
                 if powered {
                     self.statusNote = nil
@@ -168,6 +178,29 @@ public final class BluetoothManager: ObservableObject {
                         AudioManager.shared.refreshDefaultDevice()
                         self.refreshState()
                     }
+                }
+            }
+        }
+    }
+
+    public func toggleDeviceConnection(address: String) {
+        guard busyDeviceAddress == nil, hasBluetoothUsageDescription else { return }
+        busyDeviceAddress = address
+        workQueue.async { [weak self] in
+            if let device = IOBluetoothDevice(addressString: address) {
+                if device.isConnected() {
+                    device.closeConnection()
+                } else {
+                    device.openConnection()
+                }
+            }
+            Task { @MainActor [weak self] in
+                guard let self = self else { return }
+                self.busyDeviceAddress = nil
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+                    AudioManager.shared.refreshOutputDevices()
+                    AudioManager.shared.refreshDefaultDevice()
+                    self.refreshState(includePairedDevices: true)
                 }
             }
         }

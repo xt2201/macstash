@@ -10,9 +10,9 @@ public enum CornerQuickHubKind: String, Sendable, Equatable, CaseIterable {
     case keyboard
 }
 
-/// Primary click behavior when clicking a corner dial's center action hub.
+/// Primary click behavior when tapping a corner dial's center action hub.
 public enum CornerHubPrimaryClickBehavior: Sendable, Equatable {
-    case expandQuickHub(CornerQuickHubKind)
+    case toggleMute
     case toggleBlackout
     case togglePlayPause
     case togglePomodoro
@@ -75,11 +75,12 @@ public enum CornerQuickHubPolicy {
     public static let transportAggregate: UInt32 = 0x67727570   // 'grup'
     public static let transportAirPlay: UInt32 = 0x61697270     // 'airp'
 
-    /// Returns the primary click action when pressing a corner dial's center badge.
+    /// Returns the primary click action when tapping a corner dial's center badge.
+    /// Hold (0.35s) or right-click opens the expandable Quick Hub (`quickHubKind(for:)`).
     public static func primaryClickBehavior(for action: ControlAction) -> CornerHubPrimaryClickBehavior {
         switch action {
         case .volume:
-            return .expandQuickHub(.audio)
+            return .toggleMute
         case .brightness:
             return .toggleBlackout
         case .mediaPlayback:
@@ -152,15 +153,16 @@ public enum CornerQuickHubPolicy {
         }
     }
 
-    /// Computes the AppKit global frame for a floating Corner Quick Hub panel anchored gracefully
-    /// inward from the active corner dial and clamped cleanly within the screen's visible frame.
+    /// Computes the AppKit global frame for a floating Corner Quick Hub panel anchored cleanly
+    /// outside the active corner dial's outer perimeter (`dialSize + dialGap`) so there is zero
+    /// geometric overlap with the dial, satellites, or edge sliders.
     public static func panelFrame(
         corner: CornerPosition,
         dialSize: CGFloat,
         panelSize: CGSize,
         screenFrame: CGRect,
         visibleFrame: CGRect,
-        edgeMargin: CGFloat = 14.0,
+        edgeMargin: CGFloat = 12.0,
         dialGap: CGFloat = 12.0
     ) -> CGRect {
         let safeXMin = visibleFrame.minX + edgeMargin
@@ -168,24 +170,23 @@ public enum CornerQuickHubPolicy {
         let safeYMin = visibleFrame.minY + edgeMargin
         let safeYMax = max(safeYMin, visibleFrame.maxY - panelSize.height - edgeMargin)
 
-        // Anchor inward beside the outer dial rim so the user can still see and scrub the arc
-        let diagonalOffset = dialSize * 0.62 + dialGap
+        let horizontalClearance = dialSize + dialGap
 
         let rawX: CGFloat
         let rawY: CGFloat
         switch corner {
         case .bottomLeft:
-            rawX = screenFrame.minX + diagonalOffset
-            rawY = screenFrame.minY + max(edgeMargin, dialSize * 0.24)
+            rawX = screenFrame.minX + horizontalClearance
+            rawY = visibleFrame.minY + edgeMargin
         case .bottomRight:
-            rawX = screenFrame.maxX - diagonalOffset - panelSize.width
-            rawY = screenFrame.minY + max(edgeMargin, dialSize * 0.24)
+            rawX = screenFrame.maxX - horizontalClearance - panelSize.width
+            rawY = visibleFrame.minY + edgeMargin
         case .topLeft:
-            rawX = screenFrame.minX + diagonalOffset
-            rawY = screenFrame.maxY - max(edgeMargin, dialSize * 0.24) - panelSize.height
+            rawX = screenFrame.minX + horizontalClearance
+            rawY = visibleFrame.maxY - edgeMargin - panelSize.height
         case .topRight:
-            rawX = screenFrame.maxX - diagonalOffset - panelSize.width
-            rawY = screenFrame.maxY - max(edgeMargin, dialSize * 0.24) - panelSize.height
+            rawX = screenFrame.maxX - horizontalClearance - panelSize.width
+            rawY = visibleFrame.maxY - edgeMargin - panelSize.height
         }
 
         let clampedX = min(max(rawX, safeXMin), safeXMax)

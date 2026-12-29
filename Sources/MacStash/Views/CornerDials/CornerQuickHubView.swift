@@ -170,7 +170,7 @@ public struct CornerQuickHubView: View {
             if hubKind == .audio {
                 audio.refreshDefaultDevice()
                 audio.refreshOutputDevices()
-                bluetooth.refreshState(includePairedDevices: false)
+                bluetooth.refreshState(includePairedDevices: true)
                 nowPlaying.syncNow(force: true)
             }
         }

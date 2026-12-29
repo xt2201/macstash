@@ -795,8 +795,10 @@ public final class ScreenManager: ObservableObject {
 
     public func handleCenterHubPrimaryClick(action: ControlAction, corner: CornerPosition, displayID: CGDirectDisplayID) {
         switch CornerQuickHubPolicy.primaryClickBehavior(for: action) {
-        case .expandQuickHub(let kind):
-            toggleQuickHub(kind, corner: corner, displayID: displayID)
+        case .toggleMute:
+            appState.audio.toggleMute()
+            appState.haptics.performBoundaryClick(intensity: appState.effectiveHapticIntensity)
+            appState.sound.playAccent(enabled: appState.isSoundEnabled)
         case .toggleBlackout:
             appState.toggleBlackout(for: displayID)
         case .togglePlayPause:
@@ -817,13 +819,6 @@ public final class ScreenManager: ObservableObject {
     }
 
     public func handleCenterHubSecondaryClick(action: ControlAction, corner: CornerPosition, displayID: CGDirectDisplayID) {
-        if action == .volume {
-            // Right-click on Volume hub performs instant quick mute/unmute
-            appState.audio.toggleMute()
-            appState.haptics.performBoundaryClick(intensity: appState.effectiveHapticIntensity)
-            appState.sound.playAccent(enabled: appState.isSoundEnabled)
-            return
-        }
         if let kind = CornerQuickHubPolicy.quickHubKind(for: action) {
             toggleQuickHub(kind, corner: corner, displayID: displayID)
         }

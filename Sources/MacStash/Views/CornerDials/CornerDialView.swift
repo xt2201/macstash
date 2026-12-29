@@ -12,6 +12,13 @@ public struct CornerDialView: View {
 
     @State private var isDragging: Bool = false
     @State private var dragValue: Double = 0.5
+    @State private var isCenterPressing: Bool = false
+    @State private var centerHoldProgress: CGFloat = 0.0
+    @State private var centerHoldStartUptime: TimeInterval? = nil
+    @State private var didTriggerCenterHold: Bool = false
+    @State private var centerHoldTimer: Timer? = nil
+
+    private static let centerHoldThresholdSeconds: TimeInterval = 0.35
 
     private var dialSize: CGFloat {
         appState.settings.dialRadiusPoints
@@ -121,39 +128,59 @@ public struct CornerDialView: View {
                         )
 
                         // 4. Floating Glass Jewel Center Action Hub
-                        Button(action: {
-                            ScreenManager.shared.handleCenterHubPrimaryClick(
-                                action: action,
-                                corner: corner,
-                                displayID: displayID
-                            )
-                        }) {
-                            CenterActionBadge(
-                                action: action,
-                                corner: corner,
-                                value: currentValue,
-                                dialSize: dialSize,
-                                isExpanded: isExpanded,
-                                formattedTimer: appState.formattedTimerTime,
-                                isPomodoroRunning: appState.isPomodoroRunning,
-                                isPomodoroPaused: appState.isPomodoroPaused,
-                                pomodoroMode: appState.pomodoroMode,
-                                completedRounds: appState.pomodoroCompletedRounds,
-                                totalRounds: appState.pomodoroTotalRounds,
-                                isMuted: appState.audio.isMuted,
-                                isKeyboardSupported: appState.keyboard.isSupported,
-                                formattedKeepAwake: keepAwake.formattedRemaining,
-                                tint: actionColors.first ?? .clear,
-                                gradientColors: actionColors,
-                                mediaTimeText: liveMediaTimeText,
-                                scrubDeltaText: isScrubbingMedia ? nowPlaying.formattedScrubDelta : nil,
-                                isScrubbing: isScrubbingMedia,
-                                isHubExpanded: isHubExpandedForCorner,
-                                isBlackoutActive: isBlackout,
-                                isMediaPlaying: nowPlaying.isPlaying
-                            )
-                        }
-                        .buttonStyle(.plain)
+                        // Tap/Click -> instant primary toggle (Mute/Blackout/Play-Pause/Pomodoro/KeepAwake)
+                        // Press & Hold (0.35s) -> smooth progressive ring & opens Quick Hub
+                        CenterActionBadge(
+                            action: action,
+                            corner: corner,
+                            value: currentValue,
+                            dialSize: dialSize,
+                            isExpanded: isExpanded,
+                            formattedTimer: appState.formattedTimerTime,
+                            isPomodoroRunning: appState.isPomodoroRunning,
+                            isPomodoroPaused: appState.isPomodoroPaused,
+                            pomodoroMode: appState.pomodoroMode,
+                            completedRounds: appState.pomodoroCompletedRounds,
+                            totalRounds: appState.pomodoroTotalRounds,
+                            isMuted: appState.audio.isMuted,
+                            isKeyboardSupported: appState.keyboard.isSupported,
+                            formattedKeepAwake: keepAwake.formattedRemaining,
+                            tint: actionColors.first ?? .clear,
+                            gradientColors: actionColors,
+                            mediaTimeText: liveMediaTimeText,
+                            scrubDeltaText: isScrubbingMedia ? nowPlaying.formattedScrubDelta : nil,
+                            isScrubbing: isScrubbingMedia,
+                            isHubExpanded: isHubExpandedForCorner,
+                            isBlackoutActive: isBlackout,
+                            isMediaPlaying: nowPlaying.isPlaying,
+                            isPressing: isCenterPressing,
+                            holdProgress: centerHoldProgress
+                        )
+                        .gesture(
+                            DragGesture(minimumDistance: 0)
+                                .onChanged { value in
+                                    let travel = hypot(value.translation.width, value.translation.height)
+                                    if travel > 16.0 {
+                                        cancelCenterHold()
+                                        return
+                                    }
+                                    if !isCenterPressing && !didTriggerCenterHold {
+                                        beginCenterHold(for: action)
+                                    }
+                                }
+                                .onEnded { value in
+                                    let travel = hypot(value.translation.width, value.translation.height)
+                                    let shouldTap = !didTriggerCenterHold && travel <= 16.0
+                                    cancelCenterHold()
+                                    if shouldTap {
+                                        ScreenManager.shared.handleCenterHubPrimaryClick(
+                                            action: action,
+                                            corner: corner,
+                                            displayID: displayID
+                                        )
+                                    }
+                                }
+                        )
 
                         // 5. Satellite micro-controls
                         if isExpanded {
@@ -293,5 +320,44 @@ public struct CornerDialView: View {
             let clamped = max(0.0, min(90.0, degrees))
             return (90.0 - clamped) / 90.0
         }
+    }
+
+    private func beginCenterHold(for action: ControlAction) {
+        guard CornerQuickHubPolicy.quickHubKind(for: action) != nil else {
+            isCenterPressing = true
+            return
+        }
+        isCenterPressing = true
+        didTriggerCenterHold = false
+        centerHoldProgress = 0.0
+        let startUptime = ProcessInfo.processInfo.systemUptime
+        centerHoldStartUptime = startUptime
+
+        centerHoldTimer?.invalidate()
+        let timer = Timer(timeInterval: 1.0 / 60.0, repeats: true) { _ in
+            Task { @MainActor in
+                guard isCenterPressing, let started = centerHoldStartUptime, !didTriggerCenterHold else { return }
+                let elapsed = ProcessInfo.processInfo.systemUptime - started
+                let progress = min(1.0, elapsed / Self.centerHoldThresholdSeconds)
+                centerHoldProgress = CGFloat(progress)
+                if elapsed >= Self.centerHoldThresholdSeconds {
+                    didTriggerCenterHold = true
+                    cancelCenterHold()
+                    if let kind = CornerQuickHubPolicy.quickHubKind(for: action) {
+                        ScreenManager.shared.toggleQuickHub(kind, corner: corner, displayID: displayID)
+                    }
+                }
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        centerHoldTimer = timer
+    }
+
+    private func cancelCenterHold() {
+        centerHoldTimer?.invalidate()
+        centerHoldTimer = nil
+        centerHoldStartUptime = nil
+        isCenterPressing = false
+        centerHoldProgress = 0.0
     }
 }

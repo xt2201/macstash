@@ -1,5 +1,15 @@
 # Lịch Sử Phiên Bản & Tính Năng Mới
 
+## Phiên bản 2.30.0 (2026-12-29)
+
+### Nhấn Giữ 0.35s Mở Quick Hub, Chạm Để Bật/Tắt Đồng Nhất & Bố Cục Không Chồng Lấn
+
+- **Chạm Để Bật/Tắt Đồng Nhất + Nhấn Giữ `0.35s`**: Bỏ hoàn toàn mũi tên `^` trên icon loa. Chạm nhanh vào vòng tròn trung tâm ở mọi góc đều bật/tắt ngay tính năng chính (Tắt/bật tiếng, Tắt sáng 0%, Phát/Tạm dừng, Pomodoro, Giữ máy thức, Đèn bàn phím); nhấn giữ `0.35s` sẽ chạy vòng sáng tiến trình quanh viền rồi mở mượt Quick Hub.
+- **Đặt Quick Hub Tách Bạch Hoàn Toàn**: Căn bảng Quick Hub nằm gọn bên ngoài bán kính dial (`dialSize + dialGap`), loại bỏ hoàn toàn hiện tượng đè lên Corner Dial hoặc Edge Slider.
+- **Tối Ưu Bluetooth & Nguồn Âm Thanh**: Gom các thiết bị âm thanh ảo (Teams, Messenger Loopback, BlackHole) vào nút thu gọn `Ảo` để ưu tiên loa thật / AirPods, đồng thời bổ sung chip kết nối/ngắt nhanh từng thiết bị Bluetooth đã ghép đôi.
+
+---
+
 ## Phiên bản 2.29.0 (2026-12-29)
 
 ### Nâng Cấp Kho Ảnh Chụp: Phím Tắt Không Cần Quyền, FSEvents, OCR Revision 3 & Kéo Thả Đa Ứng Dụng

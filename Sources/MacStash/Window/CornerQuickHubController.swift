@@ -105,8 +105,8 @@ public final class CornerQuickHubController {
             panelSize: panelSize,
             screenFrame: screen.frame,
             visibleFrame: screen.visibleFrame,
-            edgeMargin: 6.0,
-            dialGap: 4.0
+            edgeMargin: 10.0,
+            dialGap: 10.0
         )
 
         let reduceMotion = appState.settings.respectReduceMotion && NSWorkspace.shared.accessibilityDisplayShouldReduceMotion

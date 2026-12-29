@@ -1,5 +1,15 @@
 # Release Notes & Changelog
 
+## Version 2.30.0 (2026-12-29)
+
+### Press-and-Hold Quick Hub, Unified Tap-to-Toggle & Zero-Overlap Audio Controls
+
+- **Unified Tap-to-Toggle + `0.35s` Press-and-Hold**: Removed the `^` chevron indicator from the Volume corner hub. Tapping any corner's center icon now immediately toggles its primary action (Mute/Unmute, Display Blackout, Play/Pause, Pomodoro, Keep Awake, Keyboard Backlight), while pressing and holding (`0.35s`) fills a luminous rim ring and smoothly opens its Quick Hub.
+- **Zero-Overlap Quick Hub Positioning**: Anchored Quick Hub panels cleanly outside the corner dial's outer radius (`dialSize + dialGap`) so they never overlap the dial or edge sliders.
+- **Cleaner Audio & Bluetooth Controls**: Grouped virtual audio drivers (Teams, Loopback, BlackHole) into a collapsible `Virtual` pill and added quick Connect/Disconnect chips for paired Bluetooth audio devices.
+
+---
+
 ## Version 2.29.0 (2026-12-29)
 
 ### Pro Screenshot Shelf: Zero-Permission Hotkeys, FSEvents, Rev3 OCR & Universal Drag-and-Drop

@@ -182,23 +182,23 @@ fi
 
 NP_DYLIB="$APP_BUNDLE/Contents/Frameworks/libMacStashNowPlaying.dylib"
 if [[ -f "$NP_DYLIB" ]]; then
-    codesign --force "${CODESIGN_EXTRA_ARGS[@]}" --sign "$SIGN_ID_ARG" "$NP_DYLIB"
+    codesign --force ${CODESIGN_EXTRA_ARGS[@]+"${CODESIGN_EXTRA_ARGS[@]}"} --sign "$SIGN_ID_ARG" "$NP_DYLIB"
 fi
 
 FW="$APP_BUNDLE/Contents/Frameworks/Sparkle.framework"
 if [[ -d "$FW" ]]; then
     for xpc in "$FW/Versions/B/XPCServices/"*.xpc; do
         if [[ -d "$xpc" ]]; then
-            codesign --force "${CODESIGN_EXTRA_ARGS[@]}" --sign "$SIGN_ID_ARG" "$xpc"
+            codesign --force ${CODESIGN_EXTRA_ARGS[@]+"${CODESIGN_EXTRA_ARGS[@]}"} --sign "$SIGN_ID_ARG" "$xpc"
         fi
     done
     if [[ -f "$FW/Versions/B/Autoupdate" ]]; then
-        codesign --force "${CODESIGN_EXTRA_ARGS[@]}" --sign "$SIGN_ID_ARG" "$FW/Versions/B/Autoupdate"
+        codesign --force ${CODESIGN_EXTRA_ARGS[@]+"${CODESIGN_EXTRA_ARGS[@]}"} --sign "$SIGN_ID_ARG" "$FW/Versions/B/Autoupdate"
     fi
     if [[ -d "$FW/Versions/B/Updater.app" ]]; then
-        codesign --force "${CODESIGN_EXTRA_ARGS[@]}" --sign "$SIGN_ID_ARG" "$FW/Versions/B/Updater.app"
+        codesign --force ${CODESIGN_EXTRA_ARGS[@]+"${CODESIGN_EXTRA_ARGS[@]}"} --sign "$SIGN_ID_ARG" "$FW/Versions/B/Updater.app"
     fi
-    codesign --force "${CODESIGN_EXTRA_ARGS[@]}" --sign "$SIGN_ID_ARG" "$FW"
+    codesign --force ${CODESIGN_EXTRA_ARGS[@]+"${CODESIGN_EXTRA_ARGS[@]}"} --sign "$SIGN_ID_ARG" "$FW"
 fi
 
 if [[ "$USE_DEV_SIGN" == "true" ]]; then
@@ -213,16 +213,20 @@ codesign --verify --deep --strict "$APP_BUNDLE"
 
 # Determine notarization credentials if available
 NOTARY_ARGS=()
+HAS_NOTARY_CREDS=false
 if [[ -n "${APPLE_NOTARY_KEYCHAIN_PROFILE:-}" ]]; then
     NOTARY_ARGS=(--keychain-profile "$APPLE_NOTARY_KEYCHAIN_PROFILE")
+    HAS_NOTARY_CREDS=true
 elif [[ -n "${ASC_KEY_PATH:-}" && -n "${ASC_KEY_ID:-}" && -n "${ASC_ISSUER_ID:-}" ]]; then
     NOTARY_ARGS=(--key "$ASC_KEY_PATH" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID")
+    HAS_NOTARY_CREDS=true
 elif [[ -n "${APPLE_ID:-}" && -n "${APPLE_TEAM_ID:-}" && -n "${APPLE_APP_PASSWORD:-}" ]]; then
     NOTARY_ARGS=(--apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD")
+    HAS_NOTARY_CREDS=true
 fi
 
 SHOULD_NOTARIZE=false
-if [[ "$USE_DEV_SIGN" == "true" && ${#NOTARY_ARGS[@]} -gt 0 ]]; then
+if [[ "$USE_DEV_SIGN" == "true" && "$HAS_NOTARY_CREDS" == "true" ]]; then
     SHOULD_NOTARIZE=true
 elif [[ "$REQUIRE_NOTARIZE" == "true" ]]; then
     echo "Error: --notarize requested but SIGNING_IDENTITY or notary credentials are missing." >&2
@@ -239,7 +243,7 @@ rm -f "$ZIP_PATH"
 
 if [[ "$SHOULD_NOTARIZE" == "true" ]]; then
     echo "Submitting app archive for Apple notarization..."
-    xcrun notarytool submit "$ZIP_PATH" "${NOTARY_ARGS[@]}" --wait
+    xcrun notarytool submit "$ZIP_PATH" ${NOTARY_ARGS[@]+"${NOTARY_ARGS[@]}"} --wait
     echo "Stapling notarization ticket to $APP_BUNDLE..."
     xcrun stapler staple "$APP_BUNDLE"
     # Rebuild Sparkle ZIP from stapled app bundle so updates carry the ticket
@@ -300,7 +304,7 @@ if [[ "$USE_DEV_SIGN" == "true" ]]; then
     codesign --force --timestamp --sign "$SIGNING_IDENTITY" "$DMG_PATH"
     if [[ "$SHOULD_NOTARIZE" == "true" ]]; then
         echo "Submitting DMG for Apple notarization..."
-        xcrun notarytool submit "$DMG_PATH" "${NOTARY_ARGS[@]}" --wait
+        xcrun notarytool submit "$DMG_PATH" ${NOTARY_ARGS[@]+"${NOTARY_ARGS[@]}"} --wait
         echo "Stapling notarization ticket to DMG..."
         xcrun stapler staple "$DMG_PATH"
     fi

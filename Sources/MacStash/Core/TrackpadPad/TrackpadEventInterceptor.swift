@@ -14,6 +14,7 @@ final class TrackpadInterceptorFastState: @unchecked Sendable {
     private var isTriggerHeld: Bool = false
     private var hasUnexpectedModifiers: Bool = false
     private var activeTouchCount: Int = 0
+    private var hasNewTouchSinceTrigger: Bool = false
     private var isSuppressedByKeyChord: Bool = false
     private var suppressPointerUntilUptime: TimeInterval = 0.0
     private var isPointerSuppressedByStateMachine: Bool = false
@@ -40,6 +41,7 @@ final class TrackpadInterceptorFastState: @unchecked Sendable {
         if !isEnabled {
             isTriggerHeld = false
             hasUnexpectedModifiers = false
+            hasNewTouchSinceTrigger = false
             isSuppressedByKeyChord = false
             isPointerSuppressedByStateMachine = false
             suppressPointerUntilUptime = 0.0
@@ -47,15 +49,26 @@ final class TrackpadInterceptorFastState: @unchecked Sendable {
         lock.unlock()
     }
 
-    func setFastPathTouchState(activeCount: Int) {
+    func setFastPathTouchState(activeCount: Int, hasMakeTouch: Bool) {
         lock.lock()
         let clamped = max(0, activeCount)
         activeTouchCount = clamped
-        if clamped == 1 && isTriggerHeld && !hasUnexpectedModifiers && !isSuppressedByKeyChord {
-            suppressPointerUntilUptime = ProcessInfo.processInfo.systemUptime + Defaults.TrackpadPad.pointerReleaseGraceSeconds
+        if clamped == 0 {
+            hasNewTouchSinceTrigger = false
+            suppressPointerUntilUptime = 0.0
         } else if clamped >= 2 {
             // Multi-finger gestures (Cmd+Scroll, Cmd+Pinch zoom) must always pass through.
             suppressPointerUntilUptime = 0.0
+        } else if isTriggerHeld && !hasUnexpectedModifiers && !isSuppressedByKeyChord {
+            if hasMakeTouch {
+                hasNewTouchSinceTrigger = true
+            }
+            // Only suppress pointer movement for a fresh contact made AFTER the trigger modifier
+            // was pressed (or when explicitly locked by the state machine). Pre-existing resting
+            // fingers moving the cursor must never freeze.
+            if hasNewTouchSinceTrigger || isPointerSuppressedByStateMachine {
+                suppressPointerUntilUptime = ProcessInfo.processInfo.systemUptime + Defaults.TrackpadPad.pointerReleaseGraceSeconds
+            }
         }
         lock.unlock()
     }
@@ -76,6 +89,7 @@ final class TrackpadInterceptorFastState: @unchecked Sendable {
         isTriggerHeld = false
         hasUnexpectedModifiers = false
         activeTouchCount = 0
+        hasNewTouchSinceTrigger = false
         isSuppressedByKeyChord = false
         isPointerSuppressedByStateMachine = false
         suppressPointerUntilUptime = 0.0
@@ -134,12 +148,16 @@ final class TrackpadInterceptorFastState: @unchecked Sendable {
                 held = evaluated.isTriggerHeld
                 unexpected = evaluated.hasUnexpectedModifiers
                 let changed = (held != isTriggerHeld) || (unexpected != hasUnexpectedModifiers)
+                let triggerBecameHeld = held && !isTriggerHeld
                 isTriggerHeld = held
                 hasUnexpectedModifiers = unexpected
                 if !held {
+                    hasNewTouchSinceTrigger = false
                     isSuppressedByKeyChord = false
                     isPointerSuppressedByStateMachine = false
                     suppressPointerUntilUptime = 0.0
+                } else if triggerBecameHeld {
+                    hasNewTouchSinceTrigger = false
                 }
                 if changed {
                     notify = onModifierChanged
@@ -207,7 +225,7 @@ final class TrackpadInterceptorFastState: @unchecked Sendable {
             && isTriggerHeld
             && !hasUnexpectedModifiers
             && !isSuppressedByKeyChord
-            && (isPointerSuppressedByStateMachine || (activeTouchCount == 1 && now < suppressPointerUntilUptime))
+            && (isPointerSuppressedByStateMachine || (activeTouchCount == 1 && hasNewTouchSinceTrigger && now < suppressPointerUntilUptime))
         lock.unlock()
 
         return shouldSwallow
@@ -250,7 +268,7 @@ private func trackpadEventTapCallback(
 @MainActor
 public final class TrackpadEventInterceptor {
     /// Magic user-data tag (`'MSTP'`) attached to synthetic CGEvents posted by `TrackpadPadActionExecutor`.
-    public static let syntheticEventMagic: Int64 = 0x4D535450
+    nonisolated public static let syntheticEventMagic: Int64 = 0x4D535450
 
     public private(set) var isTapActive: Bool = false
 
@@ -271,8 +289,8 @@ public final class TrackpadEventInterceptor {
         TrackpadInterceptorFastState.shared.setPointerSuppressedByStateMachine(suppressed)
     }
 
-    public func setFastPathTouchState(activeCount: Int) {
-        TrackpadInterceptorFastState.shared.setFastPathTouchState(activeCount: activeCount)
+    public func setFastPathTouchState(activeCount: Int, hasMakeTouch: Bool) {
+        TrackpadInterceptorFastState.shared.setFastPathTouchState(activeCount: activeCount, hasMakeTouch: hasMakeTouch)
     }
 
     @discardableResult

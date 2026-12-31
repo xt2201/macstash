@@ -12,7 +12,7 @@ final class MultitouchCallbackRouter: @unchecked Sendable {
     private var consecutiveInvalidFrames = 0
     private var maxConsecutiveInvalidFrames = 10
     private var deviceBuiltInMap: [UInt64: Bool] = [:]
-    private var fastPathTouchHandler: ((Bool, Int) -> Void)?
+    private var fastPathTouchHandler: ((Bool, Int, Bool) -> Void)?
     private var frameHandler: ((TrackpadFrame) -> Void)?
     private var abiFailureHandler: (() -> Void)?
 
@@ -20,7 +20,7 @@ final class MultitouchCallbackRouter: @unchecked Sendable {
 
     func configure(
         deviceBuiltInMap: [UInt64: Bool],
-        fastPathTouchHandler: @escaping (Bool, Int) -> Void,
+        fastPathTouchHandler: @escaping (Bool, Int, Bool) -> Void,
         frameHandler: @escaping (TrackpadFrame) -> Void,
         abiFailureHandler: @escaping () -> Void
     ) {
@@ -111,7 +111,8 @@ final class MultitouchCallbackRouter: @unchecked Sendable {
         lock.unlock()
 
         let activeCount = contacts.reduce(0) { $0 + ($1.state.isActiveContact ? 1 : 0) }
-        fastHandler?(activeCount > 0, activeCount)
+        let hasMakeTouch = contacts.contains { $0.state == .makeTouch }
+        fastHandler?(activeCount > 0, activeCount, hasMakeTouch)
 
         let frame = TrackpadFrame(
             deviceID: devKey,
@@ -225,7 +226,7 @@ public final class MultitouchBridge {
     public private(set) var connectedDeviceCount: Int = 0
     public private(set) var hasExternalTrackpad: Bool = false
 
-    public var onFastPathTouchStateChanged: (@Sendable (Bool, Int) -> Void)?
+    public var onFastPathTouchStateChanged: (@Sendable (Bool, Int, Bool) -> Void)?
     public var onFrame: (@MainActor (TrackpadFrame) -> Void)?
     public var onStatusChanged: (@MainActor () -> Void)?
 
@@ -296,7 +297,7 @@ public final class MultitouchBridge {
             return
         }
 
-        let fastPath = onFastPathTouchStateChanged ?? { _, _ in }
+        let fastPath = onFastPathTouchStateChanged ?? { _, _, _ in }
         MultitouchCallbackRouter.shared.configure(
             deviceBuiltInMap: builtInMap,
             fastPathTouchHandler: fastPath,

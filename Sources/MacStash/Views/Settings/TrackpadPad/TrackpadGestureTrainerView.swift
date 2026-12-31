@@ -15,6 +15,8 @@ struct TrackpadGestureTrainerView: View {
     @State private var recordedSamples: [[TrackpadPoint]] = []
     @State private var activeStroke: [TrackpadPoint] = []
     @State private var testMatchText: String? = nil
+    @State private var isTrackingLocalDrag: Bool = false
+    @State private var ignoreCurrentDragGesture: Bool = false
 
     private let symbolChoices = [
         "moon.fill", "circle", "checkmark", "bolt.fill", "star.fill",
@@ -281,14 +283,22 @@ struct TrackpadGestureTrainerView: View {
             .gesture(
                 DragGesture(minimumDistance: 2)
                     .onChanged { value in
-                        // Ignore local DragGesture while raw trackpad trigger capture is active to prevent double-recording.
-                        guard !coordinator.isTriggerHeld else { return }
+                        if !isTrackingLocalDrag {
+                            isTrackingLocalDrag = true
+                            // Latch whether this drag started while raw trackpad trigger capture was held.
+                            // Prevents tail-end contamination if the user releases Command before lifting their finger.
+                            ignoreCurrentDragGesture = coordinator.isTriggerHeld
+                        }
+                        guard !ignoreCurrentDragGesture && !coordinator.isTriggerHeld else { return }
                         let nx = max(0.0, min(1.0, value.location.x / max(1, size.width)))
                         let ny = max(0.0, min(1.0, 1.0 - (value.location.y / max(1, size.height))))
                         activeStroke.append(TrackpadPoint(x: nx, y: ny))
                     }
                     .onEnded { _ in
-                        guard !coordinator.isTriggerHeld else { return }
+                        let shouldIgnore = ignoreCurrentDragGesture || coordinator.isTriggerHeld
+                        isTrackingLocalDrag = false
+                        ignoreCurrentDragGesture = false
+                        guard !shouldIgnore else { return }
                         let finished = activeStroke
                         activeStroke.removeAll()
                         if UnistrokeRecognizer.isValidStroke(finished) {

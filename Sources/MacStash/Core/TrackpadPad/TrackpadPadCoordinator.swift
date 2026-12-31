@@ -56,8 +56,8 @@ public final class TrackpadPadCoordinator: ObservableObject {
         }
         isStarted = true
 
-        bridge.onFastPathTouchStateChanged = { _, activeCount in
-            TrackpadInterceptorFastState.shared.setFastPathTouchState(activeCount: activeCount)
+        bridge.onFastPathTouchStateChanged = { _, activeCount, hasMakeTouch in
+            TrackpadInterceptorFastState.shared.setFastPathTouchState(activeCount: activeCount, hasMakeTouch: hasMakeTouch)
         }
         bridge.onFrame = { [weak self] frame in
             self?.handleTouchFrame(frame)
@@ -179,6 +179,7 @@ public final class TrackpadPadCoordinator: ObservableObject {
         currentStrokePoints.removeAll()
         trainingStrokeBuffer.removeAll()
         trainingFingerID = nil
+        interceptor.setPointerSuppressed(false)
     }
 
     private var isEffectivelyEnabled: Bool {
@@ -226,8 +227,15 @@ public final class TrackpadPadCoordinator: ObservableObject {
         guard let appState else { return }
         isTriggerHeld = held && !unexpected
         if !held {
+            let hadTrainingStroke = trainingFingerID != nil || !trainingStrokeBuffer.isEmpty
             trainingStrokeBuffer.removeAll()
             trainingFingerID = nil
+            if isCapturingTrainingStroke {
+                interceptor.setPointerSuppressed(false)
+                if hadTrainingStroke {
+                    onTrainingStrokeLiveUpdated?([])
+                }
+            }
         }
         let previousMode = stateMachine.mode
         let config = appState.settings.trackpadPadConfig
@@ -309,15 +317,17 @@ public final class TrackpadPadCoordinator: ObservableObject {
                 let finished = trainingStrokeBuffer
                 trainingStrokeBuffer.removeAll()
                 trainingFingerID = nil
+                interceptor.setPointerSuppressed(false)
                 if UnistrokeRecognizer.isValidStroke(finished) {
                     onTrainingStrokeCaptured?(finished)
                 } else {
                     onTrainingStrokeLiveUpdated?([])
                 }
             }
-        } else if active.count == 1, let first = active.first {
+        } else if active.count == 1, let first = active.first, first.state == .makeTouch {
             trainingFingerID = first.id
             trainingStrokeBuffer = [first.position]
+            interceptor.setPointerSuppressed(true)
             onTrainingStrokeLiveUpdated?(trainingStrokeBuffer)
         }
     }

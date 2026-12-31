@@ -140,7 +140,7 @@ public final class AppState: ObservableObject {
         settings.hapticFeedbackEnabled ? hapticIntensity : .off
     }
 
-    private func scheduleSaveSettings() {
+    func scheduleSaveSettings() {
         settingsSaveWorkItem?.cancel()
         let item = DispatchWorkItem { [weak self] in
             guard let self = self else { return }
@@ -249,9 +249,9 @@ public final class AppState: ObservableObject {
     @Published public var blackoutDisplayUUIDs: Set<String> = []
     @Published public var requestedSettingsTab: String? = nil
 
-    private var cachedDisplays: [DisplayInfo] = []
+    var cachedDisplays: [DisplayInfo] = []
     private var settingsSaveWorkItem: DispatchWorkItem?
-    private var preBlackoutBrightnessByUUID: [String: Float] = [:]
+    var preBlackoutBrightnessByUUID: [String: Float] = [:]
     private var preKeyboardOffLevel: Float = 0.5
 
     // Pomodoro dynamic published properties
@@ -264,13 +264,13 @@ public final class AppState: ObservableObject {
     @Published public var pomodoroTotalRounds: Int = Defaults.Pomodoro.defaultRoundsBeforeLongBreak
 
     private var cancellables = Set<AnyCancellable>()
-    private var pomodoroTimer: Timer?
-    private var hardwareSyncTimer: Timer?
+    var pomodoroTimer: Timer?
+    var hardwareSyncTimer: Timer?
     private var lastValueNotch: Int = -1
     private var pendingBrightnessByUUID: [String: (display: DisplayInfo, level: Float)] = [:]
     private var inFlightBrightnessUUIDs: Set<String> = []
-    private var lastBrightnessWriteUptimeByUUID: [String: TimeInterval] = [:]
-    private var lastVolumeWriteUptime: TimeInterval = 0
+    var lastBrightnessWriteUptimeByUUID: [String: TimeInterval] = [:]
+    var lastVolumeWriteUptime: TimeInterval = 0
 
     private init() {
         let loaded = persistence.loadSettings()
@@ -346,37 +346,13 @@ public final class AppState: ObservableObject {
                 self?.evaluateActiveProfile(bundleId: bundleId)
             }
             .store(in: &cancellables)
-
-        keyboard.objectWillChange
-            .sink { [weak self] in
-                self?.objectWillChange.send()
-            }
-            .store(in: &cancellables)
-
-        audio.objectWillChange
-            .sink { [weak self] in
-                self?.objectWillChange.send()
-            }
-            .store(in: &cancellables)
-
-        sideDock.objectWillChange
-            .sink { [weak self] in
-                self?.objectWillChange.send()
-            }
-            .store(in: &cancellables)
-
-        radialLauncher.objectWillChange
-            .sink { [weak self] in
-                self?.objectWillChange.send()
-            }
-            .store(in: &cancellables)
     }
 
     public func recalculateActiveProfile() {
         evaluateActiveProfile(bundleId: profiles.currentBundleId)
     }
 
-    private func evaluateActiveProfile(bundleId: String) {
+    func evaluateActiveProfile(bundleId: String) {
         let target = bundleId.lowercased()
         if let matching = appProfiles.first(where: { ($0.bundleIdentifier?.lowercased() == target) && $0.isEnabled }) {
             self.activeProfile = matching
@@ -385,7 +361,7 @@ public final class AppState: ObservableObject {
         }
     }
 
-    private func updatePomodoroTimerState() {
+    func updatePomodoroTimerState() {
         if pomodoroEngine.state.isRunning {
             guard pomodoroTimer == nil else { return }
             let timer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
@@ -430,195 +406,10 @@ public final class AppState: ObservableObject {
         return cachedDisplays
     }
 
-    public func applyPomodoroSettings() {
-        pomodoroEngine.configure(
-            focusDurationSeconds: TimeInterval(settings.pomodoroFocusDurationMinutes * 60),
-            shortBreakDurationSeconds: TimeInterval(settings.pomodoroShortBreakMinutes * 60),
-            longBreakDurationSeconds: TimeInterval(settings.pomodoroLongBreakMinutes * 60),
-            roundsBeforeLongBreak: settings.pomodoroRoundsBeforeLongBreak,
-            autoStartBreaks: settings.pomodoroAutoStartBreaks
-        )
-        self.pomodoroTotalRounds = settings.pomodoroRoundsBeforeLongBreak
-        if case .idle = pomodoroEngine.state {
-            syncPomodoroProperties()
-        }
-    }
-
-    public func syncPomodoroProperties() {
-        pomodoroRemainingSeconds = pomodoroEngine.remainingSeconds
-        pomodoroProgress = pomodoroEngine.progress
-        isPomodoroRunning = pomodoroEngine.state.isRunning
-        isPomodoroPaused = pomodoroEngine.state.isPaused
-        pomodoroMode = pomodoroEngine.mode
-        pomodoroCompletedRounds = pomodoroEngine.completedRounds
-        pomodoroTotalRounds = pomodoroEngine.roundsBeforeLongBreak
-        PomodoroSharedBridge.shared.update(from: pomodoroEngine)
-        updatePomodoroTimerState()
-    }
-
-    public func savePomodoroSnapshot() {
-        let snap = pomodoroEngine.createSnapshot()
-        if let encoded = try? JSONEncoder().encode(snap) {
-            UserDefaults.standard.set(encoded, forKey: "stash_pomodoroSnapshot")
-        }
-    }
-
-    public func restorePomodoroSnapshot() {
-        if let data = UserDefaults.standard.data(forKey: "stash_pomodoroSnapshot"),
-           let snapshot = try? JSONDecoder().decode(PomodoroSnapshot.self, from: data) {
-            _ = pomodoroEngine.restore(from: snapshot)
-        }
-    }
-
-    public func togglePomodoro() {
-        if pomodoroEngine.state.isRunning {
-            pomodoroEngine.pause()
-        } else {
-            pomodoroEngine.resume()
-        }
-        syncPomodoroProperties()
-        savePomodoroSnapshot()
-        haptics.performBoundaryClick(intensity: effectiveHapticIntensity)
-        sound.playAccent(enabled: isSoundEnabled)
-    }
-
-    public func resetPomodoro(toDurationSeconds duration: TimeInterval? = nil) {
-        pomodoroEngine.reset(toDurationSeconds: duration)
-        syncPomodoroProperties()
-        savePomodoroSnapshot()
-        haptics.performBoundaryClick(intensity: effectiveHapticIntensity)
-        sound.playAccent(enabled: isSoundEnabled)
-    }
-
-    public func resetPomodoroRounds() {
-        pomodoroEngine.resetRounds()
-        syncPomodoroProperties()
-        savePomodoroSnapshot()
-    }
-
-    public func skipPomodoroMode() {
-        pomodoroEngine.skipToNextMode()
-        syncPomodoroProperties()
-        savePomodoroSnapshot()
-        haptics.performBoundaryClick(intensity: effectiveHapticIntensity)
-        sound.playAccent(enabled: isSoundEnabled)
-    }
-
-    public func setPomodoroMode(_ mode: PomodoroMode) {
-        pomodoroEngine.setMode(mode)
-        syncPomodoroProperties()
-        savePomodoroSnapshot()
-    }
-
-    public func updateDisplayProfile(_ profile: DisplayBrightnessProfile) {
-        brightnessService.setProfile(profile)
-        settings.displayBrightnessProfiles[profile.displayUUID] = profile
-    }
-
-    private func tickPomodoro() {
-        guard pomodoroEngine.state.isRunning else {
-            isPomodoroRunning = false
-            updatePomodoroTimerState()
-            return
-        }
-        let tickResult = pomodoroEngine.tick()
-        syncPomodoroProperties()
-
-        if tickResult.didJustComplete {
-            if settings.pomodoroSoundEnabled {
-                sound.playChime(enabled: isSoundEnabled)
-                haptics.performBoundaryClick(intensity: effectiveHapticIntensity)
-            }
-            NSApp.requestUserAttention(.criticalRequest)
-            savePomodoroSnapshot()
-
-            let completedMode = tickResult.completedMode ?? .focus
-            let titleKey: String
-            let bodyKey: String
-            switch completedMode {
-            case .focus:
-                titleKey = "pomodoro.notifyBreakTitle"
-                bodyKey = "pomodoro.notifyBreakBody"
-            case .shortBreak, .longBreak:
-                titleKey = "pomodoro.notifyFocusTitle"
-                bodyKey = "pomodoro.notifyFocusBody"
-            }
-
-            let title = localized(titleKey)
-            let body = localized(bodyKey)
-
-            Task {
-                await notificationService.deliverNotification(
-                    title: title,
-                    body: body,
-                    sound: settings.pomodoroSoundEnabled
-                )
-            }
-        }
-    }
 
     public var isMenuBarPopoverShown: Bool = false
-    private var idleHardwareTickCounter: Int = 0
+    var idleHardwareTickCounter: Int = 0
 
-    private func setupHardwareSyncTimer() {
-        hardwareSyncTimer?.invalidate()
-        let t = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                let hasActiveSurface = self.isMenuBarPopoverShown
-                    || self.activeCorner != nil
-                    || self.isLeftSliderActive
-                    || self.isRightSliderActive
-                    || self.isCursorPalettePresented
-                if !hasActiveSurface {
-                    self.idleHardwareTickCounter += 1
-                    guard self.idleHardwareTickCounter % 4 == 0 else { return }
-                } else {
-                    self.idleHardwareTickCounter = 0
-                }
-                self.syncHardwareState(force: false)
-            }
-        }
-        RunLoop.main.add(t, forMode: .common)
-        self.hardwareSyncTimer = t
-    }
-
-    public func syncHardwareState(force: Bool = false) {
-        let now = ProcessInfo.processInfo.systemUptime
-        if force || (now - lastVolumeWriteUptime) >= 0.40 {
-            audio.updateVolumeFromHardwareAsync(force: force)
-        }
-        keyboard.updateBrightnessFromHardware()
-        let displays = connectedDisplays()
-        for d in displays {
-            if !force, let lastWrite = lastBrightnessWriteUptimeByUUID[d.uuid], (now - lastWrite) < 0.40 {
-                continue
-            }
-            let old = brightnessService.profile(for: d.uuid)?.brightnessLevel
-            let live = brightnessService.syncHardwareBrightness(for: d)
-            if blackoutDisplayUUIDs.contains(d.uuid) && live > 0.03 {
-                blackoutDisplayUUIDs.remove(d.uuid)
-            }
-            if let old = old, abs(old - live) > 0.005 {
-                objectWillChange.send()
-            }
-        }
-    }
-
-    /// Triggers a non-blocking hardware and display refresh after UI presentation
-    /// so opening the Menu Bar popover never waits on hardware IPC.
-    public func refreshHardwareAsync() {
-        audio.updateVolumeFromHardwareAsync(force: true)
-        DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            self.keyboard.updateBrightnessFromHardware()
-            _ = self.connectedDisplays(forceRefresh: true)
-            for d in self.cachedDisplays {
-                _ = self.brightnessService.syncHardwareBrightness(for: d)
-            }
-            NowPlayingManager.shared.syncNow()
-        }
-    }
 
     // MARK: - Action Mapping
 
@@ -736,7 +527,7 @@ public final class AppState: ObservableObject {
         }
     }
 
-    private func drainPendingBrightness(for uuid: String) {
+    func drainPendingBrightness(for uuid: String) {
         guard !inFlightBrightnessUUIDs.contains(uuid) else { return }
         inFlightBrightnessUUIDs.insert(uuid)
         Task { @MainActor [weak self] in
@@ -783,85 +574,4 @@ public final class AppState: ObservableObject {
         }
     }
 
-    public func isBlackoutActive(displayID: CGDirectDisplayID = 0) -> Bool {
-        let targetID = displayID != 0 ? displayID : (activeDisplayID != 0 ? activeDisplayID : CGMainDisplayID())
-        guard let display = connectedDisplays().first(where: { $0.id == targetID }) else {
-            return false
-        }
-        return blackoutDisplayUUIDs.contains(display.uuid)
-    }
-
-    public func toggleBlackout(for displayID: CGDirectDisplayID = 0) {
-        let targetID = displayID != 0 ? displayID : (activeDisplayID != 0 ? activeDisplayID : CGMainDisplayID())
-        guard let display = connectedDisplays().first(where: { $0.id == targetID }) else { return }
-        let enable = !blackoutDisplayUUIDs.contains(display.uuid)
-        setBlackout(enable, for: display)
-        haptics.performBoundaryClick(intensity: effectiveHapticIntensity)
-        sound.playAccent(enabled: isSoundEnabled)
-    }
-
-    public func setBlackout(_ enabled: Bool, for display: DisplayInfo) {
-        let uuid = display.uuid
-        let restoreLevel: Float
-        if enabled {
-            let current = brightnessService.readBrightnessLevel(for: display)
-            if current > 0.05 {
-                preBlackoutBrightnessByUUID[uuid] = current
-            } else if preBlackoutBrightnessByUUID[uuid] == nil {
-                preBlackoutBrightnessByUUID[uuid] = Defaults.Brightness.defaultLevel
-            }
-            blackoutDisplayUUIDs.insert(uuid)
-            restoreLevel = 0.0
-        } else {
-            blackoutDisplayUUIDs.remove(uuid)
-            restoreLevel = preBlackoutBrightnessByUUID[uuid] ?? Defaults.Brightness.defaultLevel
-        }
-
-        lastBrightnessWriteUptimeByUUID[uuid] = ProcessInfo.processInfo.systemUptime
-        Task { @MainActor [weak self] in
-            guard let self = self else { return }
-            let ok = await self.brightnessService.setBlackout(enabled, for: display, restoreLevel: restoreLevel)
-            if !ok && enabled {
-                self.blackoutDisplayUUIDs.remove(uuid)
-            }
-        }
-    }
-
-    /// Puts connected displays to sleep cleanly via macOS `pmset displaysleepnow`.
-    public func sleepDisplays() {
-        haptics.performBoundaryClick(intensity: effectiveHapticIntensity)
-        sound.playAccent(enabled: isSoundEnabled)
-        DispatchQueue.global(qos: .userInitiated).async {
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: "/usr/bin/pmset")
-            process.arguments = ["displaysleepnow"]
-            do {
-                try process.run()
-            } catch {
-                AppLogger.brightness.warning("Failed to trigger pmset displaysleepnow: \(error.localizedDescription)")
-            }
-        }
-    }
-
-    public var formattedTimerTime: String {
-        let total = max(0, Int(round(pomodoroRemainingSeconds)))
-        let mins = total / 60
-        let secs = total % 60
-        return String(format: "%02d:%02d", mins, secs)
-    }
-
-    public func saveSettings() {
-        settings.appProfiles = appProfiles.isEmpty ? [.defaultProfile] : appProfiles
-        persistence.saveSettings(settings)
-    }
-
-    public func resetToDefaults() {
-        let fresh = persistence.resetToDefaults()
-        let defaultProf = AppProfile.defaultProfile
-        self.appProfiles = [defaultProf]
-        self.activeProfile = defaultProf
-        UserDefaults.standard.removeObject(forKey: "stash_appProfiles")
-        self.settings = fresh
-        ScreenManager.shared.reconfigureOverlays()
-    }
 }

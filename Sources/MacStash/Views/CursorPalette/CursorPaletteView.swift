@@ -8,6 +8,7 @@ import MacStashDesignSystem
 /// Brightness, Volume, Keep Awake, and Pomodoro Timer.
 public struct CursorPaletteView: View {
     @ObservedObject var appState: AppState
+    @ObservedObject private var audio = AudioManager.shared
     @ObservedObject private var keepAwake = KeepAwakeManager.shared
     @Environment(\.colorScheme) private var colorScheme
 
@@ -122,11 +123,11 @@ public struct CursorPaletteView: View {
             // 2. RIGHT: Volume
             sectorButton(
                 sector: .right,
-                icon: appState.audio.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill",
+                icon: audio.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill",
                 label: appState.localized("palette.volume"),
-                readout: appState.audio.isMuted ? appState.localized("dial.mute") : "\(Int(round(appState.getValue(for: .volume) * 100)))%",
-                progress: appState.audio.isMuted ? 0.0 : appState.getValue(for: .volume),
-                colors: DSColor.actionGradient(for: .volume, isMuted: appState.audio.isMuted),
+                readout: audio.isMuted ? appState.localized("dial.mute") : "\(Int(round(appState.getValue(for: .volume) * 100)))%",
+                progress: audio.isMuted ? 0.0 : appState.getValue(for: .volume),
+                colors: DSColor.actionGradient(for: .volume, isMuted: audio.isMuted),
                 offset: CGSize(width: 68, height: 0)
             ) {
                 appState.toggleAction(.volume)
@@ -217,7 +218,7 @@ public struct CursorPaletteView: View {
     private func sectorIcon(for sector: CursorSector) -> String {
         switch sector {
         case .top: return "sun.max.fill"
-        case .right: return appState.audio.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill"
+        case .right: return audio.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill"
         case .bottom: return "cup.and.saucer.fill"
         case .left: return appState.isPomodoroRunning ? "pause.fill" : "timer"
         }
@@ -226,7 +227,7 @@ public struct CursorPaletteView: View {
     private func sectorReadout(for sector: CursorSector) -> String {
         switch sector {
         case .top: return "\(Int(round(appState.getValue(for: .brightness) * 100)))%"
-        case .right: return appState.audio.isMuted ? appState.localized("dial.mute") : "\(Int(round(appState.getValue(for: .volume) * 100)))%"
+        case .right: return audio.isMuted ? appState.localized("dial.mute") : "\(Int(round(appState.getValue(for: .volume) * 100)))%"
         case .bottom: return appState.keepAwake.formattedRemaining
         case .left: return appState.formattedTimerTime
         }
@@ -235,7 +236,7 @@ public struct CursorPaletteView: View {
     private var activeCausticTint: Color {
         switch hoveredSector {
         case .top: return Color.orange
-        case .right: return appState.audio.isMuted ? Color.red : Color.blue
+        case .right: return audio.isMuted ? Color.red : Color.blue
         case .bottom: return Color.orange
         case .left: return appState.pomodoroMode == .focus ? Color.purple : Color.green
         case .none: return Color.clear

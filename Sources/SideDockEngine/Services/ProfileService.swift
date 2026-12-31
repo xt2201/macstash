@@ -16,6 +16,7 @@
 
 import Foundation
 import Observation
+import MacStashCore
 
 @Observable
 final class ProfileService {
@@ -78,6 +79,7 @@ final class ProfileService {
         activeProfileID = id
         defaults.set(id, forKey: Keys.activeProfileID)
         SideDockPreferences.shared.applyProfile(profile)
+        SideDockEngineCoordinator.shared.syncActiveProfileState()
     }
 
     /// Apply a mutation to the active profile and persist. Used by
@@ -152,8 +154,11 @@ final class ProfileService {
     }
 
     private func persist() {
-        if let data = try? encoder.encode(profiles) {
+        do {
+            let data = try encoder.encode(profiles)
             defaults.set(data, forKey: Keys.profiles)
+        } catch {
+            AppLogger.settings.warning("Failed to encode SideDock profiles: \(error.localizedDescription)")
         }
         defaults.set(activeProfileID, forKey: Keys.activeProfileID)
     }

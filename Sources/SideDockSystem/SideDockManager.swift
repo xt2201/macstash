@@ -37,6 +37,12 @@ public final class SideDockManager: ObservableObject {
                 self.config = self.configStore.config
             }
             .store(in: &cancellables)
+        SideDockEngineCoordinator.shared.$activeProfileIndex
+            .dropFirst()
+            .sink { [weak self] index in
+                self?.syncActiveProfileIDFromEngine(index: index)
+            }
+            .store(in: &cancellables)
         Self.logger.info("SideDockManager initialized (SideDock Engine, visible: \(self.config.isDockVisible))")
     }
 
@@ -86,7 +92,18 @@ public final class SideDockManager: ObservableObject {
     }
 
     public func selectProfile(at index: Int) {
-        SideDockEngineCoordinator.shared.selectProfile(at: index)
+        let switched = SideDockEngineCoordinator.shared.selectProfile(at: index)
+        if switched {
+            syncActiveProfileIDFromEngine(index: index)
+        }
+    }
+
+    private func syncActiveProfileIDFromEngine(index: Int) {
+        guard index >= 0 && index < config.profiles.count else { return }
+        let targetID = config.profiles[index].id
+        guard config.activeProfileId != targetID else { return }
+        configStore.updateConfig { $0.activeProfileId = targetID }
+        self.config = configStore.config
     }
 
     public func updateDockLayout() {

@@ -1,37 +1,9 @@
 import AppKit
 import ApplicationServices
-import ServiceManagement
 import SwiftUI
 import MacStashCore
 import SideDockCore
 import os.log
-
-@MainActor
-enum LaunchAtLoginService {
-    static let shared = LaunchAtLoginBridge()
-}
-
-@MainActor
-final class LaunchAtLoginBridge {
-    var isEnabled: Bool {
-        SMAppService.mainApp.status == .enabled
-    }
-
-    func setEnabled(_ enabled: Bool) -> Bool {
-        do {
-            if enabled {
-                if SMAppService.mainApp.status != .enabled {
-                    try SMAppService.mainApp.register()
-                }
-            } else if SMAppService.mainApp.status == .enabled {
-                try SMAppService.mainApp.unregister()
-            }
-            return true
-        } catch {
-            return false
-        }
-    }
-}
 
 @MainActor
 public final class SideDockEngineCoordinator: ObservableObject {
@@ -44,6 +16,7 @@ public final class SideDockEngineCoordinator: ObservableObject {
     private var hasStarted: Bool = false
 
     @Published public private(set) var isDockVisible: Bool = false
+    @Published public private(set) var activeProfileIndex: Int = 0
 
     public var onOpenSettingsRequested: (@MainActor () -> Void)?
     public var onSendMediaCommand: (@MainActor (SideDockMediaCommand) -> Void)?
@@ -64,6 +37,7 @@ public final class SideDockEngineCoordinator: ObservableObject {
             TileStore.shared.syncPreferencesFromSystemDockIfNeeded()
             DockSettingsService.shared.refresh(syncToSideDockPreferences: SideDockPreferences.shared.syncsSystemDockSettings)
             PermissionsService.shared.refresh()
+            syncActiveProfileState()
         }
 
         setVisible(initiallyVisible)
@@ -130,10 +104,22 @@ public final class SideDockEngineCoordinator: ObservableObject {
         DockEditModeService.shared.enter()
     }
 
-    public func selectProfile(at index: Int) {
+    @discardableResult
+    public func selectProfile(at index: Int) -> Bool {
         let profiles = ProfileService.shared.profiles
-        guard index >= 0 && index < profiles.count else { return }
+        guard index >= 0 && index < profiles.count else { return false }
         ProfileService.shared.setActiveProfile(id: profiles[index].id)
+        syncActiveProfileState()
+        return true
+    }
+
+    public func syncActiveProfileState() {
+        let profiles = ProfileService.shared.profiles
+        let activeID = ProfileService.shared.activeProfileID
+        let nextIndex = profiles.firstIndex(where: { $0.id == activeID }) ?? 0
+        if activeProfileIndex != nextIndex {
+            activeProfileIndex = nextIndex
+        }
     }
 
     public var profileCount: Int {

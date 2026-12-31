@@ -2,7 +2,12 @@
 //  CGSPrivate.swift
 //  MacStash
 //
-//  SkyLight (CoreGraphics Services) SPI. Not for App Store submission without review.
+//  SkyLight (CoreGraphics Services) SPI used by SideDockEngine for window blur,
+//  off-space window liveness, window previews, and Dock notifications.
+//  Not eligible for Mac App Store submission.
+//
+//  Note: Unused bindings (CGSGetActiveSpace, CGSCopyManagedDisplaySpaces,
+//  CGSGetWindowAlpha, CGSSetWindowAlpha) were removed to minimize SPI surface.
 //
 
 import AppKit
@@ -13,21 +18,6 @@ typealias CGSConnectionID = Int
 
 @_silgen_name("CGSMainConnectionID")
 func CGSMainConnectionID() -> CGSConnectionID
-
-// Returns the SkyLight space ID for the currently-active Mission Control
-// space on the focused display. Stable across logins (the same UUID-backed
-// id used by `com.apple.spaces`). Combined with
-// `NSWorkspace.activeSpaceDidChangeNotification` to drive profile-trigger
-// matching on space switches.
-@_silgen_name("CGSGetActiveSpace")
-func CGSGetActiveSpace(_ connection: CGSConnectionID) -> UInt64
-
-// Returns the ordered list of spaces per managed display. Each element is
-// a dictionary with `Display Identifier` and `Spaces` keys; `Spaces` is
-// an ordered array of `{id64, uuid, type, …}` dicts. We use it to resolve
-// the active space's 1-based positional index.
-@_silgen_name("CGSCopyManagedDisplaySpaces")
-func CGSCopyManagedDisplaySpaces(_ connection: CGSConnectionID) -> Unmanaged<CFArray>?
 
 // Returns the system CGWindowID backing an AX window element. Preferred over
 // the AXWindowNumber attribute, which some apps populate with their own
@@ -42,22 +32,9 @@ func CGSSetWindowBackgroundBlurRadius(
     _ radius: Int
 ) -> Int32
 
-// `CGWindowListCreateImage` follows the CoreFoundation Create Rule:
-// the caller owns the returned reference (+1). Importing it via the
-// public CoreGraphics header lets the clang `cf_returns_retained`
-// audit balance ARC for us, but `@_silgen_name` bypasses that audit
-// and Swift treats the return value as +0. The system still holds
-// its +1, ARC emits an extra release at scope exit, and on Sequoia
-// the freed slot gets reused fast enough that the next access
-// SEGVs in `objc_release` (see the Sentry crash with
-// `WorkspaceService.captureAppWindowPreview` at the top of the
-// stack, with `rdi` holding a `Double`-shaped value reused from
-// freed CGImage storage).
-//
-// Declaring the raw binding as `Unmanaged<CGImage>?` opts out of
-// implicit ARC and lets us consume the +1 explicitly via
-// `takeRetainedValue()` in the wrapper below. All five callers in
-// `WorkspaceService.swift` keep working with a managed `CGImage?`.
+// `CGWindowListCreateImage` follows the CoreFoundation Create Rule (+1).
+// Declaring the raw binding as `Unmanaged<CGImage>?` opts out of implicit ARC
+// so we consume the +1 explicitly via `takeRetainedValue()`.
 @_silgen_name("CGWindowListCreateImage")
 private func _CGWindowListCreateImagePrivate(
     _ screenBounds: CGRect,
@@ -80,20 +57,6 @@ func CGWindowListCreateImagePrivate(
     )?.takeRetainedValue()
 }
 
-@_silgen_name("CGSGetWindowAlpha")
-func CGSGetWindowAlpha(
-    _ connection: CGSConnectionID,
-    _ windowID: Int,
-    _ alpha: UnsafeMutablePointer<Float>
-) -> Int32
-
-@_silgen_name("CGSSetWindowAlpha")
-func CGSSetWindowAlpha(
-    _ connection: CGSConnectionID,
-    _ windowID: Int,
-    _ alpha: Float
-) -> Int32
-
 // MARK: - SkyLight Process Switching (SLPS)
 
 struct ProcessSerialNumber {
@@ -110,54 +73,49 @@ enum SLPSMode: UInt32 {
     case noWindows = 0x400
 }
 
-private typealias SLPSSetFrontProcessWithOptionsType = @convention(c) (
-    UnsafeMutableRawPointer,
-    CGWindowID,
-    UInt32
-) -> CGError
+private enum SkyLightSymbols {
+    typealias SLPSSetFrontProcessWithOptionsType = @convention(c) (
+        UnsafeMutableRawPointer,
+        CGWindowID,
+        UInt32
+    ) -> CGError
 
-private typealias SLPSPostEventRecordToType = @convention(c) (
-    UnsafeMutableRawPointer,
-    UnsafeMutablePointer<UInt8>
-) -> CGError
+    typealias SLPSPostEventRecordToType = @convention(c) (
+        UnsafeMutableRawPointer,
+        UnsafeMutablePointer<UInt8>
+    ) -> CGError
 
-private typealias SLSWindowIsOrderedInType = @convention(c) (
-    CGSConnectionID,
-    CGWindowID,
-    UnsafeMutablePointer<Bool>
-) -> CGError
+    typealias SLSWindowIsOrderedInType = @convention(c) (
+        CGSConnectionID,
+        CGWindowID,
+        UnsafeMutablePointer<Bool>
+    ) -> CGError
 
-private var skyLightHandle: UnsafeMutableRawPointer?
-private var setFrontProcessPtr: SLPSSetFrontProcessWithOptionsType?
-private var postEventRecordPtr: SLPSPostEventRecordToType?
-private var windowIsOrderedInPtr: SLSWindowIsOrderedInType?
+    private static let handle: UnsafeMutableRawPointer? = dlopen(
+        "/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight",
+        RTLD_LAZY
+    )
 
-// Single-threaded-by-convention: focus paths run on main, so the lazy load
-// doesn't need a lock.
-private func loadSkyLightFunctions() {
-    guard skyLightHandle == nil else { return }
+    static let setFrontProcess: SLPSSetFrontProcessWithOptionsType? = {
+        guard let handle, let sym = dlsym(handle, "_SLPSSetFrontProcessWithOptions") else { return nil }
+        return unsafeBitCast(sym, to: SLPSSetFrontProcessWithOptionsType.self)
+    }()
 
-    let skyLightPath = "/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight"
-    guard let handle = dlopen(skyLightPath, RTLD_LAZY) else { return }
-    skyLightHandle = handle
+    static let postEventRecord: SLPSPostEventRecordToType? = {
+        guard let handle, let sym = dlsym(handle, "SLPSPostEventRecordTo") else { return nil }
+        return unsafeBitCast(sym, to: SLPSPostEventRecordToType.self)
+    }()
 
-    if let symbol = dlsym(handle, "_SLPSSetFrontProcessWithOptions") {
-        setFrontProcessPtr = unsafeBitCast(symbol, to: SLPSSetFrontProcessWithOptionsType.self)
-    }
-    if let symbol = dlsym(handle, "SLPSPostEventRecordTo") {
-        postEventRecordPtr = unsafeBitCast(symbol, to: SLPSPostEventRecordToType.self)
-    }
-    if let symbol = dlsym(handle, "SLSWindowIsOrderedIn") {
-        windowIsOrderedInPtr = unsafeBitCast(symbol, to: SLSWindowIsOrderedInType.self)
-    }
+    static let windowIsOrderedIn: SLSWindowIsOrderedInType? = {
+        guard let handle, let sym = dlsym(handle, "SLSWindowIsOrderedIn") else { return nil }
+        return unsafeBitCast(sym, to: SLSWindowIsOrderedInType.self)
+    }()
 }
 
-// Whether the window server has the window mapped on some Space — the only
-// signal that separates a live off-Space window from the stale entries
-// CGWindowListCopyWindowInfo keeps serving after a window closes.
+// Whether the window server has the window mapped on some Space — distinguishes
+// live off-Space windows from stale CGWindowListCopyWindowInfo entries.
 func SLSWindowIsOrderedIn(_ connection: CGSConnectionID, _ windowID: CGWindowID) -> Bool {
-    loadSkyLightFunctions()
-    guard let fn = windowIsOrderedInPtr else { return false }
+    guard let fn = SkyLightSymbols.windowIsOrderedIn else { return false }
     var orderedIn = false
     guard fn(connection, windowID, &orderedIn) == .success else { return false }
     return orderedIn
@@ -169,8 +127,7 @@ func _SLPSSetFrontProcessWithOptions(
     _ wid: CGWindowID,
     _ mode: SLPSMode.RawValue
 ) -> CGError {
-    loadSkyLightFunctions()
-    guard let fn = setFrontProcessPtr else { return CGError(rawValue: -1)! }
+    guard let fn = SkyLightSymbols.setFrontProcess else { return .failure }
     return fn(psn, wid, mode)
 }
 
@@ -179,38 +136,28 @@ func SLPSPostEventRecordTo(
     _ psn: UnsafeMutablePointer<ProcessSerialNumber>,
     _ bytes: UnsafeMutablePointer<UInt8>
 ) -> CGError {
-    loadSkyLightFunctions()
-    guard let fn = postEventRecordPtr else { return CGError(rawValue: -1)! }
+    guard let fn = SkyLightSymbols.postEventRecord else { return .failure }
     return fn(psn, bytes)
 }
 
 // MARK: - Dock Notifications (HIServices)
-//
-// `CoreDockSendNotification` is the private function the system Dock invokes
-// when its own menus pick "Show All Windows" / "Mission Control" / etc.
-// Posting via `DistributedNotificationCenter` with the same name string does
-// not route through the Dock and is a no-op. Loaded by dlsym because the
-// symbol is not exported in the SDK.
 
-private typealias CoreDockSendNotificationType = @convention(c) (CFString, Int32) -> Void
-private var hiServicesHandle: UnsafeMutableRawPointer?
-private var coreDockSendNotificationPtr: CoreDockSendNotificationType?
+private enum HIServicesSymbols {
+    typealias CoreDockSendNotificationType = @convention(c) (CFString, Int32) -> Void
 
-private func loadHIServicesFunctions() {
-    guard hiServicesHandle == nil else { return }
+    private static let handle: UnsafeMutableRawPointer? = dlopen(
+        "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/Frameworks/HIServices.framework/Versions/A/HIServices",
+        RTLD_LAZY
+    )
 
-    let hiServicesPath = "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/Frameworks/HIServices.framework/Versions/A/HIServices"
-    guard let handle = dlopen(hiServicesPath, RTLD_LAZY) else { return }
-    hiServicesHandle = handle
-
-    if let symbol = dlsym(handle, "CoreDockSendNotification") {
-        coreDockSendNotificationPtr = unsafeBitCast(symbol, to: CoreDockSendNotificationType.self)
-    }
+    static let coreDockSendNotification: CoreDockSendNotificationType? = {
+        guard let handle, let sym = dlsym(handle, "CoreDockSendNotification") else { return nil }
+        return unsafeBitCast(sym, to: CoreDockSendNotificationType.self)
+    }()
 }
 
 func CoreDockSendNotification(_ message: String) {
-    loadHIServicesFunctions()
-    guard let fn = coreDockSendNotificationPtr else { return }
+    guard let fn = HIServicesSymbols.coreDockSendNotification else { return }
     fn(message as CFString, 0)
 }
 

@@ -9,6 +9,7 @@ import MacStashDesignSystem
 /// interactive scrubber bar, and an edge-most Volume Logo button that reveals the matching vertical volume slider.
 public struct EdgeSliderView: View {
     @ObservedObject var appState: AppState
+    @ObservedObject private var audio = AudioManager.shared
     @ObservedObject private var nowPlaying = NowPlayingManager.shared
     @ObservedObject public var interactionState: EdgeSliderInteractionState
     public let edge: EdgePosition
@@ -52,7 +53,7 @@ public struct EdgeSliderView: View {
         if isDragging {
             return dragValue
         }
-        if targetAction == .volume && appState.audio.isMuted {
+        if targetAction == .volume && audio.isMuted {
             return 0.0
         }
         if targetAction == action, let live = (edge == .left ? appState.liveLeftSliderValue : appState.liveRightSliderValue) {
@@ -117,13 +118,13 @@ public struct EdgeSliderView: View {
 
     @ViewBuilder
     private var sliderContent: some View {
-        let isMuted = action == .volume && appState.audio.isMuted
+        let isMuted = action == .volume && audio.isMuted
         let isVolumeWithMedia = action == .volume && nowPlaying.hasMedia
         let effectiveTint: Color = isVolumeWithMedia ? nowPlaying.artworkTint : (isMuted ? Color.red : (action.accentColors.first ?? .clear))
         let secondaryTint: Color = isVolumeWithMedia ? nowPlaying.artworkSecondaryTint : (action.accentColors.last ?? .blue)
 
         let showVolumeColumn = isVolumeColumnShowing || interactionState.isVolumeButtonHovered || interactionState.isVolumeColumnHovered
-        let volumeTint: Color = appState.audio.isMuted ? .red : (nowPlaying.hasMedia ? nowPlaying.artworkTint : (ControlAction.volume.accentColors.first ?? .blue))
+        let volumeTint: Color = audio.isMuted ? .red : (nowPlaying.hasMedia ? nowPlaying.artworkTint : (ControlAction.volume.accentColors.first ?? .blue))
         let volumeSecondaryTint: Color = nowPlaying.hasMedia ? nowPlaying.artworkSecondaryTint : (ControlAction.volume.accentColors.last ?? .cyan)
         let islandAnchor: UnitPoint = edge == .right ? .bottomTrailing : .bottomLeading
 
@@ -171,7 +172,7 @@ public struct EdgeSliderView: View {
                             }
                         }
 
-                    verticalVolumeGlassColumn(tint: volumeTint, secondaryTint: volumeSecondaryTint, isMuted: appState.audio.isMuted)
+                    verticalVolumeGlassColumn(tint: volumeTint, secondaryTint: volumeSecondaryTint, isMuted: audio.isMuted)
                         .padding(.bottom, 104)
                         .zIndex(3)
                         .transition(.asymmetric(

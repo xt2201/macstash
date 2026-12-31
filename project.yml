@@ -58,19 +58,6 @@ targets:
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: com.macstash.SideDockWidgets
 
-  SideDockUI:
-    type: framework
-    platform: macOS
-    sources:
-      - Sources/SideDockUI
-    dependencies:
-      - target: MacStashCore
-      - target: SideDockCore
-      - target: SideDockWidgets
-      - target: MacStashDesignSystem
-    settings:
-      PRODUCT_BUNDLE_IDENTIFIER: com.macstash.SideDockUI
-
   SideDockEngine:
     type: framework
     platform: macOS
@@ -84,6 +71,7 @@ targets:
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: com.macstash.SideDockEngine
       SWIFT_VERSION: "5.0"
+      SWIFT_STRICT_CONCURRENCY: complete
 
   SideDockSystem:
     type: framework
@@ -95,7 +83,6 @@ targets:
       - target: MacStashDesignSystem
       - target: SideDockCore
       - target: SideDockWidgets
-      - target: SideDockUI
       - target: SideDockEngine
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: com.macstash.SideDockSystem
@@ -109,7 +96,6 @@ targets:
       - target: MacStashCore
       - target: SideDockCore
       - target: SideDockWidgets
-      - target: SideDockUI
       - target: SideDockEngine
       - target: SideDockSystem
       - target: MacStashDesignSystem

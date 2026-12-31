@@ -5,6 +5,7 @@ import MacStashDesignSystem
 
 public struct DialSatelliteCluster: View {
     @ObservedObject var appState: AppState
+    @ObservedObject private var audio = AudioManager.shared
     @ObservedObject private var nowPlaying = NowPlayingManager.shared
     @ObservedObject private var keepAwake = KeepAwakeManager.shared
     public let action: ControlAction
@@ -131,13 +132,13 @@ public struct DialSatelliteCluster: View {
         Group {
             satelliteButton(
                 key: "vol_mute",
-                icon: appState.audio.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill",
+                icon: audio.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill",
                 iconSize: 9,
-                tint: appState.audio.isMuted ? .red : .blue,
-                label: appState.audio.isMuted ? appState.localized("menubar.unmute") : appState.localized("menubar.mute"),
+                tint: audio.isMuted ? .red : .blue,
+                label: audio.isMuted ? appState.localized("menubar.unmute") : appState.localized("menubar.mute"),
                 normalizedAngle: 0.18
             ) {
-                appState.audio.toggleMute()
+                audio.toggleMute()
                 appState.haptics.performBoundaryClick(intensity: appState.effectiveHapticIntensity)
             }
 

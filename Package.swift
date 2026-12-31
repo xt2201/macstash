@@ -96,7 +96,8 @@ let package = Package(
             ],
             path: "Sources/SideDockEngine",
             swiftSettings: [
-                .unsafeFlags(["-default-isolation", "MainActor"])
+                .unsafeFlags(["-default-isolation", "MainActor"]),
+                .enableExperimentalFeature("StrictConcurrency")
             ]
         ),
         .target(

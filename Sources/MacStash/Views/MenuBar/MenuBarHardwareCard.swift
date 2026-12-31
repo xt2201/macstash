@@ -6,6 +6,8 @@ import MacStashDesignSystem
 public struct MenuBarHardwareCard: View {
     @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var appState: AppState
+    @ObservedObject private var audio = AudioManager.shared
+    @ObservedObject private var keyboard = KeyboardBrightnessManager.shared
 
     public init(appState: AppState) {
         self.appState = appState
@@ -18,17 +20,17 @@ public struct MenuBarHardwareCard: View {
             // Audio Volume & Output Routing
             VStack(spacing: 4) {
                 VolumeSliderRow(
-                    audio: appState.audio,
+                    audio: audio,
                     localizedMute: appState.localized("menubar.mute"),
                     localizedUnmute: appState.localized("menubar.unmute")
                 )
 
-                if !appState.audio.outputDevices.isEmpty {
+                if !audio.outputDevices.isEmpty {
                     HStack(spacing: 0) {
                         Menu {
-                            ForEach(appState.audio.outputDevices) { dev in
+                            ForEach(audio.outputDevices) { dev in
                                 Button(action: {
-                                    appState.audio.selectOutputDevice(id: dev.id)
+                                    audio.selectOutputDevice(id: dev.id)
                                 }) {
                                     HStack {
                                         Text(dev.name)
@@ -40,10 +42,10 @@ public struct MenuBarHardwareCard: View {
                             }
                         } label: {
                             HStack(spacing: 6) {
-                                Image(systemName: appState.audio.deviceName.localizedCaseInsensitiveContains("airpods") ? "airpodspro" : "hifispeaker.fill")
+                                Image(systemName: audio.deviceName.localizedCaseInsensitiveContains("airpods") ? "airpodspro" : "hifispeaker.fill")
                                     .font(.system(size: 9.5, weight: .semibold))
                                     .foregroundColor(.blue)
-                                Text(appState.audio.deviceName)
+                                Text(audio.deviceName)
                                     .font(.system(size: 10.5, weight: .medium))
                                     .foregroundColor(.secondary)
                                     .lineLimit(1)
@@ -150,11 +152,11 @@ public struct MenuBarHardwareCard: View {
             }
 
             // Keyboard Backlight
-            if appState.keyboard.isSupported {
+            if keyboard.isSupported {
                 Rectangle()
                     .fill(DSBorder.subtle(for: colorScheme))
                     .frame(height: 0.5)
-                KeyboardBrightnessSliderRow(keyboard: appState.keyboard)
+                KeyboardBrightnessSliderRow(keyboard: keyboard)
             }
         }
         .padding(11)

@@ -1247,7 +1247,8 @@ final class WindowRegistry: ObservableObject {
 }
 
 // AXObserver requires a free C function — bounce into the registry singleton.
-private func axObserverCallback(
+// Safe to assume MainActor because the observer source is registered on CFRunLoopGetMain().
+nonisolated private func axObserverCallback(
     observer: AXObserver,
     element: AXUIElement,
     notificationName: CFString,
@@ -1255,9 +1256,11 @@ private func axObserverCallback(
 ) {
     guard let context else { return }
     let registry = Unmanaged<WindowRegistry>.fromOpaque(context).takeUnretainedValue()
-    registry.handleNotification(
-        observer: observer,
-        element: element,
-        notificationName: notificationName
-    )
+    MainActor.assumeIsolated {
+        registry.handleNotification(
+            observer: observer,
+            element: element,
+            notificationName: notificationName
+        )
+    }
 }

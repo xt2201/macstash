@@ -14,11 +14,19 @@ and packages a distribution DMG and Sparkle update ZIP with Ed25519 signatures.
 Options:
   -h, --help        Show this help message and exit
   --unsigned        Skip developer signing; enforce ad-hoc signature
+  --notarize        Require Apple notarization & stapling (fails if credentials missing)
   --output-dir DIR  Specify custom output directory (default: dist)
+
+Environment variables for Developer ID signing & notarization:
+  SIGNING_IDENTITY             Developer ID Application certificate identity
+  APPLE_NOTARY_KEYCHAIN_PROFILE  Keychain profile created via notarytool store-credentials
+  APPLE_ID / APPLE_TEAM_ID / APPLE_APP_PASSWORD  Apple ID notarization credentials
+  ASC_KEY_PATH / ASC_KEY_ID / ASC_ISSUER_ID      App Store Connect API key credentials
 EOF
 }
 
 ALLOW_UNSIGNED=false
+REQUIRE_NOTARIZE=false
 OUTPUT_DIR="dist"
 
 while [[ $# -gt 0 ]]; do
@@ -29,6 +37,10 @@ while [[ $# -gt 0 ]]; do
             ;;
         --unsigned)
             ALLOW_UNSIGNED=true
+            shift
+            ;;
+        --notarize)
+            REQUIRE_NOTARIZE=true
             shift
             ;;
         --output-dir)
@@ -158,37 +170,64 @@ fi
 echo "[4/7] Code signing application bundle..."
 SIGNING_IDENTITY="${SIGNING_IDENTITY:-}"
 SIGN_ID_ARG="${SIGNING_IDENTITY:--}"
+USE_DEV_SIGN=false
+if [[ "$ALLOW_UNSIGNED" != "true" && -n "$SIGNING_IDENTITY" ]]; then
+    USE_DEV_SIGN=true
+fi
+
+CODESIGN_EXTRA_ARGS=()
+if [[ "$USE_DEV_SIGN" == "true" ]]; then
+    CODESIGN_EXTRA_ARGS=(--options runtime --timestamp)
+fi
 
 NP_DYLIB="$APP_BUNDLE/Contents/Frameworks/libMacStashNowPlaying.dylib"
 if [[ -f "$NP_DYLIB" ]]; then
-    codesign --force --sign "$SIGN_ID_ARG" "$NP_DYLIB"
+    codesign --force "${CODESIGN_EXTRA_ARGS[@]}" --sign "$SIGN_ID_ARG" "$NP_DYLIB"
 fi
 
 FW="$APP_BUNDLE/Contents/Frameworks/Sparkle.framework"
 if [[ -d "$FW" ]]; then
     for xpc in "$FW/Versions/B/XPCServices/"*.xpc; do
         if [[ -d "$xpc" ]]; then
-            codesign --force --sign "$SIGN_ID_ARG" "$xpc"
+            codesign --force "${CODESIGN_EXTRA_ARGS[@]}" --sign "$SIGN_ID_ARG" "$xpc"
         fi
     done
     if [[ -f "$FW/Versions/B/Autoupdate" ]]; then
-        codesign --force --sign "$SIGN_ID_ARG" "$FW/Versions/B/Autoupdate"
+        codesign --force "${CODESIGN_EXTRA_ARGS[@]}" --sign "$SIGN_ID_ARG" "$FW/Versions/B/Autoupdate"
     fi
     if [[ -d "$FW/Versions/B/Updater.app" ]]; then
-        codesign --force --sign "$SIGN_ID_ARG" "$FW/Versions/B/Updater.app"
+        codesign --force "${CODESIGN_EXTRA_ARGS[@]}" --sign "$SIGN_ID_ARG" "$FW/Versions/B/Updater.app"
     fi
-    codesign --force --sign "$SIGN_ID_ARG" "$FW"
+    codesign --force "${CODESIGN_EXTRA_ARGS[@]}" --sign "$SIGN_ID_ARG" "$FW"
 fi
 
-if [[ "$ALLOW_UNSIGNED" == "true" || -z "$SIGNING_IDENTITY" ]]; then
+if [[ "$USE_DEV_SIGN" == "true" ]]; then
+    echo "Signing with Developer ID identity (hardened runtime): $SIGNING_IDENTITY..."
+    codesign --force --options runtime --timestamp --sign "$SIGNING_IDENTITY" "$APP_BUNDLE"
+else
     echo "Using ad-hoc code signature with stable designated requirement..."
     codesign --force --sign - --requirements '=designated => identifier "com.macstash.app"' "$APP_BUNDLE"
-else
-    echo "Signing with identity: $SIGNING_IDENTITY..."
-    codesign --force --options runtime --sign "$SIGNING_IDENTITY" "$APP_BUNDLE"
 fi
 
 codesign --verify --deep --strict "$APP_BUNDLE"
+
+# Determine notarization credentials if available
+NOTARY_ARGS=()
+if [[ -n "${APPLE_NOTARY_KEYCHAIN_PROFILE:-}" ]]; then
+    NOTARY_ARGS=(--keychain-profile "$APPLE_NOTARY_KEYCHAIN_PROFILE")
+elif [[ -n "${ASC_KEY_PATH:-}" && -n "${ASC_KEY_ID:-}" && -n "${ASC_ISSUER_ID:-}" ]]; then
+    NOTARY_ARGS=(--key "$ASC_KEY_PATH" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID")
+elif [[ -n "${APPLE_ID:-}" && -n "${APPLE_TEAM_ID:-}" && -n "${APPLE_APP_PASSWORD:-}" ]]; then
+    NOTARY_ARGS=(--apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD")
+fi
+
+SHOULD_NOTARIZE=false
+if [[ "$USE_DEV_SIGN" == "true" && ${#NOTARY_ARGS[@]} -gt 0 ]]; then
+    SHOULD_NOTARIZE=true
+elif [[ "$REQUIRE_NOTARIZE" == "true" ]]; then
+    echo "Error: --notarize requested but SIGNING_IDENTITY or notary credentials are missing." >&2
+    exit 1
+fi
 
 mkdir -p "$OUTPUT_DIR"
 
@@ -197,6 +236,18 @@ ZIP_FILENAME="Stash-${VERSION}.zip"
 ZIP_PATH="$REPO_ROOT/$OUTPUT_DIR/$ZIP_FILENAME"
 rm -f "$ZIP_PATH"
 (cd "$STAGING_DIR" && ditto -c -k --keepParent "$APP_NAME" "$ZIP_PATH")
+
+if [[ "$SHOULD_NOTARIZE" == "true" ]]; then
+    echo "Submitting app archive for Apple notarization..."
+    xcrun notarytool submit "$ZIP_PATH" "${NOTARY_ARGS[@]}" --wait
+    echo "Stapling notarization ticket to $APP_BUNDLE..."
+    xcrun stapler staple "$APP_BUNDLE"
+    # Rebuild Sparkle ZIP from stapled app bundle so updates carry the ticket
+    rm -f "$ZIP_PATH"
+    (cd "$STAGING_DIR" && ditto -c -k --keepParent "$APP_NAME" "$ZIP_PATH")
+else
+    echo "Skipping notarization (no Developer ID identity and/or notary credentials provided)."
+fi
 
 if [[ -f "$REPO_ROOT/Scripts/sign_sparkle_update.swift" ]]; then
     echo "Signing update zip with Ed25519 signature..."
@@ -214,7 +265,7 @@ fi
 echo "[6/7] Creating DMG disk image with brand identity and Applications link..."
 DMG_VOLNAME="Stash $VERSION"
 DMG_FILENAME="Stash-${VERSION}.dmg"
-if [[ "$ALLOW_UNSIGNED" == "true" || -z "$SIGNING_IDENTITY" ]]; then
+if [[ "$USE_DEV_SIGN" != "true" ]]; then
     DMG_FILENAME="Stash-${VERSION}-unsigned.dmg"
 fi
 DMG_PATH="$REPO_ROOT/$OUTPUT_DIR/$DMG_FILENAME"
@@ -243,6 +294,17 @@ fi
 # 5. Build UDZO disk image
 hdiutil create -volname "$DMG_VOLNAME" -srcfolder "$DMG_SRC" -ov -format UDZO "$DMG_PATH" > /dev/null
 rm -rf "$DMG_SRC"
+
+if [[ "$USE_DEV_SIGN" == "true" ]]; then
+    echo "Signing DMG with Developer ID identity..."
+    codesign --force --timestamp --sign "$SIGNING_IDENTITY" "$DMG_PATH"
+    if [[ "$SHOULD_NOTARIZE" == "true" ]]; then
+        echo "Submitting DMG for Apple notarization..."
+        xcrun notarytool submit "$DMG_PATH" "${NOTARY_ARGS[@]}" --wait
+        echo "Stapling notarization ticket to DMG..."
+        xcrun stapler staple "$DMG_PATH"
+    fi
+fi
 
 echo "[7/7] Generating SHA-256 checksums..."
 SHA_FILE="${DMG_PATH}.sha256"

@@ -281,9 +281,9 @@ public struct EdgeMediaIslandView: View {
     private var volumeButton: some View {
         let isHighlighted = isVolumeHovered
         Button(action: {
-            appState.audio.toggleMute()
+            audio.toggleMute()
         }) {
-            Image(systemName: appState.audio.isMuted ? "speaker.slash.fill" : (audio.volume > 0.5 ? "speaker.wave.2.fill" : (audio.volume > 0.01 ? "speaker.wave.1.fill" : "speaker.fill")))
+            Image(systemName: audio.isMuted ? "speaker.slash.fill" : (audio.volume > 0.5 ? "speaker.wave.2.fill" : (audio.volume > 0.01 ? "speaker.wave.1.fill" : "speaker.fill")))
                 .font(.system(size: 11, weight: .bold))
                 .foregroundColor(isHighlighted ? .primary : nowPlaying.artworkTint)
                 .scaleEffect(isHighlighted ? 1.08 : 1.0)
@@ -299,7 +299,7 @@ public struct EdgeMediaIslandView: View {
         .buttonStyle(.plain)
         .frame(width: 28, height: 26)
         .contentShape(Rectangle())
-        .help(appState.audio.isMuted ? appState.localized("menubar.unmute") : appState.localized("menubar.mute"))
+        .help(audio.isMuted ? appState.localized("menubar.unmute") : appState.localized("menubar.mute"))
         .onHover { hovering in
             isVolBtnHovered = hovering
             isVolumeHovered = hovering

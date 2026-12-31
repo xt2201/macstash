@@ -6,6 +6,8 @@ import MacStashDesignSystem
 public struct CornerDialView: View {
     @ObservedObject var appState: AppState
     @ObservedObject var pressState: CornerHubPressState
+    @ObservedObject private var audio = AudioManager.shared
+    @ObservedObject private var keyboard = KeyboardBrightnessManager.shared
     @ObservedObject private var nowPlaying = NowPlayingManager.shared
     @ObservedObject private var keepAwake = KeepAwakeManager.shared
     public let corner: CornerPosition
@@ -45,14 +47,14 @@ public struct CornerDialView: View {
         if action == .mediaPlayback && nowPlaying.hasMedia {
             return [nowPlaying.artworkTint, nowPlaying.artworkSecondaryTint]
         }
-        return DSColor.actionGradient(for: action, isMuted: action == .volume && appState.audio.isMuted)
+        return DSColor.actionGradient(for: action, isMuted: action == .volume && audio.isMuted)
     }
 
     private func liveValue(at uptime: TimeInterval) -> Double {
         if isDragging {
             return dragValue
         }
-        if action == .volume && appState.audio.isMuted {
+        if action == .volume && audio.isMuted {
             return 0.0
         }
         if action == .mediaPlayback {
@@ -142,8 +144,8 @@ public struct CornerDialView: View {
                             pomodoroMode: appState.pomodoroMode,
                             completedRounds: appState.pomodoroCompletedRounds,
                             totalRounds: appState.pomodoroTotalRounds,
-                            isMuted: appState.audio.isMuted,
-                            isKeyboardSupported: appState.keyboard.isSupported,
+                            isMuted: audio.isMuted,
+                            isKeyboardSupported: keyboard.isSupported,
                             formattedKeepAwake: keepAwake.formattedRemaining,
                             tint: actionColors.first ?? .clear,
                             gradientColors: actionColors,

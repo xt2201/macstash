@@ -54,13 +54,13 @@ final class TileStore: ObservableObject {
     /// Currently displayed unpinned running apps, in visual order. May contain
     /// one "ghost" entry at the end, an app that recently exited but sat at
     /// the rightmost position, preserved until something newer takes its slot.
-    private var displayedRunning: [RunningApp] = []
+    var displayedRunning: [RunningApp] = []
 
     private var notificationObserver: NSObjectProtocol?
     private var cancellables: Set<AnyCancellable> = []
-    private let preferences = SideDockPreferences.shared
-    private let mediaPlayback = MediaPlaybackService.shared
-    private let defaults = UserDefaults.standard
+    let preferences = SideDockPreferences.shared
+    let mediaPlayback = MediaPlaybackService.shared
+    let defaults = UserDefaults.standard
 
     private init() {
         if let storedExpandedIDs = defaults.stringArray(forKey: Self.expandedInlineAppFolderIDsKey) {
@@ -167,7 +167,7 @@ final class TileStore: ObservableObject {
         hasImportedSystemDockPreferences = true
     }
 
-    private func reloadSystemDockState(syncPreferencesFromSystemDock: Bool) {
+    func reloadSystemDockState(syncPreferencesFromSystemDock: Bool) {
         guard let plist = DockPlistReader.read() else {
             dockPinnedTilesByBundleIdentifier = [:]
             pinnedTiles = []
@@ -1487,7 +1487,7 @@ final class TileStore: ObservableObject {
         return systemFolderEntry(normalizedFolderURL: normalizedFolderURL)?.folder.sortMode ?? .dateAdded
     }
 
-    private func updateFolderDisplayMode(at itemIndex: Int, mode: FolderTileDisplayMode) {
+    func updateFolderDisplayMode(at itemIndex: Int, mode: FolderTileDisplayMode) {
         let existingItem = preferences.trailingItems[itemIndex]
         guard resolvedFolderDisplayMode(for: existingItem) != mode else {
             return
@@ -1513,7 +1513,7 @@ final class TileStore: ObservableObject {
         rebuildTiles()
     }
 
-    private func updateFolderContentViewMode(at itemIndex: Int, mode: FolderTileContentViewMode) {
+    func updateFolderContentViewMode(at itemIndex: Int, mode: FolderTileContentViewMode) {
         let existingItem = preferences.trailingItems[itemIndex]
         guard resolvedFolderContentViewMode(for: existingItem) != mode else {
             return
@@ -1539,7 +1539,7 @@ final class TileStore: ObservableObject {
         rebuildTiles()
     }
 
-    private func updateFolderSortMode(at itemIndex: Int, mode: FolderTileSortMode) {
+    func updateFolderSortMode(at itemIndex: Int, mode: FolderTileSortMode) {
         let existingItem = preferences.trailingItems[itemIndex]
         guard resolvedFolderSortMode(for: existingItem) != mode else {
             return
@@ -1565,7 +1565,7 @@ final class TileStore: ObservableObject {
         rebuildTiles()
     }
 
-    private func resolvedFolderDisplayMode(for item: TrailingTileItem) -> FolderTileDisplayMode {
+    func resolvedFolderDisplayMode(for item: TrailingTileItem) -> FolderTileDisplayMode {
         if let mode = item.folderDisplayMode {
             return mode
         }
@@ -1573,7 +1573,7 @@ final class TileStore: ObservableObject {
         return systemFolder(for: item)?.displayMode ?? .contents
     }
 
-    private func resolvedFolderContentViewMode(for item: TrailingTileItem) -> FolderTileContentViewMode {
+    func resolvedFolderContentViewMode(for item: TrailingTileItem) -> FolderTileContentViewMode {
         if let mode = item.folderContentViewMode {
             return mode
         }
@@ -1581,7 +1581,7 @@ final class TileStore: ObservableObject {
         return systemFolder(for: item)?.contentViewMode ?? .grid
     }
 
-    private func resolvedFolderSortMode(for item: TrailingTileItem) -> FolderTileSortMode {
+    func resolvedFolderSortMode(for item: TrailingTileItem) -> FolderTileSortMode {
         if let mode = item.folderSortMode {
             return mode
         }
@@ -1589,7 +1589,7 @@ final class TileStore: ObservableObject {
         return systemFolder(for: item)?.sortMode ?? .dateAdded
     }
 
-    private func systemFolder(for item: TrailingTileItem) -> FolderTile? {
+    func systemFolder(for item: TrailingTileItem) -> FolderTile? {
         guard let sourceTileID = item.sourceTileID,
               let tile = systemOtherTilesByID[sourceTileID],
               case .folder(let folder) = tile.content else {
@@ -1599,7 +1599,7 @@ final class TileStore: ObservableObject {
         return folder
     }
 
-    private func systemFolderEntry(normalizedFolderURL: URL) -> (tileID: String, folder: FolderTile)? {
+    func systemFolderEntry(normalizedFolderURL: URL) -> (tileID: String, folder: FolderTile)? {
         for tile in systemOtherTiles {
             guard case .folder(let folder) = tile.content,
                   folder.url.standardizedFileURL == normalizedFolderURL else {
@@ -1612,7 +1612,7 @@ final class TileStore: ObservableObject {
         return nil
     }
 
-    private func matchesFolderItem(_ item: TrailingTileItem, tileID: String, normalizedFolderURL: URL) -> Bool {
+    func matchesFolderItem(_ item: TrailingTileItem, tileID: String, normalizedFolderURL: URL) -> Bool {
         guard item.kind == .folder else {
             return false
         }
@@ -1656,7 +1656,7 @@ final class TileStore: ObservableObject {
         rebuildTiles()
     }
 
-    private static let finderBundleID = "com.apple.finder"
+    static let finderBundleID = "com.apple.finder"
     private static let appSearchDirectories = [
         URL(fileURLWithPath: "/Applications", isDirectory: true),
         URL(fileURLWithPath: "/System/Applications", isDirectory: true),
@@ -1682,7 +1682,7 @@ final class TileStore: ObservableObject {
         "com.apple.systempreferences"
     ]
 
-    private static func installedApplications() -> [(bundleIdentifier: String, displayName: String)] {
+    static func installedApplications() -> [(bundleIdentifier: String, displayName: String)] {
         var bundleIdentifiersByURL: [URL: String] = [:]
 
         for directoryURL in appSearchDirectories {
@@ -1721,11 +1721,11 @@ final class TileStore: ObservableObject {
         }
     }
 
-    private static func installedApplicationBundleIdentifiers() -> [String] {
+    static func installedApplicationBundleIdentifiers() -> [String] {
         installedApplications().map(\.bundleIdentifier)
     }
 
-    private static func resolveInstalledAppBundleIdentifier(named name: String) -> String? {
+    static func resolveInstalledAppBundleIdentifier(named name: String) -> String? {
         let normalizedName = normalizedApplicationName(name)
         let applications = installedApplications()
 
@@ -1744,21 +1744,21 @@ final class TileStore: ObservableObject {
         return partialMatches[0].bundleIdentifier
     }
 
-    private static func normalizedApplicationName(_ name: String) -> String {
+    static func normalizedApplicationName(_ name: String) -> String {
         name
             .replacingOccurrences(of: ".app", with: "", options: [.caseInsensitive])
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
     }
 
-    private func bundleIdentifier(of tile: Tile) -> String? {
+    func bundleIdentifier(of tile: Tile) -> String? {
         if case .app(let app) = tile.content {
             return app.bundleIdentifier
         }
         return nil
     }
 
-    private func seedPinnedPreferencesIfNeeded(from refreshed: [Tile]) {
+    func seedPinnedPreferencesIfNeeded(from refreshed: [Tile]) {
         guard preferences.pinnedItems.isEmpty else {
             return
         }
@@ -1771,11 +1771,11 @@ final class TileStore: ObservableObject {
         preferences.pinnedItems = pinnedItems
     }
 
-    private func refreshPinnedTilesFromPreferences() {
+    func refreshPinnedTilesFromPreferences() {
         pinnedTiles = preferences.pinnedItems.compactMap(tile(for:))
     }
 
-    private func mergePinnedPreferencesAdditionsIfNeeded(from refreshed: [Tile]) {
+    func mergePinnedPreferencesAdditionsIfNeeded(from refreshed: [Tile]) {
         guard !preferences.pinnedItems.isEmpty else {
             return
         }
@@ -1802,7 +1802,7 @@ final class TileStore: ObservableObject {
         preferences.pinnedItems = existingItems + additions
     }
 
-    private func synchronizeAppWidgetDisplaysWithFolders() {
+    func synchronizeAppWidgetDisplaysWithFolders() {
         let folderBundleIdentifiers = Set(preferences.pinnedItems.flatMap { item in
             item.kind == .appFolder ? item.folderBundleIdentifiers : []
         })
@@ -1820,7 +1820,7 @@ final class TileStore: ObservableObject {
         preferences.appWidgetDisplays = filteredDisplays
     }
 
-    private func refreshTrailingPreferencesIfNeeded() {
+    func refreshTrailingPreferencesIfNeeded() {
         let systemItems = systemOtherTiles.compactMap(Self.trailingItem(from:)) + [.trash()]
         guard !systemItems.isEmpty else {
             preferences.trailingItems = []
@@ -1871,12 +1871,12 @@ final class TileStore: ObservableObject {
         logTrailingItems("After refreshTrailingPreferencesIfNeeded merged")
     }
 
-    private func logTrailingItems(_ message: String) {
+    func logTrailingItems(_ message: String) {
         let summary = preferences.trailingItems.map(Self.trailingItemDebugDescription(_:))
         sideDockEngineLogger.debug("SideDockEngine event")
     }
 
-    private static func trailingItemDebugDescription(_ item: TrailingTileItem) -> String {
+    static func trailingItemDebugDescription(_ item: TrailingTileItem) -> String {
         switch item.kind {
         case .folder:
             if let sourceTileID = item.sourceTileID {
@@ -1901,7 +1901,7 @@ final class TileStore: ObservableObject {
         }
     }
 
-    private func refreshTrailingTilesFromPreferences() {
+    func refreshTrailingTilesFromPreferences() {
         var visibleItems = preferences.trailingItems
         if !visibleItems.contains(where: { $0.kind == .trash }) {
             visibleItems.append(.trash())
@@ -1910,7 +1910,7 @@ final class TileStore: ObservableObject {
         trailingTiles = visibleItems.compactMap(trailingTile(for:))
     }
 
-    private func suggestAppFolderNameIfNeeded(folderID: String, expectedDisplayName: String, apps: [AppTile]) {
+    func suggestAppFolderNameIfNeeded(folderID: String, expectedDisplayName: String, apps: [AppTile]) {
         guard apps.count >= 2 else {
             return
         }
@@ -1945,11 +1945,11 @@ final class TileStore: ObservableObject {
         }
     }
 
-    private func pinnedItem(forTileID tileID: String) -> PinnedTileItem? {
+    func pinnedItem(forTileID tileID: String) -> PinnedTileItem? {
         preferences.pinnedItems.first { Self.pinnedTileID(for: $0) == tileID }
     }
 
-    private func normalizedGroupedAppBundleIdentifiers(_ bundleIdentifiers: [String]) -> [String] {
+    func normalizedGroupedAppBundleIdentifiers(_ bundleIdentifiers: [String]) -> [String] {
         var seen: Set<String> = []
 
         return bundleIdentifiers.filter { bundleIdentifier in
@@ -1962,7 +1962,7 @@ final class TileStore: ObservableObject {
         }
     }
 
-    private func groupedAppInsertionIndex(before targetIndex: Int, removing bundleIdentifiers: [String]) -> Int {
+    func groupedAppInsertionIndex(before targetIndex: Int, removing bundleIdentifiers: [String]) -> Int {
         let removedBundleIdentifiers = Set(bundleIdentifiers)
 
         return preferences.pinnedItems.prefix(targetIndex).reduce(into: 0) { count, item in
@@ -1987,7 +1987,7 @@ final class TileStore: ObservableObject {
         }
     }
 
-    private func removingGroupedApps(
+    func removingGroupedApps(
         _ bundleIdentifiers: [String],
         replacingTargetTileID targetTileID: String? = nil
     ) -> [PinnedTileItem] {
@@ -2033,16 +2033,16 @@ final class TileStore: ObservableObject {
         }
     }
 
-    private func trailingItem(forTileID tileID: String) -> TrailingTileItem? {
+    func trailingItem(forTileID tileID: String) -> TrailingTileItem? {
         preferences.trailingItems.first { Self.trailingTileID(for: $0) == tileID }
     }
 
-    private enum ItemScope {
+    enum ItemScope {
         case pinned(PinnedTileItem)
         case trailing(TrailingTileItem)
     }
 
-    private func itemScope(forTileID tileID: String) -> ItemScope? {
+    func itemScope(forTileID tileID: String) -> ItemScope? {
         if let item = pinnedItem(forTileID: tileID) {
             return .pinned(item)
         }
@@ -2052,7 +2052,7 @@ final class TileStore: ObservableObject {
         return nil
     }
 
-    private func tile(for item: PinnedTileItem) -> Tile? {
+    func tile(for item: PinnedTileItem) -> Tile? {
         switch item.kind {
         case .app:
             guard let bundleIdentifier = item.bundleIdentifier else {
@@ -2126,7 +2126,7 @@ final class TileStore: ObservableObject {
         }
     }
 
-    private func trailingTile(for item: TrailingTileItem) -> Tile? {
+    func trailingTile(for item: TrailingTileItem) -> Tile? {
         switch item.kind {
         case .folder:
             if let sourceTileID = item.sourceTileID,
@@ -2190,7 +2190,7 @@ final class TileStore: ObservableObject {
         }
     }
 
-    private func rebuildTiles() {
+    func rebuildTiles() {
         let pinnedWithoutFinder = pinnedTiles.filter { !Self.isFinder($0) }
         let pinnedBundleIDs = Self.bundleIdentifiers(in: pinnedWithoutFinder)
         let hiddenBundleIDs = Set(preferences.hiddenAppBundleIdentifiers)
@@ -2286,7 +2286,7 @@ final class TileStore: ObservableObject {
     /// `WidgetKind` raw value and materialized via `WidgetCatalog` so
     /// a theme can drop e.g. a Search bar after Finder with the right
     /// owner-bundle wiring without the user having to do anything.
-    private static func themeInsertionContent(_ insertion: ThemeLayoutInsertion) -> TileContent? {
+    static func themeInsertionContent(_ insertion: ThemeLayoutInsertion) -> TileContent? {
         switch insertion.kind {
         case "spacer": return .spacer
         case "flexibleSpacer": return .flexibleSpacer
@@ -2302,7 +2302,7 @@ final class TileStore: ObservableObject {
         }
     }
 
-    private static func themeInsertionAnchorIndex(in tiles: [Tile], anchor: String) -> Int? {
+    static func themeInsertionAnchorIndex(in tiles: [Tile], anchor: String) -> Int? {
         if let exact = tiles.firstIndex(where: { $0.id == anchor }) {
             return exact
         }
@@ -2314,12 +2314,12 @@ final class TileStore: ObservableObject {
         }
     }
 
-    private static func isTrash(_ tile: Tile) -> Bool {
+    static func isTrash(_ tile: Tile) -> Bool {
         if case .trash = tile.content { return true }
         return false
     }
 
-    private func trailingTiles(withInsertedMinimizedWindows minimizedWindowTiles: [Tile]) -> [Tile] {
+    func trailingTiles(withInsertedMinimizedWindows minimizedWindowTiles: [Tile]) -> [Tile] {
         guard !minimizedWindowTiles.isEmpty else {
             return trailingTiles
         }
@@ -2342,7 +2342,7 @@ final class TileStore: ObservableObject {
         return result
     }
 
-    private func tilesWithWidgets(appendedTo baseTiles: [Tile]) -> [Tile] {
+    func tilesWithWidgets(appendedTo baseTiles: [Tile]) -> [Tile] {
         var result: [Tile] = []
 
         for tile in baseTiles {
@@ -2357,7 +2357,7 @@ final class TileStore: ObservableObject {
         return result
     }
 
-    private func openedAppTiles(for folder: AppFolderTile) -> [Tile] {
+    func openedAppTiles(for folder: AppFolderTile) -> [Tile] {
         if folder.contentViewMode == .inline {
             guard expandedInlineAppFolderIDs.contains(folder.identifier) else {
                 return []
@@ -2393,7 +2393,7 @@ final class TileStore: ObservableObject {
         return result
     }
 
-    private func widgetTiles(for bundleIdentifier: String) -> [Tile] {
+    func widgetTiles(for bundleIdentifier: String) -> [Tile] {
         guard !preferences.isAppHiddenInMacStash(bundleIdentifier: bundleIdentifier) else {
             return []
         }
@@ -2414,7 +2414,7 @@ final class TileStore: ObservableObject {
             }
     }
 
-    private func applyingAppWidgetDisplay(to tile: Tile) -> Tile {
+    func applyingAppWidgetDisplay(to tile: Tile) -> Tile {
         guard case .app(let app) = tile.content,
               let displayedWidget = displayedAppWidget(for: app.bundleIdentifier) else {
             return tile
@@ -2430,443 +2430,4 @@ final class TileStore: ObservableObject {
         )
     }
 
-    private func displayedAppWidget(for bundleIdentifier: String) -> WidgetTile? {
-        guard let display = appWidgetDisplay(bundleIdentifier: bundleIdentifier),
-              !isAppInFolder(bundleIdentifier: bundleIdentifier),
-              isAppWidgetDisplayActive(display) else {
-            return nil
-        }
-
-        return Self.makeWidgetTile(
-            kind: display.kind,
-            ownerBundleIdentifier: bundleIdentifier,
-            span: display.span
-        )
-    }
-
-    private func isAppWidgetDisplayActive(_ display: AppWidgetDisplay) -> Bool {
-        switch display.kind {
-        case .nowPlaying:
-            mediaPlayback.state(for: display.bundleIdentifier)?.hasContent == true
-        case .calendar, .calendarDate, .reminders, .batteries, .systemStatus, .weather, .search, .photoFrame,
-             .stashClock, .stashPomodoro, .stashFileShelf, .stashClipboard, .stashQuickNote,
-             .stashScreenshot, .stashColorPicker, .stashUnitConverter, .stashBookmarks:
-            true
-        case .external:
-            true
-        }
-    }
-
-    private func defaultAppWidgetSpan(kind: WidgetKind, ownerBundleIdentifier: String) -> TileSpan {
-        WidgetCatalog.staticRegistrations.first {
-            $0.kind == kind && $0.ownerBundleIdentifier == ownerBundleIdentifier
-        }?.defaultSpan ?? .three
-    }
-
-    private func allSmartStackWidgets() -> [WidgetTile] {
-        let staticWidgets = WidgetCatalog.smartStackRegistrations.map {
-            $0.makeTile()
-        }
-
-        let nowPlayingWidgets = mediaPlayback.statesByBundleIdentifier.values
-            .filter(\.hasContent)
-            .sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
-            .map { state in
-                Self.makeWidgetTile(
-                    kind: .nowPlaying,
-                    ownerBundleIdentifier: state.bundleIdentifier,
-                    span: .three
-                )
-            }
-
-        return staticWidgets + nowPlayingWidgets
-    }
-
-    private func visibleSmartStackWidgets(hiddenOwnerBundleIdentifiers: [String]) -> [WidgetTile] {
-        let hiddenOwnerBundleIdentifierSet = Set(hiddenOwnerBundleIdentifiers)
-        return allSmartStackWidgets().filter { !hiddenOwnerBundleIdentifierSet.contains($0.ownerBundleIdentifier) }
-    }
-
-    private static func makeSmartStackTile(identifier: String, widgets: [WidgetTile]) -> SmartStackTile {
-        SmartStackTile(
-            identifier: identifier,
-            title: "Smart Stack",
-            widgets: widgets,
-            span: .three
-        )
-    }
-
-    /// Preserves rightmost-unpinned-app position across exits. Rules:
-    ///   - Still-running apps keep their display slot.
-    ///   - Newly-launched apps append to the end.
-    ///   - A non-rightmost exit drops the tile (shifts remaining left).
-    ///   - A rightmost exit holds the slot as a ghost until something newer
-    ///     launches to take its place (or the ghost's bundle gets pinned).
-    private func resolveDisplayedRunning(
-        currentUnpinned: [RunningApp],
-        pinnedBundleIDs: Set<String>
-    ) -> [RunningApp] {
-        let hiddenBundleIDs = Set(preferences.hiddenAppBundleIdentifiers)
-        let currentMap = Dictionary(
-            currentUnpinned.map { ($0.bundleIdentifier, $0) },
-            uniquingKeysWith: { first, _ in first }
-        )
-        let lastIndex = displayedRunning.count - 1
-
-        var survived: [RunningApp] = []
-        var pendingGhost: RunningApp?
-
-        for (index, existing) in displayedRunning.enumerated() {
-            if pinnedBundleIDs.contains(existing.bundleIdentifier)
-                || hiddenBundleIDs.contains(existing.bundleIdentifier) {
-                continue
-            }
-            if let live = currentMap[existing.bundleIdentifier] {
-                survived.append(live)
-            } else if index == lastIndex {
-                pendingGhost = existing
-            }
-        }
-
-        let existingIDs = Set(displayedRunning.map(\.bundleIdentifier))
-        for app in currentUnpinned
-        where !existingIDs.contains(app.bundleIdentifier)
-            && !hiddenBundleIDs.contains(app.bundleIdentifier) {
-            survived.append(app)
-        }
-
-        if let ghost = pendingGhost,
-           !hiddenBundleIDs.contains(ghost.bundleIdentifier) {
-            let ghostLaunch = ghost.launchDate ?? .distantPast
-            let hasNewer = survived.contains { app in
-                (app.launchDate ?? .distantPast) > ghostLaunch
-            }
-            if !hasNewer {
-                survived.append(ghost)
-            }
-        }
-
-        return survived
-    }
-
-    private static func bundleIdentifiers(in tiles: [Tile]) -> Set<String> {
-        var ids: Set<String> = []
-        for tile in tiles {
-            if case .app(let app) = tile.content, !app.bundleIdentifier.isEmpty {
-                ids.insert(app.bundleIdentifier)
-            } else if case .appFolder(let folder) = tile.content {
-                ids.formUnion(folder.bundleIdentifiers)
-            }
-        }
-        return ids
-    }
-
-    private static func isFinder(_ tile: Tile) -> Bool {
-        if case .app(let app) = tile.content {
-            return app.bundleIdentifier == finderBundleID
-        }
-        return false
-    }
-
-    private static func finderTile() -> Tile {
-        let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: finderBundleID)
-        let name = url.map { FileManager.default.displayName(atPath: $0.path) } ?? "Finder"
-        return Tile(
-            id: "pinned:\(finderBundleID)",
-            content: .app(AppTile(
-                bundleIdentifier: finderBundleID,
-                displayName: name
-            ))
-        )
-    }
-
-    nonisolated private static func tile(for minimizedWindow: AppWindow) -> Tile {
-        Tile(id: "minimized-window:\(minimizedWindow.windowIdentifier)", content: .minimizedWindow(minimizedWindow))
-    }
-
-    nonisolated private static func pinnedItem(from tile: Tile) -> PinnedTileItem? {
-        switch tile.content {
-        case .app(let app):
-            guard !app.bundleIdentifier.isEmpty else {
-                return nil
-            }
-            return .app(bundleIdentifier: app.bundleIdentifier)
-        case .appFolder(let folder):
-            guard folder.bundleIdentifiers.count >= 2 else {
-                return nil
-            }
-            return .appFolder(
-                id: folder.identifier,
-                displayName: folder.displayName,
-                bundleIdentifiers: folder.bundleIdentifiers,
-                displayMode: folder.displayMode,
-                contentViewMode: folder.contentViewMode
-            )
-        case .launchpad(let launchpad):
-            return .launchpad(id: launchpad.identifier)
-        case .startMenu(let menu):
-            return .startMenu(id: menu.identifier)
-        case .widget, .smartStack:
-            return nil
-        case .spacer:
-            return PinnedTileItem(
-                id: tile.id,
-                kind: .spacer,
-                bundleIdentifier: nil,
-                folderDisplayName: nil,
-                folderBundleIdentifiers: [],
-                appFolderDisplayMode: nil,
-                folderContentViewMode: nil,
-                widgetKind: nil,
-                widgetOwnerBundleIdentifier: nil,
-                widgetSpan: nil,
-                hiddenWidgetOwnerBundleIdentifiers: []
-            )
-        case .flexibleSpacer:
-            return PinnedTileItem(
-                id: tile.id,
-                kind: .flexibleSpacer,
-                bundleIdentifier: nil,
-                folderDisplayName: nil,
-                folderBundleIdentifiers: [],
-                appFolderDisplayMode: nil,
-                folderContentViewMode: nil,
-                widgetKind: nil,
-                widgetOwnerBundleIdentifier: nil,
-                widgetSpan: nil,
-                hiddenWidgetOwnerBundleIdentifiers: []
-            )
-        case .divider:
-            return PinnedTileItem(
-                id: tile.id,
-                kind: .divider,
-                bundleIdentifier: nil,
-                folderDisplayName: nil,
-                folderBundleIdentifiers: [],
-                appFolderDisplayMode: nil,
-                folderContentViewMode: nil,
-                widgetKind: nil,
-                widgetOwnerBundleIdentifier: nil,
-                widgetSpan: nil,
-                hiddenWidgetOwnerBundleIdentifiers: []
-            )
-        case .folder, .trash, .minimizedWindow:
-            return nil
-        }
-    }
-
-    private static func pinnedTileID(for item: PinnedTileItem) -> String {
-        "pinned:\(item.id)"
-    }
-
-    private static func trailingTileID(for item: TrailingTileItem) -> String {
-        "trailing:\(item.id)"
-    }
-
-    private static func matchesImportedPinnedItem(_ existing: PinnedTileItem, _ imported: PinnedTileItem) -> Bool {
-        guard existing.kind == imported.kind else {
-            return false
-        }
-
-        switch imported.kind {
-        case .app:
-            return existing.bundleIdentifier == imported.bundleIdentifier
-        case .launchpad, .startMenu:
-            return existing.id == imported.id
-        case .spacer, .flexibleSpacer, .divider:
-            return existing.id == imported.id
-        case .appFolder:
-            return existing.id == imported.id
-        case .widget, .smartStack:
-            return false
-        }
-    }
-
-    func launchpadApps() -> [AppTile] {
-        Self.installedApplications().map { app in
-            AppTile(bundleIdentifier: app.bundleIdentifier, displayName: app.displayName)
-        }
-    }
-
-    nonisolated private static func trailingItem(from tile: Tile) -> TrailingTileItem? {
-        switch tile.content {
-        case .folder(let folder):
-            return .folder(
-                sourceTileID: tile.id,
-                displayMode: folder.displayMode,
-                contentViewMode: folder.contentViewMode
-            )
-        case .trash:
-            return .trash()
-        case .launchpad, .startMenu, .widget, .smartStack, .app, .appFolder, .spacer, .flexibleSpacer, .divider, .minimizedWindow:
-            return nil
-        }
-    }
-
-    private func normalizeAppFolderDisplayName(_ value: String) -> String {
-        let normalized = value
-            .split(whereSeparator: \.isWhitespace)
-            .joined(separator: " ")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        return normalized.isEmpty ? "Folder" : normalized
-    }
-
-    // MARK: - Parsing plist entries
-
-    private static func parse(entry: [String: Any], fallbackID: String) -> Tile? {
-        let tileType = entry["tile-type"] as? String
-        let tileData = entry["tile-data"] as? [String: Any] ?? [:]
-        let guid = (entry["GUID"] as? NSNumber)?.stringValue ?? fallbackID
-
-        switch tileType {
-        case "file-tile":
-            return parseAppTile(id: guid, data: tileData)
-        case "directory-tile":
-            return parseFolderTile(id: guid, data: tileData)
-        case "spacer-tile", "small-spacer-tile":
-            return Tile(id: guid, content: .spacer)
-        default:
-            return nil
-        }
-    }
-
-    private static func parseAppTile(id: String, data: [String: Any]) -> Tile? {
-        let label = (data["file-label"] as? String) ?? "Unknown"
-        let fileData = data["file-data"] as? [String: Any]
-        let urlString = fileData?["_CFURLString"] as? String
-        let url = urlString.flatMap { URL(string: $0) }
-        let bundleIdentifier = (data["bundle-identifier"] as? String)
-            ?? inferBundleIdentifier(from: url)
-            ?? ""
-        return Tile(id: id, content: .app(AppTile(
-            bundleIdentifier: bundleIdentifier,
-            displayName: label
-        )))
-    }
-
-    private static func makePinnedTile(from tile: Tile, item: PinnedTileItem) -> Tile? {
-        guard case .app(let app) = tile.content else {
-            return nil
-        }
-
-        return Tile(
-            id: pinnedTileID(for: item),
-            content: .app(AppTile(bundleIdentifier: item.bundleIdentifier ?? "", displayName: app.displayName))
-        )
-    }
-
-    private static func makePinnedTile(bundleIdentifier: String, item: PinnedTileItem) -> Tile? {
-        guard let app = makeAppTile(bundleIdentifier: bundleIdentifier) else {
-            return nil
-        }
-
-        return Tile(
-            id: pinnedTileID(for: item),
-            content: .app(app)
-        )
-    }
-
-    nonisolated private static func makeAppTile(bundleIdentifier: String) -> AppTile? {
-        guard !bundleIdentifier.isEmpty,
-              let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleIdentifier) else {
-            return nil
-        }
-
-        return AppTile(
-            bundleIdentifier: bundleIdentifier,
-            displayName: FileManager.default.displayName(atPath: url.path)
-        )
-    }
-
-    private static func makeWidgetTile(
-        kind: WidgetKind,
-        ownerBundleIdentifier: String,
-        span: TileSpan,
-        settings: WidgetSettings = [:]
-    ) -> WidgetTile {
-        WidgetTile(
-            identifier: "\(ownerBundleIdentifier):\(kind.rawValue)",
-            title: kind.title,
-            kind: kind,
-            ownerBundleIdentifier: ownerBundleIdentifier,
-            span: span,
-            settings: settings
-        )
-    }
-
-    private static func parseFolderTile(id: String, data: [String: Any]) -> Tile? {
-        let label = (data["file-label"] as? String) ?? "Folder"
-        let fileData = data["file-data"] as? [String: Any]
-        guard let urlString = fileData?["_CFURLString"] as? String,
-              let url = URL(string: urlString) else {
-            return nil
-        }
-
-        let displayMode = parseFolderDisplayMode(from: data["displayas"])
-        let contentViewMode = parseFolderContentViewMode(from: data["showas"])
-        return Tile(
-            id: id,
-            content: .folder(FolderTile(
-                url: url,
-                displayName: label,
-                displayMode: displayMode,
-                contentViewMode: contentViewMode
-            ))
-        )
-    }
-
-    private static func parseFolderDisplayMode(from rawValue: Any?) -> FolderTileDisplayMode {
-        guard (rawValue as? NSNumber)?.intValue == 1 else {
-            return .contents
-        }
-
-        return .folder
-    }
-
-    private static func parseFolderContentViewMode(from rawValue: Any?) -> FolderTileContentViewMode {
-        switch (rawValue as? NSNumber)?.intValue {
-        case 3:
-            return .list
-        case 1, 2, nil:
-            return .grid
-        default:
-            return .grid
-        }
-    }
-
-    private static func inferBundleIdentifier(from url: URL?) -> String? {
-        guard let url else { return nil }
-        return Bundle(url: url)?.bundleIdentifier
-    }
-
-    private static func fallbackTileID(for entry: [String: Any], at index: Int, section: String) -> String {
-        let tileType = (entry["tile-type"] as? String) ?? "unknown"
-        let tileData = entry["tile-data"] as? [String: Any] ?? [:]
-        let fileData = tileData["file-data"] as? [String: Any]
-        let urlString = fileData?["_CFURLString"] as? String
-        let bundleIdentifier = tileData["bundle-identifier"] as? String
-        let label = tileData["file-label"] as? String
-
-        let signature = [tileType, bundleIdentifier, urlString, label]
-            .compactMap { $0?.replacingOccurrences(of: ":", with: "_") }
-            .joined(separator: ":")
-
-        if signature.isEmpty {
-            return "\(section):\(index):\(tileType)"
-        }
-
-        return "\(section):\(index):\(signature)"
-    }
-
-    // MARK: - Running-but-not-pinned tiles
-
-    nonisolated private static func tile(for app: RunningApp) -> Tile {
-        Tile(
-            id: "running:\(app.bundleIdentifier)",
-            content: .app(AppTile(
-                bundleIdentifier: app.bundleIdentifier,
-                displayName: app.localizedName
-            ))
-        )
-    }
 }

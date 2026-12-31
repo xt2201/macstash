@@ -143,6 +143,20 @@ public struct GeneralTab: View {
                         isOn: $appState.settings.isScreenshotShelfEnabled,
                         targetTab: "Screenshot Shelf"
                     )
+
+                    moduleTile(
+                        title: appState.localized("general.trackpadPad"),
+                        systemImage: "hand.draw.fill",
+                        tint: .blue,
+                        isOn: Binding(
+                            get: { appState.settings.isTrackpadPadEnabled },
+                            set: { val in
+                                appState.settings.isTrackpadPadEnabled = val
+                                appState.settings.trackpadPadConfig.isEnabled = val
+                            }
+                        ),
+                        targetTab: "Trackpad Pad"
+                    )
                 }
             }
 

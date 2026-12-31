@@ -28,3 +28,4 @@ Bạn có thể nhấp để ghi tổ hợp phím mới trong Cài đặt (`Comm
 - **Cuộn hai ngón / Con lăn chuột**: Rê hai ngón trên trackpad (lọc mượt quán tính trôi) hoặc lăn chuột bên trong vòng xoay góc, thanh trượt cạnh hay ô trên Cursor Palette để chỉnh thông số.
 - **Nhấp giữ & Kéo theo cung**: Kéo dọc theo vành sáng của góc xoay hoặc thanh trượt dọc để điều chỉnh chính xác kèm phản hồi xúc giác.
 - **Nhấp vào biểu tượng trung tâm**: Chạm vào nút giữa trên vòng xoay góc hoặc nút trên đỉnh thanh trượt cạnh để Bắt đầu/Tạm dừng Pomodoro, Tắt tiếng, Bật đèn bàn phím hoặc Giữ máy thức.
+- **Giữ kích hoạt Trackpad Pad (`Command` mặc định)**: Nhấn giữ phím bổ trợ đã chọn để mở bảng điều khiển ảo 4 vùng trên Trackpad. Nhấn phím bất kỳ (`Cmd+C`, `Cmd+V`, `Cmd+Tab`) sẽ tự tạm dừng cho đến khi thả phím bổ trợ.

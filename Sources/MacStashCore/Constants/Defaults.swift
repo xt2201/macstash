@@ -115,4 +115,38 @@ public enum Defaults {
         public static let thumbnailCacheMemoryBytes: Int = 40 * 1024 * 1024
         public static let thumbnailMaxConcurrentJobs: Int = 3
     }
+
+    public enum TrackpadPad {
+        public static let defaultEnabled: Bool = true
+        public static let defaultShowHUD: Bool = true
+        public static let defaultHUDOpacity: Double = 0.92
+
+        public static let topStripHeight: Double = 0.18
+        public static let leftSliderWidth: Double = 0.16
+        public static let rightSliderWidth: Double = 0.16
+        public static let bottomBarHeight: Double = 0.15
+        public static let edgeDeadZone: Double = 0.015
+        public static let zoneHysteresis: Double = 0.025
+
+        public static let relativeSliderGain: Double = 1.35
+        public static let bottomBarStepSpan: Double = 0.12
+
+        public static let buttonMaxTapDurationSeconds: TimeInterval = 0.45
+        public static let buttonMaxTravelNormalized: Double = 0.09
+        public static let pointerReleaseGraceSeconds: TimeInterval = 0.12
+
+        public static let multitouchStopDrainSeconds: TimeInterval = 0.12
+        public static let wakeReconnectDelaySeconds: TimeInterval = 1.0
+
+        public static let minStrokePoints: Int = 8
+        public static let minStrokePathLength: Double = 0.14
+        public static let minStrokeDiagonal: Double = 0.08
+        public static let defaultMinConfidence: Double = 0.72
+        public static let requiredTrainingSamples: Int = 3
+
+        public static let hudWidthPoints: CGFloat = 368.0
+        public static let hudHeightPoints: CGFloat = 232.0
+        public static let hudBottomMarginPoints: CGFloat = 42.0
+        public static let hudFeedbackDisplaySeconds: TimeInterval = 1.1
+    }
 }

@@ -20,6 +20,10 @@ Cửa sổ Cài đặt MacStash (`Command+,`) sử dụng bố cục thanh bên 
 - **Hành vi, Vật lý & Giao diện**: Cấu hình Phóng đại gợn sóng, Nhãn nổi, Huy hiệu thông báo, Xem trước cửa sổ khi rê chuột, Cửa sổ thu nhỏ, Trình chuyển cửa sổ (`Option+Tab` hoặc thay thế `Cmd+Tab`), Nảy biểu tượng, Rung & âm thanh, Tự động ẩn, Dành riêng không gian, Tự ẩn Dock gốc macOS, Ẩn ứng dụng đang chạy, 6 giao diện mẫu, kiểu chấm báo, cỡ chữ tiện ích và Giảm chuyển động.
 - **Danh sách mục, Smart Stack, Nhóm ứng dụng & Thư viện Tiện ích**: Sắp xếp ứng dụng, thư mục (Grid/List/Fan + Quick Look), Nhóm ứng dụng, Smart Stack, Tác vụ tự động, Launchpad, Thùng rác, thanh phân cách và toàn bộ 18 tiện ích có xem trước trực tiếp cùng phần cài đặt Launchpad và quyền hệ thống.
 
+## Trackpad Pad (Bảng Trackpad)
+- **Kích hoạt & Phần cứng**: Chọn phím bổ trợ nhấn giữ (`Command`, `Option`, `Control`, `Control+Option` hoặc `Command+Option`), theo dõi số trackpad tích hợp/Magic Trackpad đang kết nối và cấp quyền Trợ năng (`Kiểm soát thiết bị và Quyền truy cập dữ liệu` trên macOS 27+).
+- **Bố cục theo Ứng dụng & Cử chỉ Vẽ**: Tùy biến hàng nút trên, hai thanh trượt dọc trái/phải, thanh ngang đáy theo từng app (`General`, `Coding`, `Media`, `Meeting` hoặc tùy chỉnh), và dạy hình mẫu `$1 Unistroke` bằng 3 nét vẽ.
+
 ## 4. Appearance (Giao Diện)
 - **Studio Liquid Glass Tương Tác**: Thử nghiệm kéo trực tiếp trên vòng xoay mẫu với 4 góc (`TL`/`TR`/`BL`/`BR`), chuyển nền Sáng/Tối mô phỏng, tùy chỉnh Bán kính, Độ mờ nền kính và Chủ đề Giao diện (`Theo hệ thống`, `Sáng`, `Tối`).
 - **Hoạt ảnh & Phản hồi**: Tinh chỉnh tốc độ hoạt ảnh, Giảm chuyển động, âm lượng hiệu ứng cơ học, mức rung xúc giác Force Touch (`Nhẹ`, `Trung bình`, `Mạnh`) và nút Thử rung & âm thanh.

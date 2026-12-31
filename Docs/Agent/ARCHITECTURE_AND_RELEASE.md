@@ -8,13 +8,17 @@ Tài liệu tham chiếu kỹ thuật sâu về phân rã module, quy trình ph�
 
 ### 1.1 Hệ điều hành & Concurrency
 - **Minimum OS**: `macOS 14.0+` (Sonoma, Sequoia và mới hơn) — khớp với `Package.swift` (`.macOS(.v14)`), `project.yml` (`14.0`), `Scripts/Info.plist` (`LSMinimumSystemVersion = 14.0`) và SwiftUI API sử dụng trong dự án (ví dụ hai-tham-số `.onChange(of:)`).
-- **StrictConcurrency**: Bật ở `MacStashCore`, `SideDockCore`, `SideDockWidgets`, `SideDockUI`, `SideDockSystem`, `MacStash`.
+- **StrictConcurrency**: Bật ở toàn bộ target chính (`MacStashCore`, `MacStashDesignSystem`, `SideDockCore`, `SideDockWidgets`, `SideDockEngine`, `SideDockSystem`, `MacStash`).
 
-### 1.2 Biên giới Private Framework & Hardware Bridges
-- Không được thêm bất kỳ Private Framework mới nào.
-- Hai cầu nối đặc thù đang được phê duyệt (cập nhật thực tế từ `DECISIONS.md` ADR-004 / ADR-010):
-  1. `BuiltInBrightnessService` (`Sources/MacStashCore/Services/Implementations/BuiltInBrightnessService.swift`): tải động `DisplayServices.framework` qua `dlopen` / `dlsym` cho màn hình tích hợp Apple Silicon/Retina; nếu thất bại tự động fallback qua `SoftwareDimmingService` hoặc `DDCBrightnessService` (I2C/DDC với timeout `0.1s` trên background queue).
-  2. `MacStashNowPlaying` (`Sources/MacStashNowPlaying/NowPlayingAdapter.swift` + `now-playing.pl`): tải `MediaRemote.framework` bên trong tiến trình platform binary `/usr/bin/perl` để khắc phục giới hạn entitlement trên macOS 15.4+; phải fail-graceful khi không khả dụng và fallback sang AppleScript.
+### 1.2 Biên giới Private Framework & Hardware Bridges (ADR-012 / ADR-013)
+Ứng dụng phân phối trực tiếp (không phát hành qua Mac App Store) và mọi cầu nối non-public dưới đây bắt buộc fail-graceful khi thiếu symbol, không được thêm framework mới ngoài danh mục đã kiểm toán:
+1. `BuiltInBrightnessService` (`Sources/MacStashCore/Services/Implementations/BuiltInBrightnessService.swift`): `DisplayServices.framework` qua `dlopen`/`dlsym` cho màn hình tích hợp; fallback sang `SoftwareDimmingService` hoặc `DDCBrightnessService` (`0.1s` timeout).
+2. `MacStashNowPlaying` (`Sources/MacStashNowPlaying/NowPlayingAdapter.swift` + `now-playing.pl`): `MediaRemote.framework` bên trong `/usr/bin/perl` (kèm fallback trong `NowPlayingManager.swift` và AppleScript).
+3. `BluetoothManager` (`Sources/MacStash/Core/BluetoothManager.swift`): `IOBluetoothPreferenceGetControllerPowerState` / `SetControllerPowerState` (fallback mở System Settings).
+4. `KeyboardBrightnessManager` (`Sources/MacStash/Core/KeyboardBrightnessManager.swift`): `CoreBrightness.framework` (`KeyboardBrightnessClient`, kiểm tra `responds(to:)` trước khi gọi).
+5. `SideDockEngine/Private/CGSPrivate.swift`: `SkyLight.framework` (`CGSMainConnectionID`, `CGSSetWindowBackgroundBlurRadius`, `SLSWindowIsOrderedIn`, `_SLPSSetFrontProcessWithOptions`, `SLPSPostEventRecordTo`), `_AXUIElementGetWindow`, `CGWindowListCreateImage` (giữ `+1` ownership an toàn qua `Unmanaged`), `GetProcessForPID`, và `HIServices` (`CoreDockSendNotification`). Đã xóa 4 binding không dùng và chuyển loader sang static `let` thread-safe.
+6. `SideDockEngine/Private/LaunchServicesPrivate.swift`: `CoreServices` (`_LSASNCreateWithPid`, `_LSCopyApplicationInformationItem`) để đọc badge số chưa đọc của ứng dụng đang chạy.
+7. `MultitouchBridge` (`Sources/MacStash/Core/TrackpadPad/MultitouchBridge.swift`): `MultitouchSupport.framework` qua `dlopen`/`dlsym` (`MTDeviceCreateList`, `MTRegisterContactFrameCallback`, `MTUnregisterContactFrameCallback`, `MTDeviceStart`, `MTDeviceStop`, `MTDeviceIsBuiltIn`, `MTDeviceGetDeviceID`, tùy chọn `MTActuator*`) cho tính năng Trackpad Pad; kiểm tra ABI 96-byte `MTTouch`, delay drain `0.12s` trước khi stop, fallback haptic sang `HapticManager`.
 
 ---
 
@@ -33,7 +37,9 @@ Khi chỉnh sửa đáng kể một trong các file vượt ngưỡng 400 dòng 
 | `Sources/MacStash/Views/Guide/UserGuideView.swift` | ~703 | Tách Markdown parser/block renderer khỏi Split Sidebar Shell |
 | `Sources/MacStash/App/AppState.swift` | ~690 | Tách `AppState+SettingsSync.swift`, `AppState+Pomodoro.swift`, `AppState+ControlActions.swift` |
 | `Sources/MacStash/Views/MenuBar/MenuBarExtraView.swift` | ~665 | Tách thành các card riêng: `MenuBarDisplayBrightnessCard`, `MenuBarModulesGrid`, `MenuBarMediaCard` |
-| `Sources/SideDockUI/Settings/DockSettingsTabView.swift` | ~575 | Tách `DockProfilesSection`, `DockPlacementSection`, `DockBehaviorSection`, `DockItemsSection` |
+| `Sources/SideDockEngine/Services/SideDockPreferences.swift` | ~3503 (đã tách `+Appearance` & `+ResetAndPersistence`) | Tiếp tục tách domain sections (`IconOverrides`, `DockBehavior`, `WidgetConfig`) khi chạm |
+| `Sources/SideDockEngine/Views/Tiles/TileView.swift` | ~2440 (đã tách `+PresentersAndMenus`) | Tách subview theo từng loại `TileContent` |
+| `Sources/SideDockEngine/Services/TileStore.swift` | ~2433 (đã tách `+WidgetsAndParsing`) | Tách running-app reconciliation và drag/reorder ops |
 
 ---
 
@@ -57,6 +63,7 @@ make test
 swift build -c release
 
 # 3. Đóng gói Universal DMG + Sparkle ZIP ký Ed25519 + cập nhật appcast.xml
+# (Tùy chọn: thiết lập SIGNING_IDENTITY + APPLE_NOTARY_KEYCHAIN_PROFILE hoặc APPLE_ID/APPLE_TEAM_ID/APPLE_APP_PASSWORD để ký Developer ID & notarize/staple)
 ./Scripts/build_dmg.sh
 
 # 4. Cập nhật /Applications/Stash.app và mở lại bản mới nhất trên máy cục bộ

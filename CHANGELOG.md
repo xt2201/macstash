@@ -5,6 +5,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [2.31.0] - 2026-12-31
+
+### Added
+- **Trackpad Pad Virtual Control Surface (`MultitouchBridge`, `TrackpadEventInterceptor`, `TrackpadPadCoordinator`)**:
+  - Hold a customizable modifier key (default `Command`) to turn the MacBook Trackpad or external Magic Trackpad into a 4-zone control panel without stealing window focus, releasing back to normal pointer control instantaneously on key-up.
+  - Includes a top action button strip (`Screenshot`, `Play/Pause`, `Lock Screen` by default), vertical left/right edge sliders (Brightness & Volume with relative no-jump or absolute tracking), a horizontal bottom bar (Media Scrub, Tab Switch, Window Switch, or Keyboard Backlight), and a center drawing canvas.
+  - Dynamic Liquid Glass HUD (`TrackpadPadHUDView`) displays live finger contact dots, zone highlights, glowing stroke trails, percentage readouts, and action confirmation badges across Spaces and fullscreen apps.
+- **`$1 Unistroke + Protractor` Gesture Recognizer & 3-Sample Trainer (`UnistrokeRecognizer`, `TrackpadGestureTrainerView`)**:
+  - Train custom single-stroke shapes by drawing 3 samples (via mouse drag or directly on the physical trackpad) with live sample consistency scoring and a recognition test canvas.
+  - Ships with 4 starter templates (`Crescent` -> Dark Mode, `Circle` -> Keep Awake, `Checkmark` -> Mic Mute, `Bolt` -> Screenshot).
+- **Per-App Trackpad Pad Layouts & Extended Actions (`TrackpadPadProfile`, `TrackpadPadAction`, `AudioManager+Microphone`)**:
+  - Automatic profile switching via `AppProfileManager` with `General`, `Coding`, `Media`, and `Meeting` presets plus app-attached custom profiles.
+  - Added microphone mute toggling via CoreAudio input device controls (`kAudioDevicePropertyMute` with gain fallback) and extended actions for launching apps, opening files/folders/URLs, and sending keyboard shortcuts.
+- **ADR-013 & Developer ID Notarization Readiness**:
+  - Documented the audited 7th non-public bridge (`MultitouchSupport.framework` runtime `dlopen`/`dlsym`, 96-byte `MTTouch` sanity validation, and `0.12s` drain delay before `MTDeviceStop`) in `DECISIONS.md` and `Docs/Agent/ARCHITECTURE_AND_RELEASE.md`.
+  - Added macOS 27+ `"Device Control and Data Access"` permission naming guidance in `SystemPermissionService`.
+
+### Fixed
+- **Shortcut Preservation During Modifier Hold**: Pressing any non-modifier key while holding the Trackpad Pad trigger immediately pauses pointer suppression and hides the HUD until the modifier is released, ensuring `Cmd+C`, `Cmd+V`, and `Cmd+Tab` remain unaffected.
+- **HUD Stroke Coordinate Alignment**: Moved the live drawing stroke `Canvas` to the top-level HUD coordinate space so stroke trails align pixel-for-pixel with finger contact indicators.
+
+---
+
 ## [2.30.1] - 2026-12-29
 
 ### Fixed

@@ -21,6 +21,10 @@ MacStash provides an 8-category split-sidebar Settings window (`Command+,`) desi
 - **Behavior, Physics & Appearance**: Configure Parabolic Magnification, Floating Pill Tooltips, Notification Badges, Live Window Previews on Hover, Minimized Windows strip, Global Window Switcher (`Option+Tab` or opt-in `Cmd+Tab`), Bounce on Launch, Sound & Haptics, Auto-Hide, Reserve Dock Space, Native Dock Auto-Hide coordination, Hidden Running Apps, 6 Theme Presets, Indicator Styles, Widget Text Scale, and Reduce Motion.
 - **Items, Stacks, Folders, Actions & Widget Gallery**: Drag or reorder apps, folders (Grid/List/Fan + Quick Look), App Groups, Smart Stacks, scripted actions, Launchpad, Trash, separators, and all 18 widgets with live miniature previews in the Widget Gallery plus per-widget configuration sheets and Launchpad grid/permission controls.
 
+## Trackpad Pad
+- **Trigger & Hardware**: Choose the hold modifier (`Command`, `Option`, `Control`, `Control+Option`, or `Command+Option`), monitor connected built-in/Magic Trackpads, and grant Accessibility (`Device Control and Data Access` on macOS 27+).
+- **Per-App Layouts & Shape Gestures**: Assign top strip buttons, left/right vertical sliders, and bottom horizontal bar actions per app (`General`, `Coding`, `Media`, `Meeting`, or custom), and teach custom `$1 Unistroke` shapes with 3 samples.
+
 ## 4. Appearance
 - **Interactive Liquid Glass Studio**: Test Dial Arc Radius, Background Glass Opacity, Appearance Theme (`Match System`, `Light`, `Dark`), corner selection (`TL`/`TR`/`BL`/`BR`), and control actions directly by scrubbing on a live Midnight/Daylight preview stage.
 - **Animation & Feedback**: Adjust Animation Duration multiplier, Respect System Reduce Motion, Mechanical Sound Effects volume, Trackpad Haptic Detents intensity (`Light`, `Medium`, `Strong`), and run a Test Haptic & Sound check.

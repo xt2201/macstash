@@ -14,13 +14,14 @@ Mục lục tài liệu chuyên sâu (Progressive Disclosure — chỉ đọc kh
 | Target (`Sources/`) | Vai trò | Ranh giới Import Bắt buộc |
 |---|---|---|
 | `MacStashCore` | Domain thuần túy (`CornerGeometry`, `OverlayStateMachine`, `PomodoroEngine`, `BrightnessPolicy`, `ShortcutValidator`), `Defaults`, `AppLogger`, `LocalizationService`, Hardware/Persistence Services | **Không** import SwiftUI views hay AppKit window/panel; logic domain phải test offline không cần WindowServer |
+| `MacStashDesignSystem` | Token màu sắc, typography, spacing, Liquid Glass materials (`LiquidGlassMaterial`, `SettingsCard`, `StatusBadgePill`, `TactileHardwareSlider`) | Phụ thuộc `MacStashCore` |
 | `SideDockCore` | Domain Second Dock (`DockLayoutEngine`, `ReserveSpacePolicy`, `DockConfigStore`, `DockProfileTransferService`, Models) | **Không** import SwiftUI / AppKit UI |
-| `SideDockWidgets` | Protocol `DockWidget`, `WidgetRegistry`, 16 widget cục bộ | Phụ thuộc `MacStashCore`, `SideDockCore` |
-| `SideDockUI` | `SideDockBarView`, `DockTileView`, `SideDockGlassBackdrop`, `WidgetGalleryView`, `WidgetConfigSheet`, `DockSettingsTabView` | Phụ thuộc `MacStashCore`, `SideDockCore`, `SideDockWidgets` |
-| `SideDockSystem` | `SideDockPanel` (`NSPanel`), `SideDockHostingView`, `EdgeTriggerManager`, `ReserveSpaceManager`, `RunningAppsMonitor`, `LazyPermissionManager` | Phụ thuộc `SideDockCore`, `SideDockWidgets`, `SideDockUI` |
+| `SideDockWidgets` | Protocol `DockWidget`, `WidgetRegistry`, 16 widget cục bộ | Phụ thuộc `MacStashCore`, `SideDockCore`, `MacStashDesignSystem` |
+| `SideDockEngine` | Engine Second Dock đầy đủ (`SideDockEngineCoordinator`, `TileStore`, `SideDockPreferences`, `TileView`, Launchpad, Window Switcher, Settings) | Phụ thuộc `MacStashCore`, `MacStashDesignSystem`, `SideDockCore`, `SideDockWidgets` |
+| `SideDockSystem` | Cầu nối vòng đời `SideDockManager`, `SideDockPanel`, `ReserveSpaceManager`, `EdgeTriggerManager`, `RunningAppsMonitor` | Phụ thuộc `MacStashCore`, `MacStashDesignSystem`, `SideDockCore`, `SideDockWidgets`, `SideDockEngine` |
 | `MacStashNowPlaying` | Dynamic dylib bridge chạy trong `/usr/bin/perl` (`now-playing.pl`) truy vấn `MediaRemote` | Cô lập hoàn toàn khỏi UI và App target chính |
 | `MacStash` | Composition root (`Main.swift`, `AppDelegate`, `AppState`, `ScreenManager`), Corner Dials, Edge Sliders, Stash Shelf, Scratchpad, Settings (8 tab), Onboarding & Guide | Tầng kết nối UI/AppKit; không chứa nghiệp vụ tính toán thuần túy có thể đặt ở Core |
-| `MacStashTestRunner` | Test executable CLI (`Tests/MacStashTests/`) chạy bằng `make test` (< 100ms, không cần Xcode.app) | Không phụ thuộc `XCTest` |
+| `MacStashTestRunner` | Test executable CLI (`Tests/MacStashTests/`) chạy bằng `make test` (< 1.5s, không cần Xcode.app) | Không phụ thuộc `XCTest` |
 
 Các đường dẫn trọng yếu (lưu ý `Scripts/` viết hoa chữ `S`):
 - Version SSOT: `VERSION` | Info.plist mẫu: `Scripts/Info.plist` | Sparkle feed: `appcast.xml`
@@ -61,7 +62,7 @@ Các đường dẫn trọng yếu (lưu ý `Scripts/` viết hoa chữ `S`):
 - **Privacy, Quyền & Biên giới Private API**:
   - Ứng dụng chạy **100% cục bộ, zero telemetry** (ngoại lệ mạng duy nhất là `WeatherWidget` gọi Open-Meteo theo yêu cầu người dùng).
   - Xin quyền hệ thống (`Accessibility`, `Input Monitoring`, `Apple Events`, `EventKit`, `Notifications`) theo cơ chế Lazy Permission kèm giải thích ngữ cảnh trước khi mở hộp thoại hệ thống.
-  - Không thêm Private Framework mới. Hai cầu nối hiện có (`DisplayServices` qua `dlopen` và `MediaRemote` qua `/usr/bin/perl`) phải luôn có fallback an toàn, không crash khi Apple thay đổi symbol.
+  - Không thêm Private Framework mới. Danh mục 7 cầu nối non-public đã kiểm toán (xem `DECISIONS.md` ADR-012 / ADR-013 và `Docs/Agent/ARCHITECTURE_AND_RELEASE.md` mục 1.2) phải luôn có fallback an toàn, không crash khi Apple thay đổi symbol.
 
 ### 1.3 Triết lý Frontend, Design System & UI/UX Hiện đại (Apple HIG + Liquid Glass)
 - **Hệ thống Vật liệu Liquid Glass**:
@@ -136,7 +137,7 @@ Một bản phát hành chỉ hoàn thành khi đủ **10 bước** (chi tiết 
 ## 4. Cổng Kiểm thử Tự động (Automated Verification Gates)
 
 Lệnh chuẩn:
-- `make test`: chạy `MacStashTestRunner` gồm 14 bộ test (`CornerGeometryTests`, `OverlayStateMachineTests`, `PomodoroEngineTests`, `BrightnessPolicyTests`, `SettingsPersistenceTests`, `DocumentationIntegrityTests`, `LocalizationTests`, `StashFeatureTests`, `VersionConsistencyTests`, `SideDockLayoutEngineTests`, `SideDockConfigStoreTests`, `SideDockWidgetTests`, `CodeHygieneTests`, `NowPlayingArtworkTests`).
+- `make test`: chạy `MacStashTestRunner` gồm 25 bộ test (`CornerGeometryTests`, `OverlayStateMachineTests`, `PomodoroEngineTests`, `BrightnessPolicyTests`, `SettingsPersistenceTests`, `DocumentationIntegrityTests`, `LocalizationTests`, `StashFeatureTests`, `VersionConsistencyTests`, `SideDockLayoutEngineTests`, `SideDockConfigStoreTests`, `SideDockWidgetTests`, `CodeHygieneTests`, `NowPlayingArtworkTests`, `DesignSystemTests`, `AuditRegressionTests`, `RadialLauncherTests`, `MediaSessionPolicyTests`, `ScreenshotShelfTests`, `AudioSpectrumEngineTests`, `ScrollDeltaAccumulatorTests`, `PrecisionScrubEngineTests`, `CornerQuickHubPolicyTests`, `ShortcutChordAndOCRTests`, `TrackpadPadTests`).
 - `swift build` / `swift build -c release`: kiểm tra biên dịch toàn bộ target và không phát sinh compiler warning mới.
 - `./Scripts/render_icons.sh`: tái tạo toàn bộ brand & UI visual assets từ SVG nguồn.
 

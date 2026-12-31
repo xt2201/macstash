@@ -7,6 +7,7 @@ import SideDockSystem
 public struct MenuBarModulesGrid: View {
     @ObservedObject var appState: AppState
     @ObservedObject var sideDock: SideDockManager
+    @ObservedObject private var radialLauncher = RadialLauncherManager.shared
     public var onDismissPopover: () -> Void
     public var onContentSizeChanged: () -> Void
 
@@ -59,6 +60,17 @@ public struct MenuBarModulesGrid: View {
                     sideDock.toggleDock()
                 }
 
+                quickToggleTile(
+                    title: appState.localized("menubar.trackpadPad"),
+                    icon: "hand.draw.fill",
+                    tint: .blue,
+                    isActive: appState.settings.isTrackpadPadEnabled
+                ) {
+                    let next = !appState.settings.isTrackpadPadEnabled
+                    appState.settings.isTrackpadPadEnabled = next
+                    appState.settings.trackpadPadConfig.isEnabled = next
+                }
+
                 KeepAwakeTile(
                     keepAwake: appState.keepAwake,
                     isExpanded: isKeepAwakeExpanded,
@@ -90,9 +102,9 @@ public struct MenuBarModulesGrid: View {
                         title: appState.localized("menubar.launcher"),
                         icon: "circle.grid.hex.fill",
                         tint: .mint,
-                        isActive: appState.radialLauncher.isPresented
+                        isActive: radialLauncher.isPresented
                     ) {
-                        if appState.radialLauncher.isPresented {
+                        if radialLauncher.isPresented {
                             ScreenManager.shared.dismissRadialLauncher()
                         } else {
                             onDismissPopover()

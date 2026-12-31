@@ -32,6 +32,7 @@ public enum AppLogger {
     public static let audio = Logger(subsystem: subsystem, category: "audio")
     public static let updates = Logger(subsystem: subsystem, category: "updates")
     public static let screenshotShelf = Logger(subsystem: subsystem, category: "screenshotShelf")
+    public static let trackpadPad = Logger(subsystem: subsystem, category: "trackpadPad")
 
     public static var isVerboseDebugEnabled: Bool {
         verboseDebugState.get()

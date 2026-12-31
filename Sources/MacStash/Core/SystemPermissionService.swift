@@ -1,5 +1,5 @@
 import AppKit
-import ServiceManagement
+@preconcurrency import ApplicationServices
 import UserNotifications
 import MacStashCore
 
@@ -41,14 +41,29 @@ public final class SystemPermissionService: ObservableObject {
         isAccessibilityGranted = AXIsProcessTrusted()
     }
 
+    /// Returns the localized macOS System Settings pane name covering Accessibility / Device Control.
+    /// macOS 27 renamed "Accessibility" to "Device Control and Data Access".
+    public var accessibilitySystemSettingDisplayName: String {
+        let isVi = LocalizationService.shared.effectiveLanguage == "vi"
+        if ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27 {
+            return isVi
+                ? "Kiểm soát thiết bị và Quyền truy cập dữ liệu"
+                : "Device Control and Data Access"
+        }
+        return isVi
+            ? "Trợ năng (hoặc Kiểm soát thiết bị trên macOS 27+)"
+            : "Accessibility (or Device Control on macOS 27+)"
+    }
+
     public func requestAccessibilityPermission() {
-        let promptKey = "AXTrustedCheckOptionPrompt" as CFString
+        let promptKey = kAXTrustedCheckOptionPrompt.takeUnretainedValue()
         let options = [promptKey: true] as CFDictionary
         isAccessibilityGranted = AXIsProcessTrustedWithOptions(options)
     }
 
     public func openAccessibilitySettings() {
         requestAccessibilityPermission()
+        guard !isAccessibilityGranted else { return }
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
             NSWorkspace.shared.open(url)
         }
@@ -73,6 +88,7 @@ public final class SystemPermissionService: ObservableObject {
 
     public func openInputMonitoringSettings() {
         requestInputMonitoringPermission()
+        guard !isInputMonitoringGranted else { return }
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent") {
             NSWorkspace.shared.open(url)
         }
@@ -109,29 +125,12 @@ public final class SystemPermissionService: ObservableObject {
     }
 
     public func checkLaunchAtLogin() {
-        if #available(macOS 13.0, *) {
-            isLaunchAtLoginEnabled = (SMAppService.mainApp.status == .enabled)
-        } else {
-            isLaunchAtLoginEnabled = false
-        }
+        isLaunchAtLoginEnabled = LaunchAtLoginService.shared.isEnabled
     }
 
     public func setLaunchAtLogin(_ enabled: Bool) -> Bool {
-        if #available(macOS 13.0, *) {
-            do {
-                if enabled {
-                    try SMAppService.mainApp.register()
-                } else {
-                    try SMAppService.mainApp.unregister()
-                }
-                checkLaunchAtLogin()
-                return true
-            } catch {
-                AppLogger.settings.error("Failed to update launch at login: \(error.localizedDescription)")
-                checkLaunchAtLogin()
-                return false
-            }
-        }
-        return false
+        let success = LaunchAtLoginService.shared.setEnabled(enabled)
+        checkLaunchAtLogin()
+        return success
     }
 }

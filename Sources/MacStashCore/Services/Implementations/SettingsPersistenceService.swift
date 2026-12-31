@@ -66,6 +66,10 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var isScreenshotShelfEnabled: Bool
     public var screenshotShelfConfig: ScreenshotShelfConfig
 
+    // Trackpad Pad (virtual trackpad control surface)
+    public var isTrackpadPadEnabled: Bool
+    public var trackpadPadConfig: TrackpadPadConfig
+
     // Audio & Feedback
     public var isSoundEnabled: Bool
     public var soundVolume: Float
@@ -138,6 +142,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         isRadialLauncherEnabled: Bool = Defaults.RadialLauncher.defaultEnabled,
         isScreenshotShelfEnabled: Bool = Defaults.ScreenshotShelf.defaultEnabled,
         screenshotShelfConfig: ScreenshotShelfConfig = ScreenshotShelfConfig(),
+        isTrackpadPadEnabled: Bool = Defaults.TrackpadPad.defaultEnabled,
+        trackpadPadConfig: TrackpadPadConfig = TrackpadPadConfig(),
         isSoundEnabled: Bool = true,
         soundVolume: Float = Defaults.Audio.defaultSoundVolume,
         hapticFeedbackEnabled: Bool = true,
@@ -192,6 +198,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.isRadialLauncherEnabled = isRadialLauncherEnabled
         self.isScreenshotShelfEnabled = isScreenshotShelfEnabled
         self.screenshotShelfConfig = screenshotShelfConfig
+        self.isTrackpadPadEnabled = isTrackpadPadEnabled
+        self.trackpadPadConfig = trackpadPadConfig
         self.isSoundEnabled = isSoundEnabled
         self.soundVolume = max(0.0, min(1.0, soundVolume))
         self.hapticFeedbackEnabled = hapticFeedbackEnabled
@@ -259,6 +267,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         let isRadialLauncherEnabled = try container.decodeIfPresent(Bool.self, forKey: .isRadialLauncherEnabled) ?? def.isRadialLauncherEnabled
         let isScreenshotShelfEnabled = try container.decodeIfPresent(Bool.self, forKey: .isScreenshotShelfEnabled) ?? def.isScreenshotShelfEnabled
         let screenshotShelfConfig = try container.decodeIfPresent(ScreenshotShelfConfig.self, forKey: .screenshotShelfConfig) ?? def.screenshotShelfConfig
+        let isTrackpadPadEnabled = try container.decodeIfPresent(Bool.self, forKey: .isTrackpadPadEnabled) ?? def.isTrackpadPadEnabled
+        let trackpadPadConfig = try container.decodeIfPresent(TrackpadPadConfig.self, forKey: .trackpadPadConfig) ?? def.trackpadPadConfig
         let isSoundEnabled = try container.decodeIfPresent(Bool.self, forKey: .isSoundEnabled) ?? def.isSoundEnabled
         let soundVolume = try container.decodeIfPresent(Float.self, forKey: .soundVolume) ?? def.soundVolume
         let hapticFeedbackEnabled = try container.decodeIfPresent(Bool.self, forKey: .hapticFeedbackEnabled) ?? def.hapticFeedbackEnabled
@@ -314,6 +324,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
             isRadialLauncherEnabled: isRadialLauncherEnabled,
             isScreenshotShelfEnabled: isScreenshotShelfEnabled,
             screenshotShelfConfig: screenshotShelfConfig,
+            isTrackpadPadEnabled: isTrackpadPadEnabled,
+            trackpadPadConfig: trackpadPadConfig,
             isSoundEnabled: isSoundEnabled,
             soundVolume: soundVolume,
             hapticFeedbackEnabled: hapticFeedbackEnabled,

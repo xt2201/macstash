@@ -28,3 +28,4 @@ You can record custom global hotkeys in Settings (`Command+,`) > **Shortcuts**:
 - **Two-Finger Scroll / Mouse Wheel**: Glide two fingers on trackpad (with natural inertial momentum filtering) or roll mouse wheel inside an open corner dial, vertical edge slider, or Cursor Palette sector to adjust smoothly.
 - **Click-and-Drag Arc Scrubbing**: Press and drag directly inside a dial band or edge track for fine positional tracking with trackpad haptic detents.
 - **Center Hub Toggle**: Tap the center badge on any corner dial or the top button on an edge slider to toggle Play/Pause, Mute, Keyboard Backlight, or Keep Awake.
+- **Trackpad Pad Hold (`Command` default)**: Hold the configured modifier key to activate the 4-zone virtual control surface on your Trackpad. Pressing any key (such as `Cmd+C`, `Cmd+V`, `Cmd+Tab`) automatically pauses Trackpad Pad until you release the modifier.

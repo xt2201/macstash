@@ -1,5 +1,17 @@
 # Lịch Sử Phiên Bản & Tính Năng Mới
 
+## Phiên bản 2.31.0 (2026-12-31)
+
+### Bề Mặt Điều Khiển Trackpad Pad, Cử Chỉ Vẽ Hình Mẫu & Bố Cục Theo Ứng Dụng
+
+- **Trackpad Pad Kích Hoạt Bằng Phím Bổ Trợ**: Nhấn giữ `Command` (có thể tùy chỉnh trong Cài đặt) để biến MacBook Trackpad hoặc Magic Trackpad gắn ngoài thành bảng điều khiển ảo 4 vùng: hàng nút phía trên, thanh trượt dọc độ sáng/âm lượng, thanh ngang đáy tùy biến và vùng trung tâm vẽ cử chỉ. Nhấn bất kỳ phím ký tự nào (`Cmd+C`, `Cmd+V`, `Cmd+Tab`) sẽ tự tạm dừng ngay để không xung đột phím tắt.
+- **HUD Nổi Liquid Glass Thời Gian Thực**: Hiển thị vị trí ngón tay, highlight vùng chạm, vệt sáng nét vẽ và nhãn xác nhận hành động trên panel nổi không cướp focus trên mọi Space và màn hình toàn phần.
+- **Nhận Diện Hình Vẽ `$1 Unistroke + Protractor` & Dạy 3 Mẫu**: Tự dạy hình mẫu mới bằng cách vẽ 3 lần (kéo chuột hoặc vẽ trực tiếp trên trackpad) kèm chấm điểm độ đồng nhất và chế độ thử nhận diện. Tích hợp sẵn 4 hình mẫu: Chế độ tối (`Crescent`), Giữ máy thức (`Circle`), Tắt mic (`Checkmark`) và Chụp màn hình (`Bolt`).
+- **Bố Cục Theo Ứng Dụng & Tắt Mic CoreAudio**: Tự đổi pad theo ứng dụng đang mở (`General`, `Coding`, `Media`, `Meeting` hoặc gắn app riêng), hỗ trợ tắt/bật micro qua CoreAudio, mở ứng dụng, tệp/thư mục/URL và gửi phím tắt.
+- **Hướng Dẫn Quyền macOS 27**: Bổ sung ghi chú tên quyền `"Kiểm soát thiết bị và Quyền truy cập dữ liệu"` trên macOS 27+.
+
+---
+
 ## Phiên bản 2.30.1 (2026-12-29)
 
 ### Khắc Phục Triệt Để Kẹt Bấm Lại, Chồng Lấn Edge Slider & Co Giãn Động Quick Hub

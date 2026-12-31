@@ -140,6 +140,16 @@ public enum SettingsSearchIndex {
             sideDockPaneID: "permissions"
         ),
 
+        // Trackpad Pad
+        SettingsSearchEntry(
+            id: "trackpadPad.control",
+            tab: .trackpadPad,
+            titleKey: "trackpadPad.section.control",
+            iconName: "hand.draw.fill",
+            tintColor: .blue,
+            keywords: ["trackpad", "pad", "gesture", "shape", "zincwolf", "cử chỉ", "bàn di chuột", "hình mẫu"]
+        ),
+
         // Screenshot Shelf
         SettingsSearchEntry(
             id: "shelf.folder",

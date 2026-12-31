@@ -33,7 +33,7 @@ public final class HapticManager {
             )
         case .strong:
             NSHapticFeedbackManager.defaultPerformer.perform(
-                .levelChange,
+                .generic,
                 performanceTime: .now
             )
         case .off:
@@ -44,9 +44,31 @@ public final class HapticManager {
     /// Perform a pronounced click when hitting minimum or maximum bounds
     public func performBoundaryClick(intensity: HapticIntensity = .medium) {
         guard intensity != .off else { return }
+        let pattern: NSHapticFeedbackManager.FeedbackPattern = switch intensity {
+        case .subtle: .alignment
+        case .medium: .levelChange
+        case .strong: .generic
+        case .off: .alignment
+        }
         NSHapticFeedbackManager.defaultPerformer.perform(
-            .alignment,
+            pattern,
             performanceTime: .now
         )
+    }
+
+    /// Perform a crisp confirmation pulse when a Trackpad Pad button or shape gesture fires
+    public func performConfirmationPulse(intensity: HapticIntensity = .medium) {
+        guard intensity != .off else { return }
+        NSHapticFeedbackManager.defaultPerformer.perform(
+            intensity == .subtle ? .alignment : .generic,
+            performanceTime: .now
+        )
+        let delay: TimeInterval = 0.055
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+            NSHapticFeedbackManager.defaultPerformer.perform(
+                intensity == .strong ? .generic : .levelChange,
+                performanceTime: .now
+            )
+        }
     }
 }

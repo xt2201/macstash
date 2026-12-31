@@ -1,5 +1,17 @@
 # Release Notes & Changelog
 
+## Version 2.31.0 (2026-12-31)
+
+### Trackpad Pad Control Surface, Custom Shape Gestures & Per-App Layouts
+
+- **Modifier-Activated Trackpad Pad**: Hold `Command` (configurable in Settings) to transform your MacBook Trackpad or external Magic Trackpad into a 4-zone virtual control panel with a top button strip, vertical brightness/volume sliders, a customizable bottom horizontal bar, and a center gesture canvas. Pressing any key (such as `Cmd+C`, `Cmd+V`, or `Cmd+Tab`) immediately suppresses Trackpad Pad so system shortcuts work normally.
+- **Live Liquid Glass HUD**: Renders real-time finger positions, active zone highlights, glowing stroke trails, and confirmation badges on a non-activating floating panel across all Spaces and fullscreen apps.
+- **`$1 Unistroke + Protractor` Shape Trainer**: Teach custom shapes by drawing 3 samples (mouse drag or live trackpad capture) with consistency scoring and test mode. Ships with starter shapes for Dark Mode (`Crescent`), Keep Awake (`Circle`), Mic Mute (`Checkmark`), and Screenshot (`Bolt`).
+- **Per-App Presets & CoreAudio Mic Mute**: Automatically switches pad layouts by active app (`General`, `Coding`, `Media`, `Meeting`, or custom app attachments) and adds CoreAudio microphone mute toggling, app launching, URL/file opening, and key-chord actions.
+- **macOS 27 Permission Guidance**: Updated Accessibility guidance to note macOS 27's `"Device Control and Data Access"` naming.
+
+---
+
 ## Version 2.30.1 (2026-12-29)
 
 ### Reliability Fixes: Tap/Hold State Machine, Zero-Overlap Enforcement & Dynamic Resizing

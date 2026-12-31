@@ -79,6 +79,9 @@ enum TestRunnerMain {
         print("[TEST] Running ShortcutChordAndOCRTests...")
         ShortcutChordAndOCRTests.run()
 
+        print("[TEST] Running TrackpadPadTests...")
+        TrackpadPadTests.run()
+
         let elapsed = ProcessInfo.processInfo.systemUptime - startTime
         let total = TestAssertion.passCount + TestAssertion.failCount
 

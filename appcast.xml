@@ -7,7 +7,7 @@
         <language>en</language>
         <item>
             <title>Version 2.31.0</title>
-            <pubDate>Thu, 31 Dec 2026 11:45:34 +0700</pubDate>
+            <pubDate>Thu, 31 Dec 2026 05:38:03 +0000</pubDate>
             <sparkle:version>2310</sparkle:version>
             <sparkle:shortVersionString>2.31.0</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
@@ -22,8 +22,8 @@
             ]]></description>
             <enclosure
                 url="https://github.com/xt2201/macstash/releases/download/v2.31.0/Stash-2.31.0.zip"
-                sparkle:edSignature="EgYOeRbzNud4l1w8onQuEgf/vnu3hfJQ0Af7/jSRBiWnIt4APzuUbmp0oZRKIv+mNDSxNx2JS50PYs7cO4JGCw=="
-                length="20628687"
+                sparkle:edSignature="PLvBt5HFPh1GHsvTZTXwVvFIjds0aa7apsfnx2i3UZ1Nh0b35OeDr9IB+qLgHRm7e0hjn9Ftc5RGSyEx1TWcCA=="
+                length="18930040"
                 type="application/octet-stream" />
         </item>
         <item>

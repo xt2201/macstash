@@ -8,6 +8,7 @@ public struct TrackpadGestureTemplate: Identifiable, Codable, Equatable, Sendabl
     public var samples: [[TrackpadPoint]]
     public var isEnabled: Bool
     public var isBuiltIn: Bool
+    public var isDirectionAgnostic: Bool
 
     public init(
         id: UUID = UUID(),
@@ -16,7 +17,8 @@ public struct TrackpadGestureTemplate: Identifiable, Codable, Equatable, Sendabl
         action: TrackpadPadAction,
         samples: [[TrackpadPoint]],
         isEnabled: Bool = true,
-        isBuiltIn: Bool = false
+        isBuiltIn: Bool = false,
+        isDirectionAgnostic: Bool = false
     ) {
         self.id = id
         self.name = name
@@ -25,6 +27,45 @@ public struct TrackpadGestureTemplate: Identifiable, Codable, Equatable, Sendabl
         self.samples = samples
         self.isEnabled = isEnabled
         self.isBuiltIn = isBuiltIn
+        self.isDirectionAgnostic = isDirectionAgnostic
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        self.name = try c.decode(String.self, forKey: .name)
+        self.symbolName = try c.decode(String.self, forKey: .symbolName)
+        self.action = try c.decode(TrackpadPadAction.self, forKey: .action)
+        self.samples = try c.decode([[TrackpadPoint]].self, forKey: .samples)
+        self.isEnabled = try c.decodeIfPresent(Bool.self, forKey: .isEnabled) ?? true
+        self.isBuiltIn = try c.decodeIfPresent(Bool.self, forKey: .isBuiltIn) ?? false
+        self.isDirectionAgnostic = try c.decodeIfPresent(Bool.self, forKey: .isDirectionAgnostic) ?? false
+    }
+}
+
+/// Pre-vectorized gesture library so recognition avoids re-resampling template samples on every lift.
+public struct PreparedGestureLibrary: Equatable, Sendable {
+    fileprivate struct Entry: Equatable, Sendable {
+        let template: TrackpadGestureTemplate
+        let vectors: [[Double]]
+    }
+
+    fileprivate let entries: [Entry]
+
+    public init(templates: [TrackpadGestureTemplate]) {
+        self.entries = templates.compactMap { template in
+            guard template.isEnabled, !template.samples.isEmpty else { return nil }
+            var vectors: [[Double]] = []
+            vectors.reserveCapacity(template.samples.count * (template.isDirectionAgnostic ? 2 : 1))
+            for sample in template.samples where sample.count >= 2 {
+                vectors.append(UnistrokeRecognizer.vectorize(sample))
+                if template.isDirectionAgnostic {
+                    vectors.append(UnistrokeRecognizer.vectorize(Array(sample.reversed())))
+                }
+            }
+            guard !vectors.isEmpty else { return nil }
+            return Entry(template: template, vectors: vectors)
+        }
     }
 }
 
@@ -212,7 +253,8 @@ public enum UnistrokeRecognizer {
         return vector
     }
 
-    /// Closed-form optimal cosine distance (Protractor) clamped before `acos` so `NaN` cannot occur.
+    /// Closed-form optimal cosine distance (Protractor) using `atan2` + `hypot` so 90-degree
+    /// rotations (`a == 0, b != 0`) are computed accurately and `acos` never yields `NaN`.
     public static func optimalCosineDistance(v1: [Double], v2: [Double]) -> Double {
         let n = min(v1.count, v2.count)
         guard n >= 2 else { return .pi * 0.5 }
@@ -224,10 +266,12 @@ public enum UnistrokeRecognizer {
             b += v1[idx] * v2[idx + 1] - v1[idx + 1] * v2[idx]
             idx += 2
         }
-        if abs(a) < 1e-9 {
+        if hypot(a, b) < 1e-9 {
             return .pi * 0.5
         }
-        let angle = atan(b / a)
+        let maxAngle = Double.pi / 3.0
+        let rawAngle = atan2(b, a)
+        let angle = max(-maxAngle, min(maxAngle, rawAngle))
         let dot = max(-1.0, min(1.0, a * cos(angle) + b * sin(angle)))
         return acos(dot)
     }
@@ -246,7 +290,7 @@ public enum UnistrokeRecognizer {
 
     public static func recognize(
         stroke: [TrackpadPoint],
-        templates: [TrackpadGestureTemplate],
+        prepared: PreparedGestureLibrary,
         minConfidence: Double = Defaults.TrackpadPad.defaultMinConfidence
     ) -> TrackpadGestureMatch? {
         guard isValidStroke(stroke) else { return nil }
@@ -258,10 +302,9 @@ public enum UnistrokeRecognizer {
         var bestConfidence = 0.0
         var runnerUpConfidence = 0.0
 
-        for template in templates where template.isEnabled && !template.samples.isEmpty {
+        for entry in prepared.entries {
             var templateBestDist = Double.greatestFiniteMagnitude
-            for sample in template.samples where sample.count >= 2 {
-                let sampleVec = vectorize(sample)
+            for sampleVec in entry.vectors {
                 let dist = optimalCosineDistance(v1: sampleVec, v2: candidateVec)
                 if dist < templateBestDist {
                     templateBestDist = dist
@@ -272,7 +315,7 @@ public enum UnistrokeRecognizer {
                 runnerUpConfidence = bestConfidence
                 bestConfidence = conf
                 bestDistance = templateBestDist
-                bestTemplate = template
+                bestTemplate = entry.template
             } else if conf > runnerUpConfidence {
                 runnerUpConfidence = conf
             }
@@ -288,6 +331,14 @@ public enum UnistrokeRecognizer {
             distance: bestDistance,
             runnerUpConfidence: runnerUpConfidence
         )
+    }
+
+    public static func recognize(
+        stroke: [TrackpadPoint],
+        templates: [TrackpadGestureTemplate],
+        minConfidence: Double = Defaults.TrackpadPad.defaultMinConfidence
+    ) -> TrackpadGestureMatch? {
+        recognize(stroke: stroke, prepared: PreparedGestureLibrary(templates: templates), minConfidence: minConfidence)
     }
 
     /// Computes minimum pairwise confidence across a gesture's recorded samples (1.0 if fewer than 2 samples).
@@ -319,7 +370,8 @@ public enum UnistrokeRecognizer {
                 action: .toggleDarkMode,
                 samples: synthesizeVariations(makeCrescentSample()),
                 isEnabled: true,
-                isBuiltIn: true
+                isBuiltIn: true,
+                isDirectionAgnostic: true
             ),
             TrackpadGestureTemplate(
                 id: UUID(uuidString: "11111111-1111-4111-8111-000000000002") ?? UUID(),
@@ -328,7 +380,8 @@ public enum UnistrokeRecognizer {
                 action: .toggleKeepAwake,
                 samples: synthesizeVariations(makeCircleSample()),
                 isEnabled: true,
-                isBuiltIn: true
+                isBuiltIn: true,
+                isDirectionAgnostic: true
             ),
             TrackpadGestureTemplate(
                 id: UUID(uuidString: "11111111-1111-4111-8111-000000000003") ?? UUID(),

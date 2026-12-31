@@ -1,5 +1,16 @@
 # Release Notes & Changelog
 
+## Version 2.31.1 (2026-12-31)
+
+### Trackpad Pad Safety, Shortcut Isolation & Recognizer Upgrades
+
+- **`Cmd + Click`, `Cmd + Scroll`, and `Cmd + Pinch` Protection**: Trackpad Pad now defaults to opt-in (`OFF`) with a `0.12s` activation delay, ignores fingers already resting on the trackpad before pressing the trigger modifier, always lets multi-finger scroll/zoom gestures pass through, and yields immediately on physical `leftMouseDown` while armed.
+- **No Self-Suppression on Synthetic Key Chords**: `switchTabs`, `switchWindows`, and `sendKeyChord` now post tagged private-state `CGEvent`s so consecutive swipes never cancel the HUD or pollute modifiers with a held `Command` key.
+- **Cleaner Gesture Trainer**: Separated local canvas dragging from modifier-held raw trackpad capture to eliminate double-recorded samples and pointer hijacking while naming or saving gestures.
+- **Hardened Hardware & Recognizer**: Fixed rapid `stop -> start` drain races in `MultitouchBridge`, updated Force Touch `MTActuator` waveform IDs (`3/6`), fixed 90-degree rotation math (`hypot`/`atan2`), added bi-directional recognition for `Circle` and `Crescent`, cached prepared gesture vectors, and moved CoreAudio mic mute writes off the main thread.
+
+---
+
 ## Version 2.31.0 (2026-12-31)
 
 ### Trackpad Pad Control Surface, Custom Shape Gestures & Per-App Layouts

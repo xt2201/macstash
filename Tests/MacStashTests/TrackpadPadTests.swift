@@ -14,6 +14,9 @@ public enum TrackpadPadTests {
         testUnistrokeRecognizerDefaultsAndInvariance()
         testUnistrokeRecognizerRejectionsAndPerformance()
         testProfileResolutionAndSettingsPersistence()
+        testPreExistingFingerImmunityAndConsecutiveTaps()
+        testPointerSuppressionReleasedOnLift()
+        testDirectionAgnosticAndNinetyDegreeRotation()
     }
 
     private static func makeFrame(
@@ -396,7 +399,7 @@ public enum TrackpadPadTests {
         }
         let probe = templates[0].samples[0]
         let start = ProcessInfo.processInfo.systemUptime
-        let _ = UnistrokeRecognizer.recognize(stroke: probe, templates: library, minConfidence: 0.70)
+        let _ = UnistrokeRecognizer.recognize(stroke: probe, prepared: PreparedGestureLibrary(templates: library), minConfidence: 0.70)
         let elapsedMs = (ProcessInfo.processInfo.systemUptime - start) * 1000.0
         TestAssertion.assertTrue(elapsedMs < 10.0, "Recognition across 10 templates x 3 samples completes quickly (\(String(format: "%.2f", elapsedMs)) ms)")
     }
@@ -421,7 +424,13 @@ public enum TrackpadPadTests {
         let legacyJSON = Data("{\"schemaVersion\": 1, \"isEnabled\": true}".utf8)
         let decodedLegacy = try? JSONDecoder().decode(AppSettings.self, from: legacyJSON)
         TestAssertion.assertTrue(decodedLegacy != nil, "Legacy settings JSON decodes cleanly with TrackpadPad defaults")
-        TestAssertion.assertEqual(decodedLegacy?.isTrackpadPadEnabled, Defaults.TrackpadPad.defaultEnabled, "Default isTrackpadPadEnabled applied on migration")
+        TestAssertion.assertEqual(decodedLegacy?.isTrackpadPadEnabled, false, "TrackpadPad defaults to opt-in (false) to protect Cmd+Click")
+        TestAssertion.assertEqual(decodedLegacy?.trackpadPadConfig.activationDelaySeconds, 0.12, "Default activationDelaySeconds is 0.12s")
+
+        // Backward-compatible decode of v2.31.0 JSON containing legacy trackpadPadConfig.isEnabled
+        let v2310ConfigJSON = Data("{\"isEnabled\": true, \"triggerModifier\": \"option\"}".utf8)
+        let decodedV2310 = try? JSONDecoder().decode(TrackpadPadConfig.self, from: v2310ConfigJSON)
+        TestAssertion.assertEqual(decodedV2310?.triggerModifier, .option, "Legacy TrackpadPadConfig with isEnabled key still decodes cleanly")
 
         // Round-trip persistence
         var settings = AppSettings.defaultSettings
@@ -434,5 +443,109 @@ public enum TrackpadPadTests {
         } else {
             TestAssertion.assertTrue(false, "AppSettings with TrackpadPadConfig must encode and decode cleanly")
         }
+    }
+
+    private static func testPreExistingFingerImmunityAndConsecutiveTaps() {
+        let layout = TrackpadZoneLayout()
+        var sm = TrackpadPadStateMachine()
+
+        // Press Command while finger 10 is already touching the trackpad (.touching, not .makeTouch).
+        _ = sm.handle(
+            .modifierChanged(isTriggerHeld: true, hasUnexpectedModifiers: false, uptime: 10.0),
+            layout: layout,
+            buttonCount: 3,
+            sliderMode: .relative,
+            activationDelaySeconds: 0.12
+        )
+        let preExistingEffects = sm.handle(
+            .touchFrame(
+                frame: makeFrame(contacts: [(10, .touching, 0.50, 0.90)]),
+                uptime: 10.20,
+                currentLeftValue: 0.5,
+                currentRightValue: 0.5,
+                currentBottomValue: 0.0
+            ),
+            layout: layout,
+            buttonCount: 3,
+            sliderMode: .relative,
+            activationDelaySeconds: 0.12
+        )
+        TestAssertion.assertTrue(preExistingEffects.isEmpty, "Pre-existing resting finger is ignored after modifier press")
+        TestAssertion.assertTrue(sm.ignoredFingerIDs.contains(10), "Pre-existing finger ID recorded in ignoredFingerIDs")
+
+        // Lift finger 10 so ignoredFingerIDs clears.
+        _ = sm.handle(
+            .touchFrame(frame: makeFrame(contacts: []), uptime: 10.25, currentLeftValue: 0.5, currentRightValue: 0.5, currentBottomValue: 0.0),
+            layout: layout,
+            buttonCount: 3,
+            sliderMode: .relative,
+            activationDelaySeconds: 0.12
+        )
+        TestAssertion.assertTrue(sm.ignoredFingerIDs.isEmpty, "Lifting ignored finger clears it from ignoredFingerIDs")
+
+        // First fresh tap triggers button 0.
+        _ = sm.handle(
+            .touchFrame(frame: makeFrame(contacts: [(11, .makeTouch, 0.15, 0.90)]), uptime: 10.30, currentLeftValue: 0.5, currentRightValue: 0.5, currentBottomValue: 0.0),
+            layout: layout,
+            buttonCount: 3,
+            sliderMode: .relative,
+            activationDelaySeconds: 0.12
+        )
+        let firstLift = sm.handle(
+            .touchFrame(frame: makeFrame(contacts: []), uptime: 10.38, currentLeftValue: 0.5, currentRightValue: 0.5, currentBottomValue: 0.0),
+            layout: layout,
+            buttonCount: 3,
+            sliderMode: .relative,
+            activationDelaySeconds: 0.12
+        )
+        TestAssertion.assertTrue(firstLift.contains(.triggerButton(index: 0)), "First fresh tap triggers button 0")
+
+        // Second consecutive tap only 0.02s later (< activationDelaySeconds) must succeed immediately because armedSince did not reset.
+        let secondDown = sm.handle(
+            .touchFrame(frame: makeFrame(contacts: [(12, .makeTouch, 0.85, 0.90)]), uptime: 10.40, currentLeftValue: 0.5, currentRightValue: 0.5, currentBottomValue: 0.0),
+            layout: layout,
+            buttonCount: 3,
+            sliderMode: .relative,
+            activationDelaySeconds: 0.12
+        )
+        TestAssertion.assertTrue(secondDown.contains(.highlightZone(.topButton(index: 2))), "Consecutive tap does not re-wait activationDelaySeconds")
+    }
+
+    private static func testPointerSuppressionReleasedOnLift() {
+        let layout = TrackpadZoneLayout()
+        var sm = TrackpadPadStateMachine()
+        _ = sm.handle(.modifierChanged(isTriggerHeld: true, hasUnexpectedModifiers: false, uptime: 1.0), layout: layout, buttonCount: 3, sliderMode: .relative)
+        _ = sm.handle(
+            .touchFrame(frame: makeFrame(contacts: [(1, .makeTouch, 0.08, 0.50)]), uptime: 1.02, currentLeftValue: 0.5, currentRightValue: 0.5, currentBottomValue: 0.0),
+            layout: layout, buttonCount: 3, sliderMode: .relative
+        )
+        let liftEffects = sm.handle(
+            .touchFrame(frame: makeFrame(contacts: []), uptime: 1.10, currentLeftValue: 0.5, currentRightValue: 0.5, currentBottomValue: 0.0),
+            layout: layout, buttonCount: 3, sliderMode: .relative
+        )
+        TestAssertion.assertTrue(liftEffects.contains(.pointerSuppressionChanged(false)), "Releasing finger from slider emits pointerSuppressionChanged(false)")
+    }
+
+    private static func testDirectionAgnosticAndNinetyDegreeRotation() {
+        let templates = UnistrokeRecognizer.defaultTemplates()
+        let prepared = PreparedGestureLibrary(templates: templates)
+
+        // Reverse Circle (clockwise) must match Circle with high confidence.
+        let circleTemplate = templates.first(where: { $0.name == "Circle" })
+        let reversedCircle = Array((circleTemplate?.samples.first ?? []).reversed())
+        let cwMatch = UnistrokeRecognizer.recognize(stroke: reversedCircle, prepared: prepared, minConfidence: 0.85)
+        TestAssertion.assertEqual(cwMatch?.template.name, "Circle", "Clockwise (reversed) Circle matches Circle template (>= 85%)")
+
+        // Reverse Crescent (bottom-to-top) must match Crescent with high confidence.
+        let crescentTemplate = templates.first(where: { $0.name == "Crescent" })
+        let reversedCrescent = Array((crescentTemplate?.samples.first ?? []).reversed())
+        let revCrescentMatch = UnistrokeRecognizer.recognize(stroke: reversedCrescent, prepared: prepared, minConfidence: 0.85)
+        TestAssertion.assertEqual(revCrescentMatch?.template.name, "Crescent", "Bottom-to-top Crescent matches Crescent template (>= 85%)")
+
+        // Orthogonal vectors (a == 0, b == 1) must not collapse to pi/2 via abs(a) guard.
+        let v1 = [1.0, 0.0]
+        let v2 = [0.0, 1.0]
+        let dist = UnistrokeRecognizer.optimalCosineDistance(v1: v1, v2: v2)
+        TestAssertion.assertTrue(dist < (.pi * 0.5 - 0.1), "optimalCosineDistance handles a==0, b!=0 via hypot/atan2 (dist=\(dist))")
     }
 }

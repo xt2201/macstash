@@ -154,7 +154,6 @@ public struct TrackpadPadProfile: Identifiable, Codable, Equatable, Sendable {
 }
 
 public struct TrackpadPadConfig: Codable, Equatable, Sendable {
-    public var isEnabled: Bool
     public var triggerModifier: TrackpadModifierTrigger
     public var sliderMode: TrackpadSliderMode
     public var showHUD: Bool
@@ -166,18 +165,16 @@ public struct TrackpadPadConfig: Codable, Equatable, Sendable {
     public var profiles: [TrackpadPadProfile]
 
     public init(
-        isEnabled: Bool = Defaults.TrackpadPad.defaultEnabled,
         triggerModifier: TrackpadModifierTrigger = .command,
         sliderMode: TrackpadSliderMode = .relative,
         showHUD: Bool = Defaults.TrackpadPad.defaultShowHUD,
         hudOpacity: Double = Defaults.TrackpadPad.defaultHUDOpacity,
         hapticDetentsEnabled: Bool = true,
         gestureMinConfidence: Double = Defaults.TrackpadPad.defaultMinConfidence,
-        activationDelaySeconds: TimeInterval = 0.0,
+        activationDelaySeconds: TimeInterval = Defaults.TrackpadPad.defaultActivationDelaySeconds,
         layout: TrackpadZoneLayout = TrackpadZoneLayout(),
         profiles: [TrackpadPadProfile] = [.defaultGeneral]
     ) {
-        self.isEnabled = isEnabled
         self.triggerModifier = triggerModifier
         self.sliderMode = sliderMode
         self.showHUD = showHUD
@@ -187,6 +184,30 @@ public struct TrackpadPadConfig: Codable, Equatable, Sendable {
         self.activationDelaySeconds = max(0.0, min(0.5, activationDelaySeconds))
         self.layout = layout
         self.profiles = profiles.isEmpty ? [.defaultGeneral] : profiles
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let triggerModifier = try c.decodeIfPresent(TrackpadModifierTrigger.self, forKey: .triggerModifier) ?? .command
+        let sliderMode = try c.decodeIfPresent(TrackpadSliderMode.self, forKey: .sliderMode) ?? .relative
+        let showHUD = try c.decodeIfPresent(Bool.self, forKey: .showHUD) ?? Defaults.TrackpadPad.defaultShowHUD
+        let hudOpacity = try c.decodeIfPresent(Double.self, forKey: .hudOpacity) ?? Defaults.TrackpadPad.defaultHUDOpacity
+        let hapticDetentsEnabled = try c.decodeIfPresent(Bool.self, forKey: .hapticDetentsEnabled) ?? true
+        let gestureMinConfidence = try c.decodeIfPresent(Double.self, forKey: .gestureMinConfidence) ?? Defaults.TrackpadPad.defaultMinConfidence
+        let activationDelaySeconds = try c.decodeIfPresent(TimeInterval.self, forKey: .activationDelaySeconds) ?? Defaults.TrackpadPad.defaultActivationDelaySeconds
+        let layout = try c.decodeIfPresent(TrackpadZoneLayout.self, forKey: .layout) ?? TrackpadZoneLayout()
+        let profiles = try c.decodeIfPresent([TrackpadPadProfile].self, forKey: .profiles) ?? [.defaultGeneral]
+        self.init(
+            triggerModifier: triggerModifier,
+            sliderMode: sliderMode,
+            showHUD: showHUD,
+            hudOpacity: hudOpacity,
+            hapticDetentsEnabled: hapticDetentsEnabled,
+            gestureMinConfidence: gestureMinConfidence,
+            activationDelaySeconds: activationDelaySeconds,
+            layout: layout,
+            profiles: profiles
+        )
     }
 
     public func resolvedProfile(forBundleID bundleID: String) -> TrackpadPadProfile {

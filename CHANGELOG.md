@@ -5,6 +5,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [2.31.1] - 2026-12-31
+
+### Fixed
+- **P0.1 `Cmd + Click`, `Cmd + Drag`, and `Cmd + 2-Finger Scroll/Zoom` Conflicts**:
+  - Updated `TrackpadInterceptorFastState` to track `activeTouchCount` instead of a boolean so multi-finger gestures (`scrollWheel`, `magnify`) always pass through when `activeTouchCount >= 2`.
+  - Added `ignoredFingerIDs` immunity in `TrackpadPadStateMachine` for fingers already resting (`.touching`) on the trackpad before pressing the trigger modifier.
+  - Physical `leftMouseDown` while still armed (before locking onto a button/slider/stroke) now yields immediately so `Cmd + Click` always wins.
+  - Changed `Defaults.TrackpadPad.defaultEnabled` to `false` (explicit opt-in) and `defaultActivationDelaySeconds` to `0.12s`.
+- **P0.2 Synthetic Key-Chord Self-Suppression Loop**:
+  - Tagged `TrackpadPadActionExecutor.postKeyChord` events with `CGEventSource(stateID: .privateState)` and `TrackpadEventInterceptor.syntheticEventMagic` (`0x4D535450`) so `switchTabs`, `switchWindows`, and `sendKeyChord` no longer suppress Trackpad Pad or pollute modifiers with held `Command`.
+- **P0.3 Gesture Trainer Double-Recording & Pointer Hijack**:
+  - Separated Trainer input channels so raw `MultitouchBridge` capture runs only while the trigger modifier is held (hiding the floating HUD), and local `DragGesture` ignores events during modifier-held capture.
+- **P1.1 `MultitouchBridge` Stop/Start Drain Race & `MTActuator` IDs**:
+  - Added `lifecycleGeneration` and `pendingStartAfterDrain` so rapid toggle off/on never lets a stale delayed `MTDeviceStop` kill a newly started session.
+  - Switched `MTActuator` waveform IDs from `1/15` to stable Force Touch IDs `3/6`.
+- **P1.2 `UnistrokeRecognizer` Rotation Math, Bi-Directional Shapes & Caching**:
+  - Fixed `optimalCosineDistance` to guard on `hypot(a, b) < 1e-9` and use `atan2(b, a)` clamped to `[-pi/3, pi/3]`.
+  - Added `isDirectionAgnostic` (enabled on built-in `Circle` and `Crescent`) and `PreparedGestureLibrary` vector caching.
+- **P1.3 State Machine `armedSince` & `pointerSuppressionChanged`**:
+  - Preserved `armedSince` across consecutive interactions and always emitted `.pointerSuppressionChanged(false)` when lifting back to `.armed`.
+- **P1.4 `AudioManager+Microphone` Async Dispatch & Gain Restore**:
+  - Moved CoreAudio `AudioObjectSetPropertyData` onto `hardwareQueue` and preserved the user's actual unmuted input gain.
+- **P1.5 Config SSOT**:
+  - Removed duplicate `TrackpadPadConfig.isEnabled` (keeping `AppSettings.isTrackpadPadEnabled` as the single source of truth while decoding legacy `v2.31.0` JSON safely).
+
+---
+
 ## [2.31.0] - 2026-12-31
 
 ### Added

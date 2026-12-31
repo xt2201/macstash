@@ -233,6 +233,8 @@ public final class MultitouchBridge {
     private var actuatorAddress: UInt?
     private let lifecycleQueue = DispatchQueue(label: "com.macstash.trackpadpad.mtlifecycle")
     private var isDrainPending = false
+    private var pendingStartAfterDrain = false
+    private var lifecycleGeneration: UInt64 = 0
 
     public init() {}
 
@@ -242,7 +244,13 @@ public final class MultitouchBridge {
             onStatusChanged?()
             return
         }
+        if isDrainPending {
+            pendingStartAfterDrain = true
+            return
+        }
         guard !isRunning else { return }
+        pendingStartAfterDrain = false
+        lifecycleGeneration &+= 1
 
         guard let createList = MultitouchSymbols.createList,
               let registerCallback = MultitouchSymbols.registerCallback,
@@ -329,6 +337,10 @@ public final class MultitouchBridge {
     }
 
     public func stop() {
+        pendingStartAfterDrain = false
+        lifecycleGeneration &+= 1
+        let drainGeneration = lifecycleGeneration
+
         closeOptionalActuator()
         MultitouchCallbackRouter.shared.deactivate()
 
@@ -372,7 +384,12 @@ public final class MultitouchBridge {
                 }
             }
             Task { @MainActor [weak self] in
-                self?.isDrainPending = false
+                guard let self else { return }
+                self.isDrainPending = false
+                if self.pendingStartAfterDrain && drainGeneration == self.lifecycleGeneration {
+                    self.pendingStartAfterDrain = false
+                    self.start()
+                }
             }
         }
         onStatusChanged?()
@@ -395,16 +412,10 @@ public final class MultitouchBridge {
 
     public func reconnectDevices() {
         stop()
-        let delay = max(Defaults.TrackpadPad.multitouchStopDrainSeconds + 0.08, 0.22)
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-            guard let self else { return }
-            if !self.isDrainPending {
-                self.start()
-            } else {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
-                    self?.start()
-                }
-            }
+        if isDrainPending {
+            pendingStartAfterDrain = true
+        } else {
+            start()
         }
     }
 
@@ -415,7 +426,8 @@ public final class MultitouchBridge {
               let actuate = MultitouchSymbols.actuatorActuate else {
             return false
         }
-        let actuationID: Int32 = strong ? 15 : 1
+        // Force Touch firmware stable actuation IDs: 3 (medium crisp tick), 6 (strong click).
+        let actuationID: Int32 = strong ? 6 : 3
         let status = actuate(ptr, actuationID, 0, strong ? 1.0 : 0.6, 0.0)
         return status == 0
     }

@@ -13,7 +13,7 @@ final class TrackpadInterceptorFastState: @unchecked Sendable {
     private var triggerModifier: TrackpadModifierTrigger = .command
     private var isTriggerHeld: Bool = false
     private var hasUnexpectedModifiers: Bool = false
-    private var hasActiveTouch: Bool = false
+    private var activeTouchCount: Int = 0
     private var isSuppressedByKeyChord: Bool = false
     private var suppressPointerUntilUptime: TimeInterval = 0.0
     private var isPointerSuppressedByStateMachine: Bool = false
@@ -47,11 +47,15 @@ final class TrackpadInterceptorFastState: @unchecked Sendable {
         lock.unlock()
     }
 
-    func setFastPathTouchActive(_ active: Bool) {
+    func setFastPathTouchState(activeCount: Int) {
         lock.lock()
-        hasActiveTouch = active
-        if active && isTriggerHeld && !hasUnexpectedModifiers && !isSuppressedByKeyChord {
+        let clamped = max(0, activeCount)
+        activeTouchCount = clamped
+        if clamped == 1 && isTriggerHeld && !hasUnexpectedModifiers && !isSuppressedByKeyChord {
             suppressPointerUntilUptime = ProcessInfo.processInfo.systemUptime + Defaults.TrackpadPad.pointerReleaseGraceSeconds
+        } else if clamped >= 2 {
+            // Multi-finger gestures (Cmd+Scroll, Cmd+Pinch zoom) must always pass through.
+            suppressPointerUntilUptime = 0.0
         }
         lock.unlock()
     }
@@ -71,7 +75,7 @@ final class TrackpadInterceptorFastState: @unchecked Sendable {
         lock.lock()
         isTriggerHeld = false
         hasUnexpectedModifiers = false
-        hasActiveTouch = false
+        activeTouchCount = 0
         isSuppressedByKeyChord = false
         isPointerSuppressedByStateMachine = false
         suppressPointerUntilUptime = 0.0
@@ -100,6 +104,11 @@ final class TrackpadInterceptorFastState: @unchecked Sendable {
 
     /// Evaluates an incoming `CGEvent` and returns `true` when the event should be swallowed.
     func handleEvent(type: CGEventType, event: CGEvent) -> Bool {
+        // Ignore synthetic key chords posted by MacStash itself to prevent self-suppression loops.
+        if event.getIntegerValueField(.eventSourceUserData) == TrackpadEventInterceptor.syntheticEventMagic {
+            return false
+        }
+
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             let port = currentEventTapPort()
             if let port {
@@ -158,12 +167,47 @@ final class TrackpadInterceptorFastState: @unchecked Sendable {
             return false
         }
 
+        // Physical left click while still armed (not yet locked into a button/slider/stroke)
+        // yields immediately so Cmd+Click on links/symbols/files always wins.
+        if type == .leftMouseDown {
+            var notifySuppress: (@Sendable (UInt16) -> Void)?
+            var shouldSwallowClick = false
+            lock.lock()
+            if isEnabled && isTriggerHeld && !hasUnexpectedModifiers && !isSuppressedByKeyChord {
+                if isPointerSuppressedByStateMachine {
+                    shouldSwallowClick = true
+                } else {
+                    isSuppressedByKeyChord = true
+                    suppressPointerUntilUptime = 0.0
+                    notifySuppress = onKeyDownWhileHeld
+                    shouldSwallowClick = false
+                }
+            }
+            lock.unlock()
+            notifySuppress?(0)
+            return shouldSwallowClick
+        }
+
+        // Never swallow multi-finger scroll/pinch gestures (Cmd+Scroll, Cmd+Zoom).
+        if type == .scrollWheel || type.rawValue == 29 || type.rawValue == 30 {
+            lock.lock()
+            let allowGesture = !isEnabled
+                || !isTriggerHeld
+                || hasUnexpectedModifiers
+                || isSuppressedByKeyChord
+                || activeTouchCount != 1
+            lock.unlock()
+            if allowGesture {
+                return false
+            }
+        }
+
         lock.lock()
         let shouldSwallow = isEnabled
             && isTriggerHeld
             && !hasUnexpectedModifiers
             && !isSuppressedByKeyChord
-            && (hasActiveTouch || isPointerSuppressedByStateMachine || now < suppressPointerUntilUptime)
+            && (isPointerSuppressedByStateMachine || (activeTouchCount == 1 && now < suppressPointerUntilUptime))
         lock.unlock()
 
         return shouldSwallow
@@ -202,9 +246,12 @@ private func trackpadEventTapCallback(
 }
 
 /// Active `CGEventTap` that swallows pointer/click/scroll/gesture events strictly when the
-/// Trackpad Pad modifier is held and a control interaction is active.
+/// Trackpad Pad modifier is held and a single-finger control interaction is active.
 @MainActor
 public final class TrackpadEventInterceptor {
+    /// Magic user-data tag (`'MSTP'`) attached to synthetic CGEvents posted by `TrackpadPadActionExecutor`.
+    public static let syntheticEventMagic: Int64 = 0x4D535450
+
     public private(set) var isTapActive: Bool = false
 
     public var onModifierChanged: (@MainActor (Bool, Bool, TimeInterval) -> Void)?
@@ -224,8 +271,8 @@ public final class TrackpadEventInterceptor {
         TrackpadInterceptorFastState.shared.setPointerSuppressedByStateMachine(suppressed)
     }
 
-    public func setFastPathTouchActive(_ active: Bool) {
-        TrackpadInterceptorFastState.shared.setFastPathTouchActive(active)
+    public func setFastPathTouchState(activeCount: Int) {
+        TrackpadInterceptorFastState.shared.setFastPathTouchState(activeCount: activeCount)
     }
 
     @discardableResult

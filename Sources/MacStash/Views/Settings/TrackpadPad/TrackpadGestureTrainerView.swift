@@ -4,6 +4,7 @@ import MacStashDesignSystem
 
 struct TrackpadGestureTrainerView: View {
     @ObservedObject var appState: AppState
+    @ObservedObject private var coordinator = TrackpadPadCoordinator.shared
     @Binding var selectedProfileID: UUID
 
     @State private var isTrainerOpen: Bool = false
@@ -280,11 +281,14 @@ struct TrackpadGestureTrainerView: View {
             .gesture(
                 DragGesture(minimumDistance: 2)
                     .onChanged { value in
+                        // Ignore local DragGesture while raw trackpad trigger capture is active to prevent double-recording.
+                        guard !coordinator.isTriggerHeld else { return }
                         let nx = max(0.0, min(1.0, value.location.x / max(1, size.width)))
                         let ny = max(0.0, min(1.0, 1.0 - (value.location.y / max(1, size.height))))
                         activeStroke.append(TrackpadPoint(x: nx, y: ny))
                     }
                     .onEnded { _ in
+                        guard !coordinator.isTriggerHeld else { return }
                         let finished = activeStroke
                         activeStroke.removeAll()
                         if UnistrokeRecognizer.isValidStroke(finished) {

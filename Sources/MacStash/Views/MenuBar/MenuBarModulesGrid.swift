@@ -66,9 +66,7 @@ public struct MenuBarModulesGrid: View {
                     tint: .blue,
                     isActive: appState.settings.isTrackpadPadEnabled
                 ) {
-                    let next = !appState.settings.isTrackpadPadEnabled
-                    appState.settings.isTrackpadPadEnabled = next
-                    appState.settings.trackpadPadConfig.isEnabled = next
+                    appState.settings.isTrackpadPadEnabled.toggle()
                 }
 
                 KeepAwakeTile(

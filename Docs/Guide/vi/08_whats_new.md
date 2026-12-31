@@ -1,5 +1,16 @@
 # Lịch Sử Phiên Bản & Tính Năng Mới
 
+## Phiên bản 2.31.1 (2026-12-31)
+
+### An Toàn `Cmd + Click`, Chống Tự Hủy Phím Tắt & Nâng Cấp Nhận Diện Trackpad Pad
+
+- **Bảo vệ `Cmd + Click`, `Cmd + Scroll` và `Cmd + Pinch`**: Trackpad Pad chuyển sang mặc định tắt (opt-in) với độ trễ kích hoạt `0.12s`, miễn trừ ngón tay đã đặt sẵn trên trackpad trước khi nhấn modifier, luôn cho cử chỉ đa ngón (cuộn/zoom 2 ngón) đi qua và nhường ngay khi nhấn click vật lý lúc đang ở trạng thái chờ.
+- **Chống tự hủy khi gửi phím tắt tổng hợp**: `switchTabs`, `switchWindows` và `sendKeyChord` dùng nguồn `CGEventSource(.privateState)` có gắn thẻ nội bộ để vuốt liên tiếp nhiều nấc không làm tắt HUD hay nhiễm cờ `Command`.
+- **Tách bạch kênh nhập liệu Trainer**: Khi không giữ phím bổ trợ chỉ dùng nét kéo trên ô vẽ; khi giữ phím bổ trợ mới thu raw multitouch và ẩn HUD nổi, triệt tiêu ghi đúp mẫu và cướp chuột.
+- **Ổn định phần cứng & Recognizer**: Chống race condition `stop -> start` trong `MultitouchBridge`, đổi waveform ID `MTActuator` sang `3/6`, sửa toán học góc 90 độ (`hypot`/`atan2`), nhận diện 2 chiều cho `Circle` và `Crescent`, cache feature vector và chuyển ghi tắt/bật micro CoreAudio ra khỏi main thread.
+
+---
+
 ## Phiên bản 2.31.0 (2026-12-31)
 
 ### Bề Mặt Điều Khiển Trackpad Pad, Cử Chỉ Vẽ Hình Mẫu & Bố Cục Theo Ứng Dụng

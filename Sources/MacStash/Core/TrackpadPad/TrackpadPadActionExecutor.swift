@@ -245,13 +245,18 @@ public final class TrackpadPadActionExecutor {
 
     @discardableResult
     private func postKeyChord(keyCode: CGKeyCode, flags: CGEventFlags) -> Bool {
-        guard let source = CGEventSource(stateID: .hidSystemState),
+        // Use .privateState so physically held trigger modifiers (e.g. Command) don't pollute
+        // synthesized chords like Ctrl+Tab, and tag with syntheticEventMagic so our CGEventTap ignores it.
+        guard let source = CGEventSource(stateID: .privateState),
               let down = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: true),
               let up = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: false) else {
             return false
         }
+        let magic = TrackpadEventInterceptor.syntheticEventMagic
         down.flags = flags
         up.flags = flags
+        down.setIntegerValueField(.eventSourceUserData, value: magic)
+        up.setIntegerValueField(.eventSourceUserData, value: magic)
         down.post(tap: .cghidEventTap)
         up.post(tap: .cghidEventTap)
         return true

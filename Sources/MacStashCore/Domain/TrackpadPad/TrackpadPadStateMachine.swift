@@ -58,9 +58,13 @@ public enum TrackpadPadEffect: Equatable, Sendable {
 }
 
 /// Deterministic state machine driving Trackpad Pad interactions.
-/// Guarantees shortcut preservation (`Cmd+C`/`Cmd+V`/`Cmd+Tab`), immediate disarm on release, and jitter-free zone locking.
+/// Guarantees shortcut preservation (`Cmd+C`/`Cmd+V`/`Cmd+Tab`), pre-existing finger immunity (`Cmd+Click`),
+/// persistent `armedSince` across consecutive gestures, immediate disarm on release, and jitter-free zone locking.
 public struct TrackpadPadStateMachine: Equatable, Sendable {
     public private(set) var mode: TrackpadPadMode = .idle
+    public private(set) var ignoredFingerIDs: Set<Int32> = []
+    private var armedSince: TimeInterval = 0.0
+    private var awaitingPreExistingCheck: Bool = false
     private var lastSliderNotch: Int = -1
     private var lastBoundaryState: Int = 0 // -1 min, 0 mid, 1 max
 
@@ -87,6 +91,9 @@ public struct TrackpadPadStateMachine: Equatable, Sendable {
                     mode = .suppressedUntilRelease
                     return [.pointerSuppressionChanged(false), .hudVisibilityChanged(false)]
                 }
+                armedSince = uptime
+                awaitingPreExistingCheck = true
+                ignoredFingerIDs.removeAll()
                 mode = .armed(since: uptime)
                 return [.hudVisibilityChanged(true)]
             case .armed:
@@ -117,9 +124,6 @@ public struct TrackpadPadStateMachine: Equatable, Sendable {
 
         case .keyDownWhileModifierHeld:
             guard mode != .idle && mode != .suppressedUntilRelease else {
-                if mode == .idle {
-                    return []
-                }
                 return []
             }
             mode = .suppressedUntilRelease
@@ -148,6 +152,9 @@ public struct TrackpadPadStateMachine: Equatable, Sendable {
     private mutating func resetToIdle() -> [TrackpadPadEffect] {
         let wasActive = mode != .idle
         mode = .idle
+        armedSince = 0.0
+        awaitingPreExistingCheck = false
+        ignoredFingerIDs.removeAll()
         lastSliderNotch = -1
         lastBoundaryState = 0
         guard wasActive else { return [] }
@@ -170,15 +177,32 @@ public struct TrackpadPadStateMachine: Equatable, Sendable {
         sliderMode: TrackpadSliderMode,
         activationDelaySeconds: TimeInterval
     ) -> [TrackpadPadEffect] {
-        let active = frame.activeContacts
+        let allActive = frame.activeContacts
+        let activeIDs = Set(allActive.map(\.id))
+
+        // Prune lifted fingers from ignored set so subsequent fresh touches are accepted.
+        if !ignoredFingerIDs.isEmpty {
+            ignoredFingerIDs.formIntersection(activeIDs)
+        }
+
+        // Fingers already resting on the trackpad (.touching, not .makeTouch) when the trigger
+        // modifier was pressed are immune until lifted so Cmd+Click/Cmd+Drag is never hijacked.
+        if awaitingPreExistingCheck {
+            for contact in allActive where contact.state == .touching {
+                ignoredFingerIDs.insert(contact.id)
+            }
+            awaitingPreExistingCheck = false
+        }
+
+        let eligible = allActive.filter { !ignoredFingerIDs.contains($0.id) }
 
         switch mode {
         case .idle, .suppressedUntilRelease:
             return []
 
-        case .armed(let since):
-            guard (uptime - since) >= activationDelaySeconds else { return [] }
-            guard active.count == 1, let contact = active.first else { return [] }
+        case .armed:
+            guard (uptime - armedSince) >= activationDelaySeconds else { return [] }
+            guard allActive.count == 1, eligible.count == 1, let contact = eligible.first else { return [] }
             let zone = layout.zone(at: contact.position, buttonCount: buttonCount)
             switch zone {
             case .deadZone:
@@ -273,32 +297,32 @@ public struct TrackpadPadStateMachine: Equatable, Sendable {
             }
 
         case .pressingButton(let idx, let startPoint, let startUptime, let fingerID):
-            if active.count >= 2 {
-                mode = .armed(since: uptime)
-                return [.highlightZone(nil)]
+            if allActive.count >= 2 {
+                mode = .armed(since: armedSince)
+                return [.pointerSuppressionChanged(false), .highlightZone(nil)]
             }
-            if let contact = active.first(where: { $0.id == fingerID }) {
+            if let contact = allActive.first(where: { $0.id == fingerID }) {
                 let travel = contact.position.distance(to: startPoint)
                 let currentZone = layout.zone(at: contact.position, buttonCount: buttonCount, lockedZone: .topButton(index: idx))
                 if travel > Defaults.TrackpadPad.buttonMaxTravelNormalized || currentZone != .topButton(index: idx) {
-                    mode = .armed(since: uptime)
-                    return [.highlightZone(nil)]
+                    mode = .armed(since: armedSince)
+                    return [.pointerSuppressionChanged(false), .highlightZone(nil)]
                 }
                 return []
             }
             // Finger lifted: fire only if tap was brisk and stayed inside slot.
-            mode = .armed(since: uptime)
+            mode = .armed(since: armedSince)
             let elapsed = uptime - startUptime
             if elapsed <= Defaults.TrackpadPad.buttonMaxTapDurationSeconds {
-                return [.highlightZone(nil), .triggerButton(index: idx), .hapticConfirm]
+                return [.pointerSuppressionChanged(false), .highlightZone(nil), .triggerButton(index: idx), .hapticConfirm]
             }
-            return [.highlightZone(nil)]
+            return [.pointerSuppressionChanged(false), .highlightZone(nil)]
 
         case .slidingLeft(let fingerID, let anchorY, let anchorValue, _):
-            guard let contact = active.first(where: { $0.id == fingerID }) else {
-                mode = .armed(since: uptime)
+            guard let contact = allActive.first(where: { $0.id == fingerID }) else {
+                mode = .armed(since: armedSince)
                 lastBoundaryState = 0
-                return [.highlightZone(nil)]
+                return [.pointerSuppressionChanged(false), .highlightZone(nil)]
             }
             let nextVal = computeVerticalValue(
                 y: contact.position.y,
@@ -313,10 +337,10 @@ public struct TrackpadPadStateMachine: Equatable, Sendable {
             return effects
 
         case .slidingRight(let fingerID, let anchorY, let anchorValue, _):
-            guard let contact = active.first(where: { $0.id == fingerID }) else {
-                mode = .armed(since: uptime)
+            guard let contact = allActive.first(where: { $0.id == fingerID }) else {
+                mode = .armed(since: armedSince)
                 lastBoundaryState = 0
-                return [.highlightZone(nil)]
+                return [.pointerSuppressionChanged(false), .highlightZone(nil)]
             }
             let nextVal = computeVerticalValue(
                 y: contact.position.y,
@@ -331,10 +355,10 @@ public struct TrackpadPadStateMachine: Equatable, Sendable {
             return effects
 
         case .slidingBottom(let fingerID, let anchorX, let anchorValue, _, let lastStepIndex):
-            guard let contact = active.first(where: { $0.id == fingerID }) else {
-                mode = .armed(since: uptime)
+            guard let contact = allActive.first(where: { $0.id == fingerID }) else {
+                mode = .armed(since: armedSince)
                 lastBoundaryState = 0
-                return [.highlightZone(nil)]
+                return [.pointerSuppressionChanged(false), .highlightZone(nil)]
             }
             let nextVal: Double
             switch sliderMode {
@@ -361,16 +385,16 @@ public struct TrackpadPadStateMachine: Equatable, Sendable {
             return effects
 
         case .drawingStroke(let fingerID, var points, let startUptime):
-            if active.count >= 2 {
-                mode = .armed(since: uptime)
-                return [.highlightZone(nil), .strokeUpdated([])]
+            if allActive.count >= 2 {
+                mode = .armed(since: armedSince)
+                return [.pointerSuppressionChanged(false), .highlightZone(nil), .strokeUpdated([])]
             }
-            guard let contact = active.first(where: { $0.id == fingerID }) else {
-                mode = .armed(since: uptime)
+            guard let contact = allActive.first(where: { $0.id == fingerID }) else {
+                mode = .armed(since: armedSince)
                 if points.count >= Defaults.TrackpadPad.minStrokePoints {
-                    return [.highlightZone(nil), .strokeUpdated([]), .evaluateStroke(points)]
+                    return [.pointerSuppressionChanged(false), .highlightZone(nil), .strokeUpdated([]), .evaluateStroke(points)]
                 }
-                return [.highlightZone(nil), .strokeUpdated([])]
+                return [.pointerSuppressionChanged(false), .highlightZone(nil), .strokeUpdated([])]
             }
             if let last = points.last {
                 if contact.position.distance(to: last) >= 0.004 {

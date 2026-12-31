@@ -38,13 +38,7 @@ public struct TrackpadPadTab: View {
         ) {
             Toggle(
                 appState.localized("trackpadPad.enableToggle"),
-                isOn: Binding(
-                    get: { appState.settings.isTrackpadPadEnabled },
-                    set: { val in
-                        appState.settings.isTrackpadPadEnabled = val
-                        appState.settings.trackpadPadConfig.isEnabled = val
-                    }
-                )
+                isOn: $appState.settings.isTrackpadPadEnabled
             )
             .font(.system(size: 13, weight: .semibold))
 

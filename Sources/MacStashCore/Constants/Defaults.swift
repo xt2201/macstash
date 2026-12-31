@@ -117,9 +117,10 @@ public enum Defaults {
     }
 
     public enum TrackpadPad {
-        public static let defaultEnabled: Bool = true
+        public static let defaultEnabled: Bool = false
         public static let defaultShowHUD: Bool = true
         public static let defaultHUDOpacity: Double = 0.92
+        public static let defaultActivationDelaySeconds: TimeInterval = 0.12
 
         public static let topStripHeight: Double = 0.18
         public static let leftSliderWidth: Double = 0.16

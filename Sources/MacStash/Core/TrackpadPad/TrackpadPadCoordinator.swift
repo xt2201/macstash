@@ -22,8 +22,10 @@ public final class TrackpadPadCoordinator: ObservableObject {
     @Published public private(set) var isMultitouchAvailable: Bool = false
     @Published public private(set) var isMultitouchHealthy: Bool = true
     @Published public private(set) var isEventTapActive: Bool = false
+    @Published public private(set) var isTriggerHeld: Bool = false
 
-    /// Used by the Settings 3-sample gesture trainer to capture strokes directly from the physical trackpad.
+    /// Used by the Settings 3-sample gesture trainer to capture strokes directly from the physical trackpad
+    /// strictly while the activation modifier is held (never hijacking ordinary mouse drags).
     public var isCapturingTrainingStroke: Bool = false
     public var onTrainingStrokeCaptured: (([TrackpadPoint]) -> Void)?
     public var onTrainingStrokeLiveUpdated: (([TrackpadPoint]) -> Void)?
@@ -33,6 +35,7 @@ public final class TrackpadPadCoordinator: ObservableObject {
     private let executor = TrackpadPadActionExecutor()
     private let hudController = TrackpadPadHUDController()
     private var stateMachine = TrackpadPadStateMachine()
+    private var preparedGestureLibrary = PreparedGestureLibrary(templates: TrackpadPadProfile.defaultGeneral.gestures)
 
     private weak var appState: AppState?
     private var cancellables = Set<AnyCancellable>()
@@ -53,8 +56,8 @@ public final class TrackpadPadCoordinator: ObservableObject {
         }
         isStarted = true
 
-        bridge.onFastPathTouchStateChanged = { hasTouch, _ in
-            TrackpadInterceptorFastState.shared.setFastPathTouchActive(hasTouch)
+        bridge.onFastPathTouchStateChanged = { _, activeCount in
+            TrackpadInterceptorFastState.shared.setFastPathTouchState(activeCount: activeCount)
         }
         bridge.onFrame = { [weak self] frame in
             self?.handleTouchFrame(frame)
@@ -180,9 +183,7 @@ public final class TrackpadPadCoordinator: ObservableObject {
 
     private var isEffectivelyEnabled: Bool {
         guard let appState else { return false }
-        return appState.settings.isEnabled
-            && appState.settings.isTrackpadPadEnabled
-            && appState.settings.trackpadPadConfig.isEnabled
+        return appState.settings.isEnabled && appState.settings.isTrackpadPadEnabled
     }
 
     private func applyCurrentSettings() {
@@ -209,6 +210,7 @@ public final class TrackpadPadCoordinator: ObservableObject {
         let next = appState.settings.trackpadPadConfig.resolvedProfile(forBundleID: bundleID)
         if activeProfile != next {
             activeProfile = next
+            preparedGestureLibrary = PreparedGestureLibrary(templates: next.gestures)
         }
     }
 
@@ -222,6 +224,11 @@ public final class TrackpadPadCoordinator: ObservableObject {
 
     private func handleModifierChanged(held: Bool, unexpected: Bool, uptime: TimeInterval) {
         guard let appState else { return }
+        isTriggerHeld = held && !unexpected
+        if !held {
+            trainingStrokeBuffer.removeAll()
+            trainingFingerID = nil
+        }
         let previousMode = stateMachine.mode
         let config = appState.settings.trackpadPadConfig
 
@@ -255,7 +262,11 @@ public final class TrackpadPadCoordinator: ObservableObject {
         guard let appState else { return }
 
         if isCapturingTrainingStroke {
-            handleTrainingFrame(frame)
+            // Only route raw trackpad contacts to the trainer while the activation modifier is held.
+            // Without the modifier, ordinary pointer movement and clicks must pass through untouched.
+            if isTriggerHeld && activeMode.isHUDActive {
+                handleTrainingFrame(frame)
+            }
             return
         }
 
@@ -339,7 +350,7 @@ public final class TrackpadPadCoordinator: ObservableObject {
         for effect in effects {
             switch effect {
             case .hudVisibilityChanged(let visible):
-                if visible && config.showHUD {
+                if visible && config.showHUD && !isCapturingTrainingStroke {
                     isHUDVisible = true
                     hudController.show(coordinator: self, appState: appState)
                 } else {
@@ -400,7 +411,7 @@ public final class TrackpadPadCoordinator: ObservableObject {
         let minConfidence = appState.settings.trackpadPadConfig.gestureMinConfidence
         guard let match = UnistrokeRecognizer.recognize(
             stroke: points,
-            templates: activeProfile.gestures,
+            prepared: preparedGestureLibrary,
             minConfidence: minConfidence
         ) else {
             let isVi = LocalizationService.shared.effectiveLanguage == "vi"

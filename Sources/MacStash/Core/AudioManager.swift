@@ -47,7 +47,7 @@ public final class AudioManager: ObservableObject {
     private var defaultDeviceListenerBlock: AudioObjectPropertyListenerBlock?
     private var syncTimer: Timer?
     private var preMuteVolume: Float = 0.35
-    private let hardwareQueue = DispatchQueue(label: "com.macstash.audio.hardware", qos: .userInteractive)
+    let hardwareQueue = DispatchQueue(label: "com.macstash.audio.hardware", qos: .userInteractive)
     private var lastUserVolumeSetTime: TimeInterval = 0
 
     private init() {
